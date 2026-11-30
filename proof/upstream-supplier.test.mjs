@@ -1,9 +1,94 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {test} from 'node:test'
+import {setTimeout as delay} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
+import {glob, globStream, globStreamSync, globSync} from 'glob'
 import ts from 'typescript'
+
+function globTree(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-glob-abort-'))
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}))
+  function populate(directory, depth) {
+    fs.writeFileSync(path.join(directory, 'fixture.txt'), 'synthetic')
+    if (!depth) return
+    for (const name of ['left', 'right']) {
+      const child = path.join(directory, name)
+      fs.mkdirSync(child)
+      populate(child, depth - 1)
+    }
+  }
+  populate(root, 4)
+  return root
+}
+
+function abortingFilesystem(controller, reason) {
+  let reads = 0
+  const beforeRead = () => {
+    if (++reads === 1) controller.abort(reason)
+  }
+  return {
+    reads: () => reads,
+    fs: {
+      ...fs,
+      readdir(...args) {
+        beforeRead()
+        return fs.readdir(...args)
+      },
+      readdirSync(...args) {
+        beforeRead()
+        return fs.readdirSync(...args)
+      },
+    },
+  }
+}
+
+test('Glob async traversal performs no filesystem reads after abort rejection', async t => {
+  const root = globTree(t)
+  const controller = new AbortController()
+  const reason = new Error('synthetic traversal cancellation')
+  const fixture = abortingFilesystem(controller, reason)
+  await assert.rejects(
+    glob('**', {cwd: root, signal: controller.signal, fs: fixture.fs}),
+    error => error === reason,
+  )
+  const atRejection = fixture.reads()
+  await delay(100)
+  assert.equal(atRejection, 1)
+  assert.equal(fixture.reads(), atRejection)
+})
+
+test('Glob synchronous stream stops at the first aborted filesystem read', async t => {
+  const root = globTree(t)
+  const controller = new AbortController()
+  const reason = new Error('synthetic synchronous traversal cancellation')
+  const fixture = abortingFilesystem(controller, reason)
+  const stream = globStreamSync('**', {
+    cwd: root,
+    signal: controller.signal,
+    fs: fixture.fs,
+  })
+  const error = await new Promise((resolve, reject) => {
+    stream.once('error', resolve)
+    stream.once('end', () => reject(new Error('Aborted stream must reject')))
+    stream.resume()
+  })
+  assert.equal(error, reason)
+  assert.equal(fixture.reads(), 1)
+})
+
+test('Glob paused asynchronous stream retains every normal traversal result', async t => {
+  const root = globTree(t)
+  const expected = new Set(globSync('**', {cwd: root}))
+  const stream = globStream('**', {cwd: root})
+  await delay(50)
+  const found = []
+  for await (const entry of stream) found.push(entry)
+  assert.deepEqual(new Set(found), expected)
+  assert.equal(found.length, expected.size)
+})
 
 function loadSupplier(file, dependencies, globals = {}) {
   const exports = {}

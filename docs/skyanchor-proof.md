@@ -413,6 +413,16 @@ static-web release. Existing advisory identities, vulnerable versions and
 runtime-bundling rejection remain unchanged; no vendor fix or audit-zero result
 is implied. A fresh exact-candidate export and full gate are still mandatory.
 
+The November 30 Glob advisory update identifies a compatible 13.0.7 backport
+of the cancellation fix. The 13.x build dependency is pinned to that supplier
+release rather than treating changed advisory metadata as automatically
+accepted. Actual installed-supplier tests reproduce extra directory reads in
+13.0.6, require no further traversal after cancellation, and preserve complete
+results when a normal stream pauses. Older major-version copies remain visible
+as restricted build-only findings; this is not a claim that every Glob copy is
+vendor-fixed. Exact advisory ranges and installed-consumer identities still
+require explicit review and the normal full gate.
+
 `pnpm skyanchor:publication` inventories the publication Git tree and independent
 linear root history. The owner must additionally scan every reachable new Git
 object with private markers held outside this repository. No generic scanner

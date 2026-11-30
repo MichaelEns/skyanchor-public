@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
-  "lockSha256": "a23cafb77dff5b73cd97700a8e4e2937c2bf81ba03d07770b3e4fbf25a6bd3a7",
-  "boundarySha256": "b78a3f71be9d1dbcf499109ad5f3db1afbd1e8c8ef0cfe35d066d5ed7116031b",
+  "lockSha256": "4ca7b6ed3345c1a78cc227d85105a38c5e0147cfd5ff9ac6a724c1fc896b694f",
+  "boundarySha256": "628f161e8f84755cdd66e099fd1d6a6008ebb306b4b2cd49629922c30ddb0c9c",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -17,6 +17,7 @@
     "src/features/skyanchor/ReadingPlaceSlot.web.tsx",
     "src/features/skyanchor/useReadingPlace.web.ts",
     "package.json",
+    "pnpm-workspace.yaml",
     "app.config.js",
     "babel.config.js",
     "metro.config.ts",
@@ -179,20 +180,20 @@
       ]
     },
     "glob": {
-      "inventorySha256": "ef19c3f9442810a9da8edb36138802b11b200984e48f9bf648ea13d02563f015",
-      "assessment": "Full installed direct-consumer inventory includes Expo CLI 58.1.19/fingerprint 0.21.9, Jest config/runtime/reporters/test-exclude, Lingui, Babel module resolver, sucrase, Sentry build plugins and rimraf; superseded Expo config/plugins/Metro/expo-updates direct consumers were removed. Active export/test/catalog calls use local project/package globs, not remote patterns or a request timeout as a traversal security boundary. Babel normalizeRoot uses glob.sync on configured roots; Jest uses sync project/module/coverage paths; Lingui uses sync checked-in catalogs; fingerprint uses local ignore patterns and fixed **/.gitignore discovery. Expo CLI utils/glob.js anyMatchAsync does have AbortController first-match cancellation, but no consumer imports/calls it in this exact installed CLI tree; it must not be treated as a safe timeout. Sentry upload paths are not invoked in the personal export. No hosted glob/native/dev service is deployed. All copies and every direct consumer tree plus release configs/lock are pinned, including unaffected glob 7. A new glob service, imported cancellation helper or changed patterns invalidates this bounded build assessment.",
+      "inventorySha256": "a253d004fad510910d28b6e9ae29c6f7e99322060fdff9c606037b4195926949",
+      "assessment": "Full installed direct-consumer inventory includes Expo CLI 58.1.19/fingerprint 0.21.9, Jest config/runtime/reporters/test-exclude, Lingui, Babel module resolver, sucrase, Sentry build plugins and rimraf; superseded Expo config/plugins/Metro/expo-updates direct consumers were removed. The compatible 13.x copy is pinned to vendor-fixed 13.0.7 after full archive/source/license review and actual cancellation/stream tests; its advisory backport range split was reviewed explicitly. Older 9/10/11 copies remain vulnerable, not vendor-fixed. Active export/test/catalog calls use local project/package globs, not remote patterns or a request timeout as a traversal security boundary. Babel normalizeRoot uses glob.sync on configured roots; Jest uses sync project/module/coverage paths; Lingui uses sync checked-in catalogs; fingerprint uses local ignore patterns and fixed **/.gitignore discovery. Expo CLI utils/glob.js anyMatchAsync does have AbortController first-match cancellation, but no consumer imports/calls it in this exact installed CLI tree; it must not be treated as a safe timeout. Sentry upload paths are not invoked in the personal export. No hosted glob/native/dev service is deployed. All copies and every direct consumer tree plus release configs/lock are pinned, including unaffected glob 7. A new glob service, imported cancellation helper or changed patterns invalidates this bounded build assessment.",
       "advisories": [
         {
           "id": "GHSA-3g3m-2fjr-6pw4",
-          "supplierId": 1244013,
+          "supplierId": 1250742,
           "cwe": "CWE-400",
           "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
           "package": "glob",
           "severity": "moderate",
           "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
-          "vulnerable": ">=9.0.0 <=14.0.1",
-          "patched": ">=14.0.2",
-          "versions": ["10.5.0", "11.1.0", "13.0.6", "9.3.5"]
+          "vulnerable": ">=9.0.0 <13.0.7",
+          "patched": ">=13.0.7",
+          "versions": ["10.5.0", "11.1.0", "9.3.5"]
         }
       ]
     },
@@ -216,7 +217,7 @@
       ]
     },
     "minimatch": {
-      "inventorySha256": "7e49485cadffe53a7fdd9bbfb3060483f48bfb2fa8f3e9af9eb0f6965cc0730e",
+      "inventorySha256": "aa2a10208c6cfaa1407a1b12cce011628b2aabc97a9f2410ab22f8b05fe42c32",
       "assessment": "Consumers are the fully inventoried glob copies, test-exclude, @expo/fingerprint 0.21.9, @ts-morph/common and ESLint configuration tooling. The release uses checked-in catalog/module/project/instrumentation patterns and package-owned fixed glob patterns, not network-supplied globparts. test-exclude matches filename against configured include/exclude; fingerprint Path.js builds matchers from local ignore patterns, with changed source and fixed local .gitignore discovery separately reviewed; ts-morph common uses minimatch for source-file patterns in lexicon generation. Lexicon source and build configs are versioned, not a public schema/pattern upload endpoint. Existing vulnerable amplification is not claimed fixed; release CI is a bounded read-only job and public requests cannot invoke this toolchain. Package/consumer/pattern/config/lock drift or runtime bundling fails closed; do not use this assessment for an untrusted build-as-a-service.",
       "advisories": [
         {
