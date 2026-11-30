@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
-  "lockSha256": "a34079622ae1cb80267738d9bfc3766b21ee17f3e97d0881ba52ea9b92563edc",
-  "boundarySha256": "fced4bfa7345cb60cab3e7228a48e18934da2293c28b3c2fcfc0bb75be565214",
+  "lockSha256": "4ca7b6ed3345c1a78cc227d85105a38c5e0147cfd5ff9ac6a724c1fc896b694f",
+  "boundarySha256": "628f161e8f84755cdd66e099fd1d6a6008ebb306b4b2cd49629922c30ddb0c9c",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -17,6 +17,7 @@
     "src/features/skyanchor/ReadingPlaceSlot.web.tsx",
     "src/features/skyanchor/useReadingPlace.web.ts",
     "package.json",
+    "pnpm-workspace.yaml",
     "app.config.js",
     "babel.config.js",
     "metro.config.ts",
@@ -160,8 +161,8 @@
       ]
     },
     "deepmerge": {
-      "inventorySha256": "d0fe32636cb23f7871a3206b7b3c677eb08c2acd015973d41437bd8e042d44ff",
-      "assessment": "All installed consumers are @expo/config 58.0.8 and 11.0.10 Config.js, and jest-config 30.5.2 build/index.js. They merge checked-in executable application/plugin config and Jest defaults/presets/globals, not feed/API/upload JSON. The vulnerable target-own __proto__ copy remains in deepmerge 4.3.1; this is not claimed patched. Release runs only reviewed static export/test configs from the exact candidate with frozen integrity-checked dependencies. Candidate jobs have read-only permissions and no deploy/write credentials. Native prebuild, arbitrary supplied presets and user config services are not an accepted release operation. Config/consumer/lock drift requires review.",
+      "inventorySha256": "ae7a95a9589510e935a6aa7bed4de47de30bb517ff2c1e00b32fe32245dec276",
+      "assessment": "All installed consumers are @expo/config 11.0.10 Config.js and jest-config 30.5.2 build/index.js; their source trees are unchanged and the superseded @expo/config 58.0.8 consumer was removed. They merge checked-in executable application/plugin config and Jest defaults/presets/globals, not feed/API/upload JSON. The vulnerable target-own __proto__ copy remains in deepmerge 4.3.1; this is not claimed patched. Release runs only reviewed static export/test configs from the exact candidate with frozen integrity-checked dependencies. Candidate jobs have read-only permissions and no deploy/write credentials. Native prebuild, arbitrary supplied presets and user config services are not an accepted release operation. Config/consumer/lock drift requires review.",
       "advisories": [
         {
           "id": "GHSA-gcqx-w48m-w2h4",
@@ -179,26 +180,26 @@
       ]
     },
     "glob": {
-      "inventorySha256": "146bb9ff25209cf1ed7c252c703a0b028d081147f2644df22a19fcf63f36cb46",
-      "assessment": "Full installed direct-consumer inventory includes Expo config/plugins/fingerprint/Metro/CLI, Jest config/runtime/reporters/test-exclude, Lingui, Babel module resolver, sucrase, Sentry build plugins, expo-updates and rimraf. Active export/test/catalog calls use local project/package globs, not remote patterns or a request timeout as a traversal security boundary. Babel normalizeRoot uses glob.sync on configured roots; Metro getWatchFolders searches package.json; Jest uses sync project/module/coverage paths; Lingui uses sync checked-in catalogs. Expo CLI utils/glob.js anyMatchAsync does have AbortController first-match cancellation, but no consumer imports/calls it in this exact installed CLI tree; it must not be treated as a safe timeout. Sentry upload paths are not invoked in the personal export. No hosted glob/native/dev service is deployed. All copies and every direct consumer tree plus release configs/lock are pinned, including unaffected glob 7. A new glob service, imported cancellation helper or changed patterns invalidates this bounded build assessment.",
+      "inventorySha256": "a253d004fad510910d28b6e9ae29c6f7e99322060fdff9c606037b4195926949",
+      "assessment": "Full installed direct-consumer inventory includes Expo CLI 58.1.19/fingerprint 0.21.9, Jest config/runtime/reporters/test-exclude, Lingui, Babel module resolver, sucrase, Sentry build plugins and rimraf; superseded Expo config/plugins/Metro/expo-updates direct consumers were removed. The compatible 13.x copy is pinned to vendor-fixed 13.0.7 after full archive/source/license review and actual cancellation/stream tests; its advisory backport range split was reviewed explicitly. Older 9/10/11 copies remain vulnerable, not vendor-fixed. Active export/test/catalog calls use local project/package globs, not remote patterns or a request timeout as a traversal security boundary. Babel normalizeRoot uses glob.sync on configured roots; Jest uses sync project/module/coverage paths; Lingui uses sync checked-in catalogs; fingerprint uses local ignore patterns and fixed **/.gitignore discovery. Expo CLI utils/glob.js anyMatchAsync does have AbortController first-match cancellation, but no consumer imports/calls it in this exact installed CLI tree; it must not be treated as a safe timeout. Sentry upload paths are not invoked in the personal export. No hosted glob/native/dev service is deployed. All copies and every direct consumer tree plus release configs/lock are pinned, including unaffected glob 7. A new glob service, imported cancellation helper or changed patterns invalidates this bounded build assessment.",
       "advisories": [
         {
           "id": "GHSA-3g3m-2fjr-6pw4",
-          "supplierId": 1244013,
+          "supplierId": 1250742,
           "cwe": "CWE-400",
           "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
           "package": "glob",
           "severity": "moderate",
           "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
-          "vulnerable": ">=9.0.0 <=14.0.1",
-          "patched": ">=14.0.2",
-          "versions": ["10.5.0", "11.1.0", "13.0.6", "9.3.5"]
+          "vulnerable": ">=9.0.0 <13.0.7",
+          "patched": ">=13.0.7",
+          "versions": ["10.5.0", "11.1.0", "9.3.5"]
         }
       ]
     },
     "picomatch": {
-      "inventorySha256": "83fdaad87320c8afb2e753fbe71393b26743a1481ec8a033635da9d8dff2dad3",
-      "assessment": "No fixed release is published for this advisory; installed 2.3.2 and 4.0.4 are not claimed patched. All copies and direct consumer trees are inventoried: Expo CLI exportAssets uses reviewed app assetPatternsToBeBundled (not configured for this web export), createFileTransform builds filters from local tooling options, Metro sideEffects compiles integrity-pinned package.json declarations, Parcel watcher converts local ignore options, lint-staged compiles reviewed package.json task keys, Jest util/haste-map/message-util compile checked-in test/coverage patterns, and anymatch/micromatch/readdirp/tinyglobby match configured local filesystem globs. Attacker-controlled feed/search/post strings are not patterns supplied to this toolchain, and neither picomatch nor these matching services is in the sealed browser or Worker runtime. The one-shot reviewed web export/tests run outside the deployed service with read-only CI credentials; no public pattern upload, hosted dev server, arbitrary user build configuration or general glob service is authorized. This assessment applies only to the exact supplier/consumer inventory, lock, release configs and advisory identity. Runtime bundling, consumer or config drift remains unresolved and fails closed.",
+      "inventorySha256": "34441afd3bf945ff70607d6e49c6aabd0ddbf5cd8eed98b74d65987bb8b71025",
+      "assessment": "No fixed release is published for this advisory; installed 2.3.2 and 4.0.4 are not claimed patched. All copies and direct consumer trees are inventoried: Expo CLI 58.1.19 exportAssets uses reviewed app assetPatternsToBeBundled (not configured for this web export), createFileTransform builds filters from local prebuild tooling options, Metro 58.0.21 sideEffects compiles integrity-pinned package.json declarations, Parcel watcher converts local ignore options, lint-staged compiles reviewed package.json task keys, Jest util/haste-map/message-util compile checked-in test/coverage patterns, and anymatch/micromatch/readdirp/tinyglobby match configured local filesystem globs. The obsolete nested jest-util consumer was removed; changed CLI and Metro call sites were separately reviewed. Attacker-controlled feed/search/post strings are not patterns supplied to this toolchain, and neither picomatch nor these matching services is in the sealed browser or Worker runtime. The one-shot reviewed web export/tests run outside the deployed service with read-only CI credentials; no public pattern upload, hosted dev server, arbitrary user build configuration or general glob service is authorized. This assessment applies only to the exact supplier/consumer inventory, lock, release configs and advisory identity. Runtime bundling, consumer or config drift remains unresolved and fails closed.",
       "advisories": [
         {
           "id": "GHSA-fc5q-39xc-vjpf",
@@ -216,8 +217,8 @@
       ]
     },
     "minimatch": {
-      "inventorySha256": "e2b7eff992050c95878d08647a1d3d17dc9e0f352e623f0d81146b1efbcb03f6",
-      "assessment": "Consumers are the fully inventoried glob copies, test-exclude, @expo/fingerprint, @ts-morph/common and ESLint configuration tooling. The release uses checked-in catalog/module/project/instrumentation patterns and package-owned fixed glob patterns, not network-supplied globparts. test-exclude matches filename against configured include/exclude; fingerprint Path.js builds matchers from local ignore patterns; ts-morph common uses minimatch for source-file patterns in lexicon generation. Lexicon source and build configs are versioned, not a public schema/pattern upload endpoint. Existing vulnerable amplification is not claimed fixed; release CI is a bounded read-only job and public requests cannot invoke this toolchain. Package/consumer/pattern/config/lock drift or runtime bundling fails closed; do not use this assessment for an untrusted build-as-a-service.",
+      "inventorySha256": "aa2a10208c6cfaa1407a1b12cce011628b2aabc97a9f2410ab22f8b05fe42c32",
+      "assessment": "Consumers are the fully inventoried glob copies, test-exclude, @expo/fingerprint 0.21.9, @ts-morph/common and ESLint configuration tooling. The release uses checked-in catalog/module/project/instrumentation patterns and package-owned fixed glob patterns, not network-supplied globparts. test-exclude matches filename against configured include/exclude; fingerprint Path.js builds matchers from local ignore patterns, with changed source and fixed local .gitignore discovery separately reviewed; ts-morph common uses minimatch for source-file patterns in lexicon generation. Lexicon source and build configs are versioned, not a public schema/pattern upload endpoint. Existing vulnerable amplification is not claimed fixed; release CI is a bounded read-only job and public requests cannot invoke this toolchain. Package/consumer/pattern/config/lock drift or runtime bundling fails closed; do not use this assessment for an untrusted build-as-a-service.",
       "advisories": [
         {
           "id": "GHSA-g3hv-75wg-m249",

@@ -778,6 +778,10 @@ async function mockUpstream(context, owner = didA) {
       result = {actors: [profile(didA)]}
     else if (nsid === 'app.bsky.notification.getUnreadCount')
       result = {count: 0}
+    else if (nsid === 'tools.ozone.inbox.getUnreadCount')
+      result = {
+        unreadCounts: {total: 0, reports: 0, subjects: 0, accountStatus: 0},
+      }
     else if (nsid === 'app.bsky.notification.listNotifications')
       result = {notifications: []}
     else if (nsid === 'app.bsky.graph.getMutes') result = {mutes: []}

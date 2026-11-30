@@ -180,6 +180,19 @@ for (const [source, target] of [
     'tiptap-MIT.txt',
   ],
   [path.join('node_modules', 'zod', 'LICENSE'), 'zod-MIT.txt'],
+  [
+    path.join('node_modules', 'react-native', 'LICENSE'),
+    'react-native-MIT.txt',
+  ],
+  [path.join('node_modules', 'expo', 'LICENSE'), 'expo-MIT.txt'],
+  [
+    path.join('node_modules', '@bsky', 'sdk', 'LICENSE.txt'),
+    'bsky-sdk-license.txt',
+  ],
+  [
+    path.join('node_modules', '@bsky.app', 'alf', 'package.json'),
+    'alf-package.json',
+  ],
   [path.join('patches', 'zod-security.json'), 'zod-backport.json'],
 ])
   copyFileSync(path.join(root, source), path.join(dist, 'licenses', target))

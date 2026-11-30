@@ -52,6 +52,7 @@ import {VideoClip_Stroke1_Corner0_Rounded as VideoIcon} from '#/components/icons
 import * as Layout from '#/components/Layout'
 import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {ProfileStarterPacks} from '#/components/StarterPack/ProfileStarterPacks'
+import {IS_WEB} from '#/env'
 import {ReadingPlaceSlot} from '#/features/skyanchor/ReadingPlaceSlot'
 import {type app} from '#/lexicons'
 import {navigate} from '#/Navigation'
@@ -528,7 +529,7 @@ function ProfileScreenLoaded({
           ? ({headerHeight, isFocused, scrollElRef}) => (
               <ProfileFeedSection
                 ref={repliesSectionRef}
-                feed={`author|${profile.did}|posts_with_replies`}
+                feed={`author|${profile.did}|${IS_WEB ? 'posts_with_replies' : 'posts_and_replies_only'}`}
                 headerHeight={headerHeight}
                 isFocused={isFocused}
                 scrollElRef={scrollElRef as ListRef}

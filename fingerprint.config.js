@@ -13,7 +13,11 @@ const config = {
    * that has run Metro and make EAS build cache lookups miss. Only `*.js` is
    * ignored so the shipped `dummy.md` keeps clean-install hashes unchanged.
    */
-  ignorePaths: ['**/node_modules/react-native-worklets/.worklets/*.js'],
+  ignorePaths: [
+    '**/node_modules/react-native-worklets/.worklets/*.js',
+    // Native share schemes/packages are covered by the resolved Expo config.
+    'src/components/ShareDialog/catalog.ts',
+  ],
   /*
    * The nano icon fonts are linked into the native binary, but the fingerprint
    * only sees the plugin config, not the icons. Without this, adding or

@@ -29,6 +29,27 @@ import {spawnSync} from 'node:child_process'
 import {verify, X509Certificate} from 'node:crypto'
 import {parse, parseAllDocuments, stringify} from 'yaml'
 
+for (const policy of [
+  'BSKY_RANKING_CONTEXT_ENABLED',
+  'BSKY_FEED_FEEDBACK_ENABLED',
+]) {
+  test(`${policy} stays disabled independently of inherited build environment`, () => {
+    const source = fs.readFileSync(path.join('src', 'env', 'common.ts'), 'utf8')
+    const tree = ts.createSourceFile(
+      'common.ts',
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+    )
+    const declaration = tree.statements
+      .filter(ts.isVariableStatement)
+      .flatMap(statement => statement.declarationList.declarations)
+      .find(node => ts.isIdentifier(node.name) && node.name.text === policy)
+    assert.ok(declaration)
+    assert.equal(declaration.initializer?.kind, ts.SyntaxKind.FalseKeyword)
+  })
+}
+
 test('Expo certificate consumer round-trips generated keys, X.509 and CSR with the installed forge', () => {
   const require = createRequire(import.meta.url)
   const certificates = require('@expo/code-signing-certificates')
@@ -632,6 +653,47 @@ test('Committed source license notices match supplier text and fail on drift', (
       'Altered notice',
     )
     assert.throws(() => verifySourceNotices(root), /differs/)
+  } finally {
+    fs.rmSync(root, {recursive: true})
+  }
+})
+
+test('Retained ALF declaration permits formatting only and rejects metadata drift', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-declaration-'))
+  try {
+    fs.mkdirSync(path.join(root, 'licenses'))
+    for (const [supplier, notice] of [
+      [['lucide-static', 'LICENSE'], 'lucide-ISC.txt'],
+      [
+        ['@react-navigation', 'elements', 'LICENSE'],
+        'react-navigation-MIT.txt',
+      ],
+      [['@tiptap', 'core', 'LICENSE.md'], 'tiptap-MIT.txt'],
+      [['zod', 'LICENSE'], 'zod-MIT.txt'],
+      [['react-native', 'LICENSE'], 'react-native-MIT.txt'],
+      [['expo', 'LICENSE'], 'expo-MIT.txt'],
+      [['@bsky', 'sdk', 'LICENSE.txt'], 'bsky-sdk-license.txt'],
+      [['@bsky.app', 'alf', 'package.json'], 'alf-package.json'],
+    ]) {
+      const target = path.join(root, 'node_modules', ...supplier)
+      fs.mkdirSync(path.dirname(target), {recursive: true})
+      fs.copyFileSync(path.join('node_modules', ...supplier), target)
+      fs.copyFileSync(
+        path.join('licenses', notice),
+        path.join(root, 'licenses', notice),
+      )
+    }
+    const declarationPath = path.join(root, 'licenses', 'alf-package.json')
+    const declaration = JSON.parse(fs.readFileSync(declarationPath, 'utf8'))
+    fs.writeFileSync(declarationPath, JSON.stringify(declaration))
+    verifySourceNotices(root)
+    for (const field of ['license', 'version', 'author']) {
+      fs.writeFileSync(
+        declarationPath,
+        JSON.stringify({...declaration, [field]: 'changed'}),
+      )
+      assert.throws(() => verifySourceNotices(root), /differs/)
+    }
   } finally {
     fs.rmSync(root, {recursive: true})
   }

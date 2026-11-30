@@ -1,0 +1,56 @@
+{
+  "name": "@bsky.app/alf",
+  "version": "0.2.2",
+  "license": "MIT",
+  "description": "Bluesky's atomic CSS design system.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bluesky-social/toolbox"
+  },
+  "author": "Eric Bailey <git@esb.lol> (https://github.com/estrattonbailey)",
+  "homepage": "https://github.com/bluesky-social/toolbox/tree/main/packages/alf",
+  "main": "dist/index.js",
+  "files": [
+    "core.js",
+    "core.d.ts",
+    "dist",
+    "src",
+    "!src/__tests__",
+    "package.json"
+  ],
+  "keywords": [
+    "bluesky",
+    "style",
+    "css",
+    "tailwind",
+    "atomic",
+    "utility-first"
+  ],
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "esbuild": "^0.28.0",
+    "prettier": "^3.6.2",
+    "react": "19.3.0",
+    "react-native": "0.88.0",
+    "typescript": "^6.0.3",
+    "vitest": "^3.1.1"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write ."
+  }
+}

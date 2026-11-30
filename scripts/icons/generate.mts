@@ -12,6 +12,15 @@ const sourceRoot = path.join(repoRoot, 'assets/icons')
 const outputRoot = path.join(repoRoot, 'src/components/icons')
 
 try {
+  if (process.argv.includes('--fonts-only')) {
+    const differences = await applyNanoFonts({check, repoRoot})
+    if (differences.length) {
+      console.error(`Icon fonts are stale:\n${differences.map(file => `- ${file}`).join('\n')}`)
+      process.exitCode = 1
+    } else {
+      console.log(check ? 'checked icon fonts' : 'generated icon fonts')
+    }
+  } else {
   const result = await buildIconSet({outputRoot, scanRoot: path.join(repoRoot, 'src'), sourceRoot})
   const differences = [
     ...(await applyIconSet({check, outputRoot, result, sourceRoot})),
@@ -52,6 +61,7 @@ try {
         )
       }
     }
+  }
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)

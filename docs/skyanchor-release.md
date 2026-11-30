@@ -23,6 +23,18 @@ The three bounded public configuration/geolocation routes are not a general
 proxy. Private sync is same-origin and explicitly opt-in. Cloud availability
 does not guarantee background saves.
 
+Stable app integrations do not deploy or upgrade the retained standalone
+`bskylink`, `bskyogcard`, `bskyweb` or `bskyembed` services. Their separate
+databases, containers, metrics servers and dependency locks are outside this
+personal static-web/Worker release. Keep their source at the retained baseline
+unless a separate reviewed service update is explicitly undertaken; do not
+partially copy app-adjacent fixes into an otherwise unreviewed service tree.
+
+Optional Bluesky ranking-context enrichment is disabled in this fork. Platform,
+cached location/IP and device timezone are not added to feed or Atmosphere
+ranking requests. This policy does not disable the local region lookup required
+for age-assurance decisions or change explicitly selected feed interests.
+
 For browser checkpoints, the owner must apply the additive versioned
 `0003_device_checkpoints.sql` once, after 0001/0002, deploy the new Worker API
 first, then update the frontend. This local work performs none of those hosted

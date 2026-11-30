@@ -80,12 +80,6 @@
     }
   },
   "src/analytics/metrics/client.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 8
-    },
     "typescript/require-await": {
       "count": 5
     }
@@ -292,11 +286,6 @@
   },
   "src/components/StarterPack/Wizard/WizardEditListDialog.tsx": {
     "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/WhoCanReply.tsx": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -927,11 +916,6 @@
       "count": 1
     }
   },
-  "src/state/feed-feedback.tsx": {
-    "typescript/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/state/gallery.ts": {
     "typescript/prefer-promise-reject-errors": {
       "count": 1
@@ -1067,20 +1051,9 @@
       "count": 2
     }
   },
-  "src/state/queries/notifications/feed.ts": {
-    "typescript/no-explicit-any": {
-      "count": 2
-    },
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "src/state/queries/notifications/unread.tsx": {
     "typescript/no-floating-promises": {
-      "count": 3
+      "count": 1
     },
     "typescript/no-unsafe-member-access": {
       "count": 4
@@ -1094,9 +1067,6 @@
   "src/state/queries/pinned-post.ts": {
     "typescript/no-explicit-any": {
       "count": 1
-    },
-    "typescript/no-floating-promises": {
-      "count": 2
     }
   },
   "src/state/queries/post-feed.ts": {
@@ -1409,11 +1379,6 @@
     },
     "typescript/no-unsafe-member-access": {
       "count": 1
-    }
-  },
-  "src/view/screens/Notifications.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
     }
   },
   "src/view/screens/Storybook/ListContained.tsx": {

@@ -5,10 +5,16 @@ const result = spawnSync('git', ['diff', '--name-only', '--diff-filter=ACM'], {
   encoding: 'utf8',
 })
 if (result.status !== 0) process.exit(result.status ?? 1)
-const files = result.stdout
+const untracked = spawnSync(
+  'git',
+  ['ls-files', '--others', '--exclude-standard'],
+  {encoding: 'utf8'},
+)
+if (untracked.status !== 0) process.exit(untracked.status ?? 1)
+const files = (result.stdout + untracked.stdout)
   .trim()
   .split('\n')
-  .filter(file => /\.(tsx?|js|json|jsonc|ya?ml|md)$/.test(file))
+  .filter(file => /\.(tsx?|mts|js|json|jsonc|ya?ml|md)$/.test(file))
 files.push(
   path.join('src', 'features', 'skyanchor'),
   path.join('scripts', 'skyanchor'),
@@ -17,6 +23,9 @@ files.push(
   path.join('proof', 'profile-reading.mjs'),
   path.join('proof', 'profile-latest.mjs'),
   path.join('proof', 'restore-loading.test.mjs'),
+  path.join('proof', 'referral.test.mjs'),
+  path.join('proof', 'deferred-link.test.mjs'),
+  path.join('proof', 'upstream-supplier.test.mjs'),
   path.join('proof', 'local-save.test.mjs'),
   path.join('proof', 'local-save.mjs'),
   path.join('proof', 'phone-search.mjs'),

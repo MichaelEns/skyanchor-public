@@ -88,6 +88,10 @@ for (const name of [
   'tiptap-MIT.txt',
   'zod-MIT.txt',
   'zod-backport.json',
+  'react-native-MIT.txt',
+  'expo-MIT.txt',
+  'bsky-sdk-license.txt',
+  'alf-package.json',
 ]) {
   if (!fs.existsSync(path.join('dist', 'licenses', name)))
     failures.push(`Missing ${name}`)

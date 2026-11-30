@@ -45,7 +45,15 @@ export function createSinglePathSVG({
   glyph?: NanoGlyphName
 }) {
   const Icon = forwardRef<Svg, Props>(function LogoImpl(props, ref) {
-    const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+    const {
+      fill,
+      width,
+      height,
+      viewBox: resolvedViewBox,
+      style,
+      gradient,
+      ...rest
+    } = useCommonSVGProps(props, viewBox)
 
     const hasStroke = strokeWidth > 0
 
@@ -54,9 +62,9 @@ export function createSinglePathSVG({
         fill="none"
         {...rest}
         ref={ref}
-        viewBox={viewBox ?? '0 0 24 24'}
-        width={size}
-        height={size}
+        viewBox={resolvedViewBox}
+        width={width}
+        height={height}
         style={[style]}>
         {gradient}
         <Path
@@ -89,16 +97,24 @@ export function createMultiPathSVG({
   viewBox?: string
 }) {
   const Icon = forwardRef<Svg, Props>(function LogoImpl(props, ref) {
-    const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+    const {
+      fill,
+      width,
+      height,
+      viewBox: resolvedViewBox,
+      style,
+      gradient,
+      ...rest
+    } = useCommonSVGProps(props, viewBox)
 
     return (
       <Svg
         fill="none"
         {...rest}
         ref={ref}
-        viewBox={viewBox ?? '0 0 24 24'}
-        width={size}
-        height={size}
+        viewBox={resolvedViewBox}
+        width={width}
+        height={height}
         style={[style]}>
         {gradient}
         {paths.map((path, i) => (
@@ -156,7 +172,15 @@ export function createSVG({
   glyph?: NanoGlyphName
 }) {
   const Icon = forwardRef<Svg, Props>(function LogoImpl(props, ref) {
-    const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+    const {
+      fill,
+      width,
+      height,
+      viewBox: resolvedViewBox,
+      style,
+      gradient,
+      ...rest
+    } = useCommonSVGProps(props, viewBox)
     const paint = (value: string | undefined) =>
       value === 'currentColor' ? fill : value
 
@@ -165,9 +189,9 @@ export function createSVG({
         fill="none"
         {...rest}
         ref={ref}
-        viewBox={viewBox}
-        width={size}
-        height={size}
+        viewBox={resolvedViewBox}
+        width={width}
+        height={height}
         style={[style]}>
         {gradient}
         {elements.map((element, i) => {

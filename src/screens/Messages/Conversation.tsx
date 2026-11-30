@@ -10,14 +10,12 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {
   type RouteProp,
   useFocusEffect,
-  useIsFocused,
   useNavigation,
   useRoute,
 } from '@react-navigation/native'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
-import {useViewportZoomLock} from '#/lib/hooks/useViewportZoomLock'
 import {getMessagesNavigationAction} from '#/lib/routes/navigation'
 import {
   type CommonNavigatorParams,
@@ -103,11 +101,8 @@ function Inner({convoId}: {convoId: string}) {
   const convoState = useConvo()
   const {t: l} = useLingui()
   const {currentAccount} = useSession()
-  const isFocused = useIsFocused()
   const {top: topInset} = useSafeAreaInsets()
   const {data: convoData} = useConvoQuery({convoId})
-
-  useViewportZoomLock({enabled: isFocused})
 
   const convo = convoData
     ? parseConvoView(convoData, currentAccount?.did)

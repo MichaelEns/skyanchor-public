@@ -6,6 +6,7 @@ A collection of native utilities for the Bluesky Social app. This Expo module pr
 
 This module consolidates several native features into a single Expo module:
 
+- **AppLink**: App-only URL handoffs using iOS Universal Links and Android App Links
 - **PlatformInfo**: Platform-specific accessibility and audio session management
 - **Referrer**: Tracking how users arrive at the app (web referrers, app referrers, Google Play install referrer)
 - **SharedPrefs**: Shared preferences storage using native platform APIs (UserDefaults on iOS, SharedPreferences on Android)
@@ -13,6 +14,21 @@ This module consolidates several native features into a single Expo module:
 - **NotificationSettings**: iOS handler that routes the system "notification settings" intent into the app
 
 ## Modules
+
+### AppLink
+
+`AppLink.tryOpen(url): Promise<boolean>` asks the OS to open an HTTP(S) URL
+directly in a non-browser app, without opening a browser or showing an app
+chooser. It returns `false` when no app handles the URL; callers should continue
+through their normal browser flow on `false` or rejection.
+
+- iOS uses Universal Links with `universalLinksOnly`.
+- Android 11+ requires a non-browser default handler. Earlier Android versions
+  resolve the default handler and exclude browsers and the system chooser.
+- Web and native binaries built without the module return `false`.
+
+Adding this module requires rebuilding both native apps; an OTA update alone
+will keep the existing browser behavior on older binaries.
 
 ### PlatformInfo
 
@@ -27,6 +43,7 @@ Provides platform-specific information and audio session control.
 - `setAudioCategory(category: AudioCategory): void` - iOS only. Sets the AVAudioSession category. Use `AudioCategory.Playback` for video/music playback and `AudioCategory.Ambient` for audio that mixes with other apps.
 
 **Platform Support:**
+
 - iOS: Full support for all functions
 - Android: `getIsReducedMotionEnabled()` only
 - Web: `getIsReducedMotionEnabled()` only
@@ -45,6 +62,7 @@ Tracks how users arrive at the app from external sources.
 - `getGooglePlayReferrerInfoAsync(): Promise<GooglePlayReferrerInfo>` - Android only. Retrieves Google Play install referrer information including install timestamp and click timestamp. Uses the Google Play Install Referrer API.
 
 **Platform Support:**
+
 - iOS: `getReferrerInfo()` only (reads from SharedPrefs)
 - Android: Both functions
 - Web: `getReferrerInfo()` only
@@ -66,6 +84,7 @@ Native key-value storage that persists across app restarts. Uses iOS App Groups 
 
 **Default Values (Android only):**
 The Android implementation initializes certain keys with default values on first access:
+
 - `playSoundChat`: true
 - `playSoundFollow`: false
 - `playSoundLike`: false
@@ -76,11 +95,13 @@ The Android implementation initializes certain keys with default values on first
 - `badgeCount`: 0
 
 **Platform Support:**
+
 - iOS: Full support (uses UserDefaults with App Group)
 - Android: Full support (uses SharedPreferences)
 - Web: Not implemented
 
 **Implementation Notes:**
+
 - iOS uses App Group suite `group.app.bsky` to share preferences with app extensions
 - Android stores preferences in `xyz.blueskyweb.app`
 - Both platforms work around a bug where `JavaScriptValue.isString()` can cause crashes, so there's a separate `setString` function internally
@@ -101,6 +122,7 @@ A React Native view component that detects which view is currently "active" base
 ```
 
 **Props:**
+
 - `enabled: boolean` - Whether this view participates in visibility tracking
 - `onChangeStatus: (isActive: boolean) => void` - Callback fired when the view becomes active or inactive
 - `children: React.ReactNode` - Child components
@@ -120,6 +142,7 @@ The module maintains a global registry of all VisibilityView instances. When vie
 This is useful for features like video autoplay, where you want to know which video is currently the "primary" one the user is viewing.
 
 **Platform Support:**
+
 - iOS: Full support using UIView position tracking
 - Android: Full support using View position tracking
 - Web: Passthrough component (renders children without tracking)
@@ -139,6 +162,7 @@ a `bluesky://settings/notifications` deep link, which the app's existing linking
 config routes to the notification settings screen.
 
 **Platform Support:**
+
 - iOS: Full support
 - Android: Not applicable (Android opens the system notification settings directly)
 - Web: Not applicable
@@ -153,11 +177,13 @@ The module uses platform-specific file extensions to provide appropriate impleme
 ### Native Layer
 
 **iOS:**
+
 - Swift implementation using Expo Modules Core
 - Files organized by feature in subdirectories (PlatformInfo/, Referrer/, SharedPrefs/, Visibility/)
 - Uses standard iOS APIs: UIAccessibility, AVAudioSession, UserDefaults, UIView
 
 **Android:**
+
 - Kotlin implementation using Expo Modules Core
 - Package structure: `expo.modules.blueskyswissarmy.[feature]`
 - Uses standard Android APIs: Settings.Global, InstallReferrerClient, SharedPreferences, View
@@ -165,18 +191,21 @@ The module uses platform-specific file extensions to provide appropriate impleme
 ## Key Files
 
 ### TypeScript
+
 - `index.ts` - Main module exports
 - `src/NotImplemented.ts` - Error thrown when functionality is not available on current platform
 - `src/[Feature]/types.ts` - TypeScript type definitions for each feature
 - `src/[Feature]/index.*.ts` - Platform-specific implementations
 
 ### iOS
+
 - `ios/ExpoBlueskySwissArmy.podspec` - CocoaPods specification
 - `ios/[Feature]/Expo*Module.swift` - Expo module definitions
 - `ios/SharedPrefs/SharedPrefs.swift` - Shared preference manager (usable from other native code)
 - `ios/Visibility/VisibilityViewManager.swift` - Global view tracking manager
 
 ### Android
+
 - `android/build.gradle` - Gradle build configuration (includes installreferrer dependency)
 - `android/src/main/java/expo/modules/blueskyswissarmy/[feature]/Expo*Module.kt` - Expo module definitions
 - `android/src/main/java/expo/modules/blueskyswissarmy/sharedprefs/SharedPrefs.kt` - Shared preference manager
