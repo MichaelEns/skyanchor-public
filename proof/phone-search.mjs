@@ -42,6 +42,11 @@ export async function verifyPhoneSearch({
         'Pinch zoom must remain permitted',
       )
       await input.tap()
+      assert.equal(
+        await page.locator('meta[name="viewport"]').getAttribute('content'),
+        viewport,
+        'Focusing Search must not replace the viewport or disable pinch zoom',
+      )
       await input.fill('reader')
       const option = page
         .getByRole('option')
@@ -66,6 +71,7 @@ export async function verifyPhoneSearch({
         name: 'Phone WebKit search input',
         scale,
         fontSizeCSSPx: fontSize,
+        focusedViewportUnchanged: true,
       })
     } finally {
       await context.close()

@@ -13,6 +13,66 @@ immediate Back, cancellation, viewport geometry, regional PDS handoff and
 contrast expectations. They do not authenticate a real account or claim
 physical-device acceptance.
 
+Referral attribution is disabled when the metrics endpoint is not configured.
+The owning regression verifies that this path reads neither the current URL nor
+the attribution cache, writes no attribution and leaves existing stored bytes
+untouched. Enabled telemetry retains the upstream seven-day expiry semantics;
+the same proof also verifies that native code does not access browser storage.
+
+Optional ranking context remains disabled by a checked-in fork policy, not an
+inherited environment variable. Tests prove that the disabled path reads neither
+cached geolocation nor device calendars and emits none of the new platform,
+country, region, city, IP or timezone headers on web, iOS and Android. The
+upstream enabled-path tests remain intact under an explicit test-only override.
+Local age-assurance geolocation and user-selected feed interests are unchanged.
+Query-level Explore and recommendation tests also assert the exact outgoing
+headers with ranking context disabled. Their detailed upstream enabled-path
+assertions remain under an explicit test-only policy override; neither path
+weakens the production privacy guard.
+
+Feed interaction feedback remains disabled by a separate checked-in false
+policy. Its upstream event-shape, batching and third-party restrictions are
+tested under an explicit test-only override, while disabled-policy tests require
+no network feedback for either an owned or third-party feed. Neither build
+environment variables nor ordinary UI state enable either disclosure policy.
+
+DM catch-up stages its cursor until the fetched batch can be delivered. The
+owning tests cancel a later page and require every queued revision to replay
+after resume. They also verify that a throwing subscriber is logged individually
+and cannot prevent later subscribers receiving logs, gaps, connection or errors.
+The phone Search proof compares the actual viewport metadata while the input is
+focused, not only before focus, so a temporary `maximum-scale=1` lock fails.
+
+Supplier compatibility proofs execute the installed Expo native fetch header
+merging and web safe-area provider. They retain explicit upload MIME types over
+Blob defaults, generated multipart boundary precedence and safe-area clamping
+when the provider extends beyond viewport edges. The latter behavior is now
+supplied by the upgraded package rather than the prior local patch. Synthetic
+native request and DOM boundaries isolate these contracts without sending uploads
+or claiming native-device acceptance.
+
+The activity-list route reports malformed percent encoding visibly without
+requesting records; valid encoded lists retain their existing URI filtering and
+generated-link bound. Glyph and SVG icon paths also retain the same explicit-zero
+width behavior, token precedence and non-square fallback contract.
+
+Gallery navigation retains a surviving card's key through item removal or
+reordering. A regression removes an earlier card after genuine user navigation
+and requires no extra index-change callback when that same card becomes index
+zero. Page indicators and keyboard focus update silently; a subsequent move to
+another card still reports navigation. The full gallery and tooltip suites
+remain in the exact-candidate selectors.
+
+Links may opt into a host's `beforeNavigate` callback to run the existing
+navigation action after its dialog closes. Photo-dialog profile, rich-text and
+gallery links use that callback rather than closing and navigating concurrently.
+The exact link handler proof retains internal navigation, external proxy/warning
+decisions, modified web clicks and explicit cancellation; unhosted links remain
+immediate. Photo-dialog tests require no navigation until the close callback runs.
+Normal deferred web navigation captures its reading departure before host-close
+geometry changes, exactly once; modified clicks retain their existing new-tab
+behavior without that capture.
+
 `pnpm skyanchor:e2e --foreground-shell-only` reproduces both floating controls
 being too low after a zero footer-height report and too high after an
 oversized stale report. It invokes the actual React Native Web layout handler
@@ -342,6 +402,16 @@ source-map/metafile and direct-consumer inventories. A nonshipped dependency
 alone is not sufficient justification. Unknown advisory/config/source drift
 blocks release. Rebinding requires the fixed reviewed lock and installed
 consumer inventories; it does not waive security findings.
+
+The 1.138.0 supplier review covers all 89 newly introduced public archives,
+all 21 installed patched-package postimages and every installed direct consumer
+of each restricted build dependency. Changed Expo CLI, Metro and fingerprint
+callers use reviewed local configuration/package patterns, not network-supplied
+patterns. Removed consumers are not carried forward as current evidence.
+The exact new lock and consumer hashes are accepted only for this bounded
+static-web release. Existing advisory identities, vulnerable versions and
+runtime-bundling rejection remain unchanged; no vendor fix or audit-zero result
+is implied. A fresh exact-candidate export and full gate are still mandatory.
 
 `pnpm skyanchor:publication` inventories the publication Git tree and independent
 linear root history. The owner must additionally scan every reachable new Git

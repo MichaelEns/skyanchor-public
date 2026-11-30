@@ -106,7 +106,7 @@ function tokenizePathData(data, file) {
       index += afterComma[0].length
       PATH_TOKEN.lastIndex = index
       const next = PATH_TOKEN.exec(data)
-      if (!next || /[A-Za-z]/.test(next[0])) {
+      if (!next || /^[A-Za-z]$/.test(next[0])) {
         fail(file, `misplaced comma near ${JSON.stringify(data.slice(index, index + 16))}`)
       }
     }
@@ -114,7 +114,7 @@ function tokenizePathData(data, file) {
     PATH_TOKEN.lastIndex = index
     const match = PATH_TOKEN.exec(data)
     if (!match) fail(file, `malformed path data near ${JSON.stringify(data.slice(index, index + 16))}`)
-    tokens.push(/[A-Za-z]/.test(match[0]) ? match[0] : Number(match[0]))
+    tokens.push(/^[A-Za-z]$/.test(match[0]) ? match[0] : Number(match[0]))
     index = PATH_TOKEN.lastIndex
   }
   return tokens
@@ -876,7 +876,15 @@ export async function applyNanoFonts({check, repoRoot}) {
       }
       for (const built of [results[index].ttfPath, results[index].woff2Path].filter(Boolean)) {
         const binary = path.join(repoRoot, set.outputDir, path.basename(built))
-        try { await fs.access(binary) } catch { differences.push(path.relative(process.cwd(), binary)) }
+        let committedBytes
+        try {
+          committedBytes = await fs.readFile(binary)
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error
+        }
+        if (!committedBytes?.equals(await fs.readFile(built))) {
+          differences.push(path.relative(process.cwd(), binary))
+        }
       }
     }
     return differences
@@ -903,7 +911,7 @@ export async function applyIconSet({check, outputRoot, result, sourceRoot}) {
   for (const [relative, contents] of result.tsOutputs) await compareOrWrite(outputRoot, relative, contents)
 
   const existing = await listFiles(outputRoot)
-  for (const relative of existing.filter(file => file.endsWith('.tsx') && !result.tsOutputs.has(file))) {
+  for (const relative of existing.filter(file => file.endsWith('.tsx') && !result.tsOutputs.has(file.split(path.sep).join('/')))) {
     const target = path.join(outputRoot, relative)
     const contents = await fs.readFile(target, 'utf8')
     if (!contents.startsWith(GENERATED_HEADER)) continue

@@ -93,12 +93,17 @@ export function usePinnedPostMutation() {
           Toast.show(_(msg({message: 'Post unpinned', context: 'toast'})))
         }
 
-        queryClient.invalidateQueries({
+        await queryClient.invalidateQueries({
           queryKey: FEED_RQKEY(
             `author|${currentAccount.did}|posts_and_author_threads`,
           ),
         })
-        queryClient.invalidateQueries({
+        await queryClient.invalidateQueries({
+          queryKey: FEED_RQKEY(
+            `author|${currentAccount.did}|posts_and_replies_only`,
+          ),
+        })
+        await queryClient.invalidateQueries({
           queryKey: FEED_RQKEY(
             `author|${currentAccount.did}|posts_with_replies`,
           ),

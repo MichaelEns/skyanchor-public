@@ -11,6 +11,8 @@ import {Logger} from '#/logger'
 import {
   BACKGROUND_POLL_INTERVAL,
   DEFAULT_POLL_INTERVAL,
+  LOG_PAGE_SIZE,
+  MAX_CATCH_UP_PAGES,
 } from '#/state/messages/events/const'
 import {
   type MessagesEventBusDispatch,
@@ -77,22 +79,28 @@ export class MessagesEventBus {
     },
   ) {
     const handle = (event: MessagesEventBusEvent) => {
-      if (event.type === 'logs' && options.convoId) {
-        const filteredLogs = event.logs.filter(log => {
-          if ('convoId' in log && log.convoId === options.convoId) {
-            return log.convoId === options.convoId
-          }
-          return false
-        })
-
-        if (filteredLogs.length > 0) {
-          handler({
-            ...event,
-            logs: filteredLogs,
+      try {
+        if (event.type === 'logs' && options.convoId) {
+          const filteredLogs = event.logs.filter(log => {
+            if ('convoId' in log && log.convoId === options.convoId) {
+              return log.convoId === options.convoId
+            }
+            return false
           })
+
+          if (filteredLogs.length > 0) {
+            handler({
+              ...event,
+              logs: filteredLogs,
+            })
+          }
+        } else {
+          handler(event)
         }
-      } else {
-        handler(event)
+      } catch (e) {
+        logger.error('subscriber error handling chat events', {
+          safeMessage: e instanceof Error ? e.message : String(e),
+        })
       }
     }
 
@@ -377,41 +385,71 @@ export class MessagesEventBus {
     //   },
     // )
 
-    let needsEmit = false
-    let batch: chat.bsky.convo.getLog.$OutputBody['logs'] = []
+    const batch: chat.bsky.convo.getLog.$OutputBody['logs'] = []
+    let skippedBacklog = false
+    let latestRev = this.latestRev
 
     try {
-      const response = await networkRetry(2, () => {
+      /*
+       * A full page means there's more waiting, e.g. after coming back from
+       * the background, so keep paging instead of waiting for the next tick.
+       */
+      for (let page = 1; ; page++) {
+        const response = await networkRetry(2, () => {
+          controller.signal.throwIfAborted()
+          return this.chatClient.call(
+            chat.bsky.convo.getLog,
+            {cursor: latestRev},
+            {signal: controller.signal},
+          )
+        })
         controller.signal.throwIfAborted()
-        return this.chatClient.call(
-          chat.bsky.convo.getLog,
-          {cursor: this.latestRev},
-          {signal: controller.signal},
-        )
-      })
-      if (controller.signal.aborted) return
 
-      // throw new Error('UNCOMMENT TO TEST POLL FAILURE')
+        // throw new Error('UNCOMMENT TO TEST POLL FAILURE')
 
-      const {logs: events} = response
+        const {logs: events} = response
 
-      for (const ev of events) {
-        /*
-         * If there's a rev, we should handle it. If there's not a rev, we don't
-         * know what it is.
-         */
-        if ('rev' in ev && typeof ev.rev === 'string') {
+        for (const ev of events) {
           /*
-           * We only care about new events
+           * If there's a rev, we should handle it. If there's not a rev, we
+           * don't know what it is.
            */
-          if (ev.rev > (this.latestRev = this.latestRev || ev.rev)) {
+          if ('rev' in ev && typeof ev.rev === 'string') {
             /*
-             * Update rev regardless of if it's a ev type we care about or not
+             * We only care about new events
              */
-            this.latestRev = ev.rev
-            needsEmit = true
-            batch.push(ev)
+            if (ev.rev > (latestRev = latestRev || ev.rev)) {
+              /*
+               * Update rev regardless of if it's a ev type we care about or not
+               */
+              latestRev = ev.rev
+              batch.push(ev)
+            }
           }
+        }
+
+        if (events.length < LOG_PAGE_SIZE) break
+
+        if (page >= MAX_CATCH_UP_PAGES) {
+          /*
+           * Too far behind to replay, e.g. a web tab on a laptop that slept
+           * for a day. Skip ahead to the present and have subscribers refetch,
+           * rather than replaying the rest of the backlog a page at a time.
+           */
+          const {cursor} = await networkRetry(2, () => {
+            controller.signal.throwIfAborted()
+            return this.chatClient.call(
+              chat.bsky.convo.getLog,
+              {},
+              {signal: controller.signal},
+            )
+          })
+          controller.signal.throwIfAborted()
+          if (cursor && (!latestRev || cursor > latestRev)) {
+            latestRev = cursor
+          }
+          skippedBacklog = true
+          break
         }
       }
     } catch (e: unknown) {
@@ -438,21 +476,13 @@ export class MessagesEventBus {
       this.pending.delete(controller)
     }
 
-    /*
-     * Emit outside the try/catch above so a throwing subscriber is not
-     * misreported as a poll failure (which would show a network-error banner
-     * and drop the batch, since the revs have already been consumed). poll()
-     * runs from setInterval, so we must not let the exception escape - log it
-     * and move on without dispatching Error.
-     */
-    if (needsEmit) {
-      try {
-        this.emitter.emit('event', {type: 'logs', logs: batch})
-      } catch (e) {
-        logger.error(`subscriber error handling chat events`, {
-          safeMessage: e instanceof Error ? e.message : String(e),
-        })
-      }
+    /* Cancelled catch-up keeps its previous cursor so the batch can be replayed. */
+    this.latestRev = latestRev
+    if (skippedBacklog || batch.length > 0) {
+      this.emitter.emit(
+        'event',
+        skippedBacklog ? {type: 'gap'} : {type: 'logs', logs: batch},
+      )
     }
   }
 }

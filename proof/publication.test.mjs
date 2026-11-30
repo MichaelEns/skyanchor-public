@@ -8,6 +8,7 @@ import {gitAt} from '../scripts/skyanchor/upstream.mjs'
 import {
   inspectFile,
   inspectWorkflow,
+  verifyCurrent,
   verifyPublication,
 } from '../scripts/skyanchor/publication.mjs'
 
@@ -62,6 +63,61 @@ test('Publication checks real root ancestry and every retained historical tree',
   git('add', '.')
   git('commit', '-qm', 'Current bytes safe')
   assert.throws(() => verifyPublication(root), /LF/)
+})
+
+test('Prospective inventory handles versioned patch deletions without stripping required notices or history', t => {
+  fs.mkdirSync('.publication-local', {recursive: true})
+  const root = fs.mkdtempSync(
+    path.resolve('.publication-local', 'prospective-test-'),
+  )
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}))
+  const git = (...args) => gitAt(root, args)
+  git('init', '-q', '-b', 'main')
+  git('config', 'user.name', 'MichaelEns')
+  git('config', 'user.email', '44419611+MichaelEns@users.noreply.github.com')
+  git('config', 'commit.gpgsign', 'false')
+  git('config', 'core.autocrlf', 'false')
+  for (const file of ['LICENSE', 'NOTICE.md', 'ASSETS.md'])
+    fs.writeFileSync(path.join(root, file), 'Synthetic fixture notice.\n')
+  fs.writeFileSync(path.join(root, 'package.json'), '{"private":true}\n')
+  fs.writeFileSync(path.join(root, '.gitattributes'), '* text=auto eol=lf\n')
+  fs.mkdirSync(path.join(root, 'patches'))
+  fs.writeFileSync(
+    path.join(root, 'patches', 'vendor@1.patch'),
+    'Synthetic old patch.\n',
+  )
+  git('add', '.')
+  git(
+    'commit',
+    '-qm',
+    'Synthetic public root\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>',
+  )
+  fs.unlinkSync(path.join(root, 'patches', 'vendor@1.patch'))
+  fs.writeFileSync(
+    path.join(root, 'patches', 'vendor@2.patch'),
+    'Synthetic new patch.\n',
+  )
+
+  const current = verifyCurrent(root)
+  assert.ok(
+    !current.inventory.some(item => item.file === 'patches/vendor@1.patch'),
+  )
+  assert.ok(
+    current.inventory.some(item => item.file === 'patches/vendor@2.patch'),
+  )
+  assert.ok(
+    verifyPublication(root).inventory.some(
+      item => item.file === 'patches/vendor@1.patch',
+    ),
+  )
+
+  git('add', '.')
+  assert.equal(verifyCurrent(root).inventorySha256, current.inventorySha256)
+  fs.unlinkSync(path.join(root, 'LICENSE'))
+  assert.throws(
+    () => verifyCurrent(root),
+    /Required publication surface missing: LICENSE/,
+  )
 })
 
 test('Publication inventory excludes dumps, credentials, outputs and non-LF text without stripping notices', () => {

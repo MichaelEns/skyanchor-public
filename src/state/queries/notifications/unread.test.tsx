@@ -10,7 +10,7 @@ import {
   useUnreadNotifications,
   useUnreadNotificationsApi,
 } from './unread'
-import {fetchPage} from './util'
+import {fetchUnreadCheckPage} from './util'
 
 jest.mock('#/lib/broadcast', () => ({
   __esModule: true,
@@ -31,15 +31,16 @@ jest.mock('#/state/preferences/moderation-opts', () => ({
 }))
 jest.mock('#/state/session', () => ({
   useSession: () => ({hasSession: true}),
-  useAppviewClient: () => undefined,
+  useAppviewClient: () => ({call: mockCall}),
 }))
-jest.mock('./feed', () => ({RQKEY: (feed: string) => ['notifications', feed]}))
 jest.mock('#/state/queries/util', () => ({truncateAndInvalidate: jest.fn()}))
 jest.mock('#/state/queries/profile', () => ({precacheProfile: jest.fn()}))
 jest.mock('./util', () => ({
   ...jest.requireActual('./util'),
-  fetchPage: jest.fn(),
+  fetchUnreadCheckPage: jest.fn(),
 }))
+
+const mockCall = jest.fn()
 
 function setup() {
   const client = new QueryClient({
@@ -60,30 +61,21 @@ function setup() {
   )
 }
 
-const cachedPage: Awaited<ReturnType<typeof fetchPage>> = {
-  page: {
-    cursor: undefined,
-    seenAt: new Date(),
-    items: [
-      {
-        _reactKey: 'fixture-follow',
-        type: 'follow',
-        notification: {
-          uri: 'at://did:plc:cccccccccccccccccccccccc/app.bsky.graph.follow/fixture',
-          cid: 'bafyreibvl6r3wptx7i5u5sclz6u4o3ogltcrtlodzcryvw33llxvmxc3nu',
-          author: {
-            did: 'did:plc:cccccccccccccccccccccccc',
-            handle: 'fixture.test',
-          },
-          reason: 'follow',
-          record: {},
-          isRead: false,
-          indexedAt: '2026-11-08T12:00:00.000Z',
-        },
+const unreadPage: Awaited<ReturnType<typeof fetchUnreadCheckPage>> = {
+  notifications: [
+    {
+      uri: 'at://did:plc:cccccccccccccccccccccccc/app.bsky.graph.follow/fixture',
+      cid: 'bafyreibvl6r3wptx7i5u5sclz6u4o3ogltcrtlodzcryvw33llxvmxc3nu',
+      author: {
+        did: 'did:plc:cccccccccccccccccccccccc',
+        handle: 'fixture.test',
       },
-    ],
-  },
-  indexedAt: undefined,
+      reason: 'follow',
+      record: {},
+      isRead: false,
+      indexedAt: '2026-11-08T12:00:00.000Z',
+    },
+  ],
 }
 
 const initialAppState = AppState.currentState
@@ -102,8 +94,10 @@ afterEach(() => {
 })
 
 it('handles an initial offline rejection and recovers on the next background poll', async () => {
-  jest.mocked(fetchPage).mockRejectedValueOnce(new Error('Load failed'))
-  jest.mocked(fetchPage).mockResolvedValue(cachedPage)
+  jest
+    .mocked(fetchUnreadCheckPage)
+    .mockRejectedValueOnce(new Error('Load failed'))
+  jest.mocked(fetchUnreadCheckPage).mockResolvedValue(unreadPage)
   const hook = setup()
   await act(async () => {})
   expect(hook.result.current.count).toBe('')
@@ -113,24 +107,23 @@ it('handles an initial offline rejection and recovers on the next background pol
     'Notification background check deferred: transport unavailable',
   )
   await act(() => jest.advanceTimersByTimeAsync(30000))
-  expect(fetchPage).toHaveBeenCalledTimes(2)
+  expect(fetchUnreadCheckPage).toHaveBeenCalledTimes(2)
   expect(hook.result.current.lastCheck).toBeDefined()
 })
 
-it('preserves unread count, last check and usable cache across a rejected interval, then recovers', async () => {
-  jest.mocked(fetchPage).mockResolvedValue(cachedPage)
+it('preserves unread count and last check across a rejected interval, then recovers', async () => {
+  jest.mocked(fetchUnreadCheckPage).mockResolvedValue(unreadPage)
   const hook = setup()
   await act(async () => {})
-  // An explicitly loaded page is eligible for reuse by the notification screen.
-  await act(() => hook.result.current.api.checkUnread({invalidate: true}))
   const lastCheck = hook.result.current.lastCheck
   const count = hook.result.current.count
   expect(count).toBe('1')
-  jest.mocked(fetchPage).mockRejectedValueOnce(new Error('Load failed'))
+  jest
+    .mocked(fetchUnreadCheckPage)
+    .mockRejectedValueOnce(new Error('Load failed'))
   await act(() => jest.advanceTimersByTimeAsync(30000))
   expect(hook.result.current.lastCheck).toBe(lastCheck)
   expect(hook.result.current.count).toBe(count)
-  expect(hook.result.current.api.getCachedUnreadPage()).toBe(cachedPage.page)
   expect(logger.error).not.toHaveBeenCalled()
   await act(() => jest.advanceTimersByTimeAsync(30000))
   expect(hook.result.current.lastCheck).not.toBe(lastCheck)
@@ -138,7 +131,7 @@ it('preserves unread count, last check and usable cache across a rejected interv
 
 it('reports unexpected background errors but leaves explicit awaited rejection to its caller', async () => {
   const error = new Error('Invalid notification response')
-  jest.mocked(fetchPage).mockRejectedValue(error)
+  jest.mocked(fetchUnreadCheckPage).mockRejectedValue(error)
   const hook = setup()
   await act(async () => {})
   expect(logger.error).toHaveBeenCalledWith(
@@ -146,8 +139,11 @@ it('reports unexpected background errors but leaves explicit awaited rejection t
     {safeMessage: error},
   )
   jest.mocked(logger.error).mockClear()
+  mockCall.mockRejectedValueOnce(error)
   await act(async () => {
-    await expect(hook.result.current.api.checkUnread()).rejects.toBe(error)
+    await expect(
+      hook.result.current.api.markAllRead({seenAt: new Date()}),
+    ).rejects.toBe(error)
   })
   expect(logger.error).not.toHaveBeenCalled()
   expect(hook.result.current.lastCheck).toBeUndefined()

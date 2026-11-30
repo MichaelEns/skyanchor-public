@@ -25,6 +25,10 @@ export class AuthorFeedAPI implements FeedAPI {
 
   get params() {
     const params = {...this._params}
+    // Keep saved Replies identities stable while using the current API filter.
+    if (params.filter === 'posts_with_replies') {
+      params.filter = 'posts_and_replies_only'
+    }
     params.includePins = params.filter === 'posts_and_author_threads'
     return params
   }

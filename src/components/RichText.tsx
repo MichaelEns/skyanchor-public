@@ -28,6 +28,7 @@ export type RichTextProps = TextStyleProp &
     enableTags?: boolean
     authorHandle?: string
     onLinkPress?: LinkProps['onPress']
+    beforeNavigate?: LinkProps['beforeNavigate']
     interactiveStyle?: StyleProp<TextStyle>
     emojiMultiplier?: number
     shouldProxyLinks?: boolean
@@ -65,6 +66,7 @@ export function RichText({
   enableTags = false,
   authorHandle,
   onLinkPress,
+  beforeNavigate,
   interactiveStyle,
   emojiMultiplier = 1.85,
   onLayout,
@@ -155,6 +157,7 @@ export function RichText({
             // @ts-expect-error TODO
             dataSet={WORD_WRAP}
             shouldProxy={shouldProxyLinks}
+            beforeNavigate={beforeNavigate}
             onPress={onLinkPress}>
             {segment.text}
           </InlineLinkText>
@@ -175,6 +178,7 @@ export function RichText({
             dataSet={WORD_WRAP}
             shareOnLongPress
             shouldProxy={shouldProxyLinks}
+            beforeNavigate={beforeNavigate}
             onPress={onLinkPress}
             emoji>
             {toShortUrl(segment.text)}

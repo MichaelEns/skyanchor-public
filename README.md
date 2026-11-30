@@ -1,9 +1,12 @@
 # SkyAnchor
 
 A web/PWA adaptation of the full official Bluesky client, based on public
-`release1.137.0` (`96262a98f6eb751f50a25625ef4d2a8ac5ede626`).
+`release1.138.0` (`d9ac4096a5a0f3ec258558a1ed902c1bbf7155d4`).
 This independent sanitized snapshot has no private Git parents. Private source
 history remains private; it is deliberately not imported or rewritten.
+The app release does not upgrade or deploy the retained standalone link,
+Open Graph, Go web or embed services; their separate baseline is documented in
+[`docs/skyanchor-release.md`](docs/skyanchor-release.md).
 
 SkyAnchor preserves the official feeds, composer, search, moderation,
 notifications, DMs, bookmarks, video and multiaccount interfaces. Following and

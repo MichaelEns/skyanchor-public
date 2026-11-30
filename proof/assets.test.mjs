@@ -4,6 +4,43 @@ import path from 'node:path'
 import {test} from 'node:test'
 import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
+import {applyNanoFonts} from '../scripts/icons/lib.mts'
+
+const sourceFiles = directory =>
+  fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
+    const file = path.join(directory, entry.name)
+    return entry.isDirectory() ? sourceFiles(file) : [file]
+  })
+
+test('native font binaries and glyph maps match fresh permitted SVG inputs', async () => {
+  assert.deepEqual(
+    await applyNanoFonts({check: true, repoRoot: process.cwd()}),
+    [],
+  )
+})
+
+test('native and shared source asset references resolve without retired iPad video or vendor glyph assignments', () => {
+  for (const file of sourceFiles('src').filter(file =>
+    /\.(ts|tsx)$/.test(file),
+  )) {
+    const text = fs.readFileSync(file, 'utf8')
+    for (const [, relative] of text.matchAll(
+      /require\(['"]([^'"]*assets\/[^'"]+)['"]\)/g,
+    )) {
+      assert.ok(
+        fs.existsSync(path.resolve(path.dirname(file), relative)),
+        `${file}: missing source asset ${relative}`,
+      )
+    }
+    assert.ok(!text.includes('ipad_beta_nux'), file)
+    if (
+      file.includes(path.join('components', 'icons')) &&
+      !/nano|TEMPLATE|glyphMaps|\.test\./.test(file)
+    ) {
+      assert.ok(!/\bglyph\s*:/.test(text), `${file}: vendor glyph assignment`)
+    }
+  }
+})
 
 test('Generated Lucide exports preserve independent supplier paths, primitive layout and stroked metadata', () => {
   const inventory = JSON.parse(

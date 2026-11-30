@@ -2,9 +2,12 @@
 
 ## SkyAnchor fork
 
-Based on Bluesky Social PBC's MIT-licensed source at official release1.137.0,
-commit `96262a98f6eb751f50a25625ef4d2a8ac5ede626`. The upstream copyright
+Based on Bluesky Social PBC's MIT-licensed app source at official release1.138.0,
+commit `d9ac4096a5a0f3ec258558a1ed902c1bbf7155d4`. The upstream copyright
 and MIT license remain in `LICENSE`.
+Retained standalone link, Open Graph, Go web and embed services are not upgraded
+or distributed by this app release; they remain at the previously retained
+baseline. Their existing notices and asset restrictions remain in place.
 
 SkyAnchor's geometric anchor logo, icons, and ocean/sky landing composition are
 original fork artwork, provided under the repository's MIT license. They are not
@@ -17,6 +20,31 @@ the pinned installed Lucide package into the source notice
 Semantic mappings are recorded in `scripts/skyanchor/asset-mappings.json`.
 This covers the bounded Expo web export, not the undistributed upstream embed,
 Go services, or native bundles. Their asset restrictions remain in `ASSETS.md`.
+
+The native `assets/nano-icons/nanoicons/` fonts are rebuilt exclusively from
+SkyAnchor's permitted SVG replacements in `assets/icons/`, not upstream glyph
+outlines. `pnpm icons:generate --fonts-only` rebuilds these fonts without
+rewriting the customized SVG components; `pnpm icons:check --fonts-only`
+compares their maps and binary bytes against a fresh build.
+
+React Native's Meta MIT notice and Expo's 650 Industries MIT notice are retained
+in `licenses/react-native-MIT.txt` and `licenses/expo-MIT.txt` and shipped with
+the export. The Bluesky SDK's original dual MIT/Apache-2.0 declaration is retained
+in `licenses/bsky-sdk-license.txt`; SkyAnchor selects its MIT option.
+
+The published ALF package declares MIT but supplies no separate license file.
+Its original package metadata, including the supplier's author attribution and
+SPDX license declaration, is retained intact in `licenses/alf-package.json`
+and shipped with the export. This is the supplied declaration, not a fabricated
+copyright notice or a claim that the linked supplier repository is available.
+Release checks bind every notice and this declaration to the installed supplier.
+Only JSON formatting may differ in the retained declaration; every metadata
+field must match. The export carries the supplier's original manifest bytes.
+
+The static-web export does not distribute Expo Updates' native bzip2/bspatch
+source or binaries, or the development debugger frontend. Their original
+supplier packages retain their component-specific permissive notices; a native
+or debugger distribution requires a separate complete notice inventory.
 
 React Navigation's bundled navigation/search/clear icons are MIT licensed,
 Copyright (c) 2017 React Navigation Contributors. The complete notice is copied

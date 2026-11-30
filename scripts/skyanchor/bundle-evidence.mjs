@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import {digest} from './dependency-evidence.mjs'
 
 export function verifyNoAssetRedirects(directory) {
@@ -38,17 +39,24 @@ export function verifySourceNotices(root = process.cwd()) {
     [['@react-navigation', 'elements', 'LICENSE'], 'react-navigation-MIT.txt'],
     [['@tiptap', 'core', 'LICENSE.md'], 'tiptap-MIT.txt'],
     [['zod', 'LICENSE'], 'zod-MIT.txt'],
+    [['react-native', 'LICENSE'], 'react-native-MIT.txt'],
+    [['expo', 'LICENSE'], 'expo-MIT.txt'],
+    [['@bsky', 'sdk', 'LICENSE.txt'], 'bsky-sdk-license.txt'],
+    [['@bsky.app', 'alf', 'package.json'], 'alf-package.json'],
   ]) {
+    const supplier = fs
+      .readFileSync(path.join(root, 'node_modules', ...source), 'utf8')
+      .replaceAll('\r\n', '\n')
+    const retained = fs
+      .readFileSync(path.join(root, 'licenses', notice), 'utf8')
+      .replaceAll('\r\n', '\n')
     if (
-      fs
-        .readFileSync(path.join(root, 'node_modules', ...source), 'utf8')
-        .replaceAll('\r\n', '\n') !==
-      fs
-        .readFileSync(path.join(root, 'licenses', notice), 'utf8')
-        .replaceAll('\r\n', '\n')
+      notice === 'alf-package.json'
+        ? !isDeepStrictEqual(JSON.parse(supplier), JSON.parse(retained))
+        : supplier !== retained
     )
       throw new Error(
-        `Source notice differs from installed supplier license: ${notice}`,
+        `Source notice differs from installed supplier license or declaration: ${notice}`,
       )
   }
 }

@@ -70,6 +70,9 @@ type BaseLinkProps = {
    */
   onPress?: (e: GestureResponderEvent) => void | false
 
+  /** Runs the normal link action after its host is ready, such as a dialog closing. */
+  beforeNavigate?: (navigate: () => void) => void
+
   /**
    * Callback for when the link is long pressed (on native). Prevent default
    * and return `false` to exit early and prevent default long press hander.
@@ -114,6 +117,7 @@ export function useLink({
   action = 'push',
   disableMismatchWarning,
   onPress: outerOnPress,
+  beforeNavigate,
   onLongPress: outerOnLongPress,
   shareOnLongPress,
   overridePresentation,
@@ -162,80 +166,104 @@ export function useLink({
         e.preventDefault()
       }
 
-      const chatInviteCode = getChatInviteCodeFromUrl(href)
-      if (chatInviteCode) {
-        groupChatJoinIntent(chatInviteCode, href)
-        return
-      }
+      const captureBeforeClose = Boolean(
+        beforeNavigate &&
+        IS_WEB &&
+        !isExternal &&
+        !requiresWarning &&
+        !getChatInviteCodeFromUrl(href) &&
+        !isBskyDownloadUrl(href) &&
+        !shouldClickOpenNewTab(e) &&
+        !href.startsWith('http') &&
+        !href.startsWith('mailto'),
+      )
+      // Closing a host can change viewport geometry before the route action.
+      if (captureBeforeClose) captureReadingDeparture(e.target)
 
-      if (requiresWarning) {
-        linkWarningDialogControl.open({
-          displayText,
-          href,
-        })
-      } else {
-        if (isExternal) {
-          void openLink(href, overridePresentation, shouldProxy)
+      const navigate = () => {
+        const chatInviteCode = getChatInviteCodeFromUrl(href)
+        if (chatInviteCode) {
+          groupChatJoinIntent(chatInviteCode, href)
+          return
+        }
+
+        if (requiresWarning) {
+          linkWarningDialogControl.open({
+            displayText,
+            href,
+          })
         } else {
-          const shouldOpenInNewTab = shouldClickOpenNewTab(e)
-
-          if (isBskyDownloadUrl(href)) {
-            void shareUrl(BSKY_DOWNLOAD_URL)
-          } else if (
-            shouldOpenInNewTab ||
-            href.startsWith('http') ||
-            href.startsWith('mailto')
-          ) {
-            void openLink(href)
+          if (isExternal) {
+            void openLink(href, overridePresentation, shouldProxy)
           } else {
-            const [screen, params] = router.matchPath(href) as [
-              screen: keyof FlatNavigatorParams,
-              params?: RouteParams,
-            ]
-            if (IS_WEB) captureReadingDeparture(e.target)
+            const shouldOpenInNewTab = shouldClickOpenNewTab(e)
 
-            // does not apply to web's flat navigator
-            if (IS_NATIVE && screen !== 'NotFound') {
-              const state = navigation.getState()
-              // if screen is not in the current navigator, it means it's
-              // most likely a tab screen. note: state can be undefined
-              if (!state?.routeNames?.some(name => name === screen)) {
-                const parent = navigation.getParent()
-                if (
-                  parent &&
-                  parent.getState().routeNames.includes(`${screen}Tab`)
-                ) {
-                  // yep, it's a tab screen. i.e. SearchTab
-                  // thus we need to navigate to the child screen
-                  // via the parent navigator
-                  // see https://reactnavigation.org/docs/upgrading-from-6.x/#changes-to-the-navigate-action
-                  // TODO: can we support the other kinds of actions? push/replace -sfn
+            if (isBskyDownloadUrl(href)) {
+              void shareUrl(BSKY_DOWNLOAD_URL)
+            } else if (
+              shouldOpenInNewTab ||
+              href.startsWith('http') ||
+              href.startsWith('mailto')
+            ) {
+              void openLink(href)
+            } else {
+              const [screen, params] = router.matchPath(href) as [
+                screen: keyof FlatNavigatorParams,
+                params?: RouteParams,
+              ]
+              if (IS_WEB && !captureBeforeClose) {
+                captureReadingDeparture(e.target)
+              }
 
-                  // @ts-expect-error include does not narrow the type unfortunately
-                  parent.navigate(`${screen}Tab`, {screen, params})
-                  return
-                } else {
-                  // will probably fail, but let's try anyway
+              // does not apply to web's flat navigator
+              if (IS_NATIVE && screen !== 'NotFound') {
+                const state = navigation.getState()
+                // if screen is not in the current navigator, it means it's
+                // most likely a tab screen. note: state can be undefined
+                if (!state?.routeNames?.some(name => name === screen)) {
+                  const parent = navigation.getParent()
+                  if (
+                    parent &&
+                    parent.getState().routeNames.includes(`${screen}Tab`)
+                  ) {
+                    // yep, it's a tab screen. i.e. SearchTab
+                    // thus we need to navigate to the child screen
+                    // via the parent navigator
+                    // see https://reactnavigation.org/docs/upgrading-from-6.x/#changes-to-the-navigate-action
+                    // TODO: can we support the other kinds of actions? push/replace -sfn
+
+                    // @ts-expect-error include does not narrow the type unfortunately
+                    parent.navigate(`${screen}Tab`, {screen, params})
+                    return
+                  } else {
+                    // will probably fail, but let's try anyway
+                  }
                 }
               }
-            }
 
-            if (action === 'push') {
-              navigation.dispatch(StackActions.push(screen, params))
-            } else if (action === 'replace') {
-              navigation.dispatch(StackActions.replace(screen, params))
-            } else if (action === 'navigate') {
-              // @ts-expect-error not typed
-              navigation.navigate(screen, params, {pop: true})
-            } else {
-              throw Error('Unsupported navigator action.')
+              if (action === 'push') {
+                navigation.dispatch(StackActions.push(screen, params))
+              } else if (action === 'replace') {
+                navigation.dispatch(StackActions.replace(screen, params))
+              } else if (action === 'navigate') {
+                // @ts-expect-error not typed
+                navigation.navigate(screen, params, {pop: true})
+              } else {
+                throw Error('Unsupported navigator action.')
+              }
             }
           }
         }
       }
+      if (beforeNavigate) {
+        beforeNavigate(navigate)
+      } else {
+        navigate()
+      }
     },
     [
       outerOnPress,
+      beforeNavigate,
       disableMismatchWarning,
       displayText,
       isExternal,
@@ -307,6 +335,10 @@ export type LinkProps = Omit<BaseLinkProps, 'disableMismatchWarning'> &
      * Forwarded to the underlying `Button`, e.g. for a roving focus target.
      */
     ref?: React.Ref<React.ComponentRef<typeof View>>
+    /**
+     * Web-only attribute. Overrides the default `rel` attr on web.
+     */
+    rel?: string
   }
 
 /**
@@ -322,11 +354,13 @@ export function Link({
   to,
   action = 'push',
   onPress: outerOnPress,
+  beforeNavigate,
   onLongPress: outerOnLongPress,
   download,
   shouldProxy,
   overridePresentation,
   peek,
+  rel,
   ...rest
 }: LinkProps) {
   const {href, isExternal, onPress, onLongPress, openExternally} = useLink({
@@ -334,6 +368,7 @@ export function Link({
     displayText: typeof children === 'string' ? children : '',
     action,
     onPress: outerOnPress,
+    beforeNavigate,
     onLongPress: outerOnLongPress,
     shouldProxy: shouldProxy,
     overridePresentation,
@@ -358,7 +393,7 @@ export function Link({
       {...web({
         hrefAttrs: {
           target: download ? undefined : isExternal ? 'blank' : undefined,
-          rel: isExternal ? 'noopener noreferrer' : undefined,
+          rel: rel ?? (isExternal ? 'noopener noreferrer' : undefined),
           download,
         },
         dataSet: {
@@ -457,6 +492,7 @@ export function InlineLinkText({
   disableMismatchWarning,
   style,
   onPress: outerOnPress,
+  beforeNavigate,
   onLongPress: outerOnLongPress,
   download,
   selectable,
@@ -475,6 +511,7 @@ export function InlineLinkText({
     action,
     disableMismatchWarning,
     onPress: outerOnPress,
+    beforeNavigate,
     onLongPress: outerOnLongPress,
     shareOnLongPress,
     overridePresentation,
@@ -559,6 +596,7 @@ export function SimpleInlineLinkText({
   disableUnderline,
   shouldProxy,
   onPress: outerOnPress,
+  beforeNavigate,
   ...rest
 }: Omit<
   InlineLinkProps,
@@ -588,7 +626,15 @@ export function SimpleInlineLinkText({
   const onPress = (e: GestureResponderEvent) => {
     const exitEarlyIfFalse = outerOnPress?.(e)
     if (exitEarlyIfFalse === false) return
-    void Linking.openURL(href)
+    const navigate = () => {
+      void Linking.openURL(href)
+    }
+    if (beforeNavigate) {
+      if (IS_WEB) e.preventDefault()
+      beforeNavigate(navigate)
+    } else {
+      navigate()
+    }
   }
 
   return (

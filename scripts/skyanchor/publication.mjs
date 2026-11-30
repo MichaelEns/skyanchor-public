@@ -210,6 +210,9 @@ function inspectSurfaces(files, read) {
 }
 
 export function verifyCurrent(root = process.cwd()) {
+  const deleted = new Set(
+    command(root, ['ls-files', '--deleted', '-z']).split('\0').filter(Boolean),
+  )
   const files = command(root, [
     'ls-files',
     '--cached',
@@ -218,7 +221,7 @@ export function verifyCurrent(root = process.cwd()) {
     '-z',
   ])
     .split('\0')
-    .filter(Boolean)
+    .filter(file => file && !deleted.has(file))
   const errors = []
   const inventory = [...new Set(files)].sort().map(file => {
     const absolute = path.join(root, ...file.split('/'))

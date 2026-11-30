@@ -13,7 +13,7 @@ release ledger. The first public commit must be a clean, parentless sanitized
 snapshot with the owner's GitHub no-reply author and committer. Keep the private
 repository and its history unchanged. Preserve MIT, ASSETS, NOTICE and supplier
 licenses. The upstream pin is public provenance, not a private merge base.
-The official remote tag is `1.137.0` (release name `release1.137.0`); the pin
+The official remote tag is `1.138.0` (release name `release1.138.0`); the pin
 is validated against the real public tag rather than inferring a tag name.
 
 For initial setup or reactivation, publication and activation must remain
@@ -47,6 +47,12 @@ asset/license/privacy gates, Zizmor, normal hooks and the complete post-commit
 gate. Review `git archive` and package contents too. Generated receipts, screenshots,
 sessions, databases, archives and tooling must not be in the publication tree.
 Generic regex scanning is not a guarantee of absolute safety.
+
+Prospective working-tree inventory excludes paths Git reports as deleted, so
+replacing a versioned dependency patch can be inspected before staging. Required
+licenses and other publication surfaces must still exist, and the historical
+object/archive audit remains separate: it does not discard old patches or other
+retained historical files.
 
 The normal Husky hook is unchanged. Its staged Oxlint matcher covers `src` and
 `modules`, exactly the declared app lint roots; full app lint and platform types

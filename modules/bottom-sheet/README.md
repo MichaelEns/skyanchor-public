@@ -7,6 +7,7 @@ A custom Expo module that provides native bottom sheet functionality for iOS and
 This module wraps native bottom sheet components to provide a React Native interface with cross-platform consistency. It uses native presentation APIs rather than JavaScript-based animations for better performance and native behavior.
 
 Key features:
+
 - Native bottom sheet presentation on iOS and Android
 - Content-height tracking through native observation or iPad intrinsic-height reporting
 - Configurable snap points (hidden, partial, full)
@@ -62,7 +63,6 @@ The component uses a class-based approach to expose imperative methods (`present
 - **DialogRootViewGroup.kt**: Custom ViewGroup acting as RootView for the dialog
   - Forwards touch events to React Native event system
   - Reports its measured width to `BottomSheetView` so the content canvas can follow it
-  - Also carries the legacy `UIManagerModule.updateNodeSize()` shadow node sizing, which only runs on the old architecture
   - Based on React Native's ReactModalHostView pattern
 - **SheetManager.kt**: Singleton for tracking sheets (same pattern as iOS)
 
@@ -87,56 +87,60 @@ How the Android path works:
 - The JS style on the native view **must not set `width` or `height` on Android**. `ExpoViewComponentDescriptor::adopt()` only applies the state size on an axis where the style leaves that dimension undefined, so a style dimension would silently win.
 - The two axes come from different places, and the distinction is load-bearing:
   - **Width** is authoritatively the dialog container's measured width, reported through `DialogRootViewGroup`'s size-change listener - that is the real sheet width, with the horizontal window insets and Material's 640dp cap already applied. It is seeded from `min(window width, material_bottom_sheet_max_width)` on the first `onLayout` so content has something to lay out in before the dialog exists.
-  - **Height** is always computed natively as `screenHeight - statusBarHeight` (matching the behavior's `expandedOffset`) - the whole expanded frame, **never** the dialog's measured height. The canvas has to be room for the content to grow *into*, because the content's height is what drives the snap points. Sizing it from the dialog's own height is circular: `BottomSheetBehavior` measures the container against the sheet, so the canvas collapses onto the content height and the content is then pinned - extra `ScrollView` padding (the Android keyboard path) or a longer list becomes scroll extent instead of a height change, `OnLayoutChangeListener` never fires, and the sheet stops responding to its content.
+  - **Height** is always computed natively as `screenHeight - statusBarHeight` (matching the behavior's `expandedOffset`) - the whole expanded frame, **never** the dialog's measured height. The canvas has to be room for the content to grow _into_, because the content's height is what drives the snap points. Sizing it from the dialog's own height is circular: `BottomSheetBehavior` measures the container against the sheet, so the canvas collapses onto the content height and the content is then pinned - extra `ScrollView` padding (the Android keyboard path) or a longer list becomes scroll extent instead of a height change, `OnLayoutChangeListener` never fires, and the sheet stops responding to its content.
 - Seeding runs once per open cycle - re-seeding would fight the dimensions reported by the presentation controller and cause the two layouts to push each other back and forth.
 - Because the content measures 0x0 until that first state commit lands, `present()` bails out early when the content height is still zero. The commit resizes the native view, which re-fires `onLayout`, which re-enters `present()` - so presentation self-retries rather than needing an explicit callback. Full-height sheets skip the check, since they don't need a content measurement.
 - Rotation is handled by the container push: the RN activity handles configuration changes itself, so the view is never recreated. `screenHeight` is read per access so the computed height follows the rotation, and the container reports the new width (plus a deferred `updateLayout()` to reposition the sheet).
-- On the **old architecture** there is no state channel (`stateWrapper` is null, so `setViewSize` no-ops) and Android falls back to `DialogRootViewGroup`'s legacy `UIManagerModule.updateNodeSize()` path. The `present()` gate is skipped there for the same reason - nothing would ever resize the view.
+- `present()` only applies that gate when the view has a state channel (`stateWrapper`). Without one, `setViewSize` no-ops and nothing would ever resize the view, so the sheet would wait forever.
 
 ## Props
 
 ```typescript
 interface BottomSheetViewProps {
   children: React.ReactNode
-  
+
   // Appearance
   cornerRadius?: number
   backgroundColor?: ColorValue
   containerBackgroundColor?: ColorValue
-  
+
   // Behavior
-  preventDismiss?: boolean          // Disable swipe-to-dismiss
-  preventExpansion?: boolean        // Lock to initial height (no full-screen)
-  disableDrag?: boolean             // Disable drag handle (Android only)
-  fullHeight?: boolean              // Start at full screen height
-  
+  preventDismiss?: boolean // Disable swipe-to-dismiss
+  preventExpansion?: boolean // Lock to initial height (no full-screen)
+  disableDrag?: boolean // Disable drag handle (Android only)
+  fullHeight?: boolean // Start at full screen height
+
   // Height constraints
-  minHeight?: number                // Minimum height in dp
-  maxHeight?: number                // Maximum height in dp
-  
+  minHeight?: number // Minimum height in dp
+  maxHeight?: number // Maximum height in dp
+
   // iOS presentation
-  sourceViewTag?: number            // Anchor for popovers, or iOS 26+ zoom transition origin
+  sourceViewTag?: number // Anchor for popovers, or iOS 26+ zoom transition origin
   popover?: 'always' | 'adaptive' | 'never' // iOS presentation policy (default 'never')
-  popoverWidth?: number             // Preferred popover width in points (default 320)
-  colorScheme?: 'light' | 'dark'    // App colour scheme for the native chrome
-  
+  popoverWidth?: number // Preferred popover width in points (default 320)
+  colorScheme?: 'light' | 'dark' // App colour scheme for the native chrome
+
   // Events
   onAttemptDismiss?: (event: BottomSheetAttemptDismissEvent) => void
   onSnapPointChange?: (event: BottomSheetSnapPointChangeEvent) => void
   onStateChange?: (event: BottomSheetStateChangeEvent) => void
-  onPresentationSizeChange?: (event: BottomSheetPresentationSizeChangeEvent) => void
+  onPresentationSizeChange?: (
+    event: BottomSheetPresentationSizeChangeEvent,
+  ) => void
 }
 ```
 
 ## States and Snap Points
 
 ### States
+
 - `closed`: Sheet is dismissed
 - `closing`: Sheet is animating closed
 - `open`: Sheet is fully visible
 - `opening`: Sheet is animating open
 
 ### Snap Points
+
 - `Hidden` (0): Dismissed
 - `Partial` (1): Half-expanded / content height
 - `Full` (2): Expanded to screen height
@@ -146,7 +150,11 @@ interface BottomSheetViewProps {
 ### Basic Example
 
 ```tsx
-import {BottomSheet, BottomSheetProvider, BottomSheetOutlet} from '@bsky.app/bottom-sheet'
+import {
+  BottomSheet,
+  BottomSheetProvider,
+  BottomSheetOutlet,
+} from '@bsky.app/bottom-sheet'
 
 // In your app root:
 function App() {
@@ -161,25 +169,24 @@ function App() {
 // In a component:
 function MyComponent() {
   const sheetRef = useRef<BottomSheet>(null)
-  
+
   const openSheet = () => {
     sheetRef.current?.present()
   }
-  
+
   const closeSheet = () => {
     sheetRef.current?.dismiss()
   }
-  
+
   return (
     <>
       <Button onPress={openSheet} title="Open Sheet" />
-      
+
       <BottomSheet
         ref={sheetRef}
         cornerRadius={16}
         backgroundColor="white"
-        onStateChange={(e) => console.log(e.nativeEvent.state)}
-      >
+        onStateChange={e => console.log(e.nativeEvent.state)}>
         <View style={{padding: 20}}>
           <Text>Sheet content</Text>
           <Button onPress={closeSheet} title="Close" />
@@ -250,6 +257,7 @@ BottomSheetNativeComponent.dismissAll()
 ## Files Reference
 
 ### TypeScript
+
 - `index.ts` - Public API exports
 - `src/BottomSheet.types.ts` - TypeScript type definitions
 - `src/BottomSheet.tsx` - Native component (re-export)
@@ -260,6 +268,7 @@ BottomSheetNativeComponent.dismissAll()
 - `src/lib/Portal.tsx` - Generic portal implementation
 
 ### iOS
+
 - `ios/BottomSheetModule.swift` - Module definition
 - `ios/SheetView.swift` - Main view implementation
 - `ios/SheetViewController.swift` - View controller for sheet presentation
@@ -267,10 +276,12 @@ BottomSheetNativeComponent.dismissAll()
 - `ios/Util.swift` - Screen height utility
 
 ### Android
+
 - `android/src/main/java/expo/modules/bottomsheet/BottomSheetModule.kt` - Module definition
 - `android/src/main/java/expo/modules/bottomsheet/BottomSheetView.kt` - Main view implementation
 - `android/src/main/java/expo/modules/bottomsheet/DialogRootViewGroup.kt` - Dialog root view group
 - `android/src/main/java/expo/modules/bottomsheet/SheetManager.kt` - Sheet tracking singleton
 
 ### Configuration
+
 - `expo-module.config.json` - Expo module configuration

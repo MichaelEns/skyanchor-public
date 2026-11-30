@@ -90,6 +90,15 @@ export const MOD_PROXY_DID: DidString | undefined =
 export const METRICS_API_HOST: string = ''
 
 /**
+ * Keep optional ranking location, IP and timezone disclosure disabled in this
+ * fork. Local geolocation used for age assurance is independent of this policy.
+ */
+export const BSKY_RANKING_CONTEXT_ENABLED: boolean = false
+
+/** Do not send feed-view or interaction feedback from this fork. */
+export const BSKY_FEED_FEEDBACK_ENABLED: boolean = false
+
+/**
  * Growthbook API host
  */
 export const GROWTHBOOK_API_HOST: string = ''
