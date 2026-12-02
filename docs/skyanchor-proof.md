@@ -1,5 +1,36 @@
 # Verification
 
+`pnpm skyanchor:e2e --restored-history-only` creates a real shared page-end
+checkpoint, adds 330 newer synthetic occurrences, and resumes it in fresh
+Chromium and phone-sized WebKit profiles. The target must have an older neighbor,
+retain its exact offset through item/Back and cold reopen, and load contiguous
+older rows beyond the cached tail with no receiving/passive-pagination PUT.
+Every exact cloud row, history row and clock value remains unchanged.
+This models aged history, not a physical iPhone or its precise failure sequence.
+
+Departure now persists its actual DOM occurrence locally even when no scroll
+capture RAF remains queued. Movement that differs from a correction's recorded
+scroll position can also cancel its pending completion frame and become the
+new local checkpoint; the correction's own scroll still cannot count as input.
+Owning tests cover that pre-frame Back race, cold departure, account/entry
+isolation and unchanged non-intentional sharing semantics.
+
+Shared-place agreement now uses the same one-CSS-pixel tolerance as restore
+settlement. A half-pixel WebKit residual at the exact same occurrence cannot
+spuriously pause sharing on foreground checks. The settlement proof requires
+an unchanged receiving cloud row, an already-here check, then an automatic
+confirmed save after deliberate reading. Its separate own-history path still
+requires the durable explicit-sharing pause; occurrence identity, CAS revisions
+and decisions for genuinely different positions are unchanged.
+
+The mobile footer measures an inert fixed-position baseline instead of assuming
+the document root height is the fixed containing block's current bottom.
+The foreground-shell proof varies stale root-height reports while scrolling
+down and back up, requiring the footer at the visual bottom and both floating
+controls 16 pixels above it within two CSS pixels. Existing keyboard, pinch,
+elastic-boundary and lifecycle checks remain. This is a controlled geometry
+reproduction, not proof of the phone's compositor or screenshot behavior.
+
 Use `pnpm skyanchor:verify` on the exact clean committed snapshot. Preparation
 runs through the owning scripts; do not manually extract or compile translations.
 The gate covers formatting, notices, all platform/Worker types, lint, affected

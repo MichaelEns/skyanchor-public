@@ -119,7 +119,11 @@ function readingFixture({
   }
   runInNewContext(
     ts.transpileModule(
-      fs.readFileSync('src/features/skyanchor/useReadingPlace.web.ts', 'utf8'),
+      fs.readFileSync(
+        process.env.SKYANCHOR_READING_SOURCE ??
+          'src/features/skyanchor/useReadingPlace.web.ts',
+        'utf8',
+      ),
       {compilerOptions: {module: ts.ModuleKind.CommonJS}},
     ).outputText,
     {
@@ -211,6 +215,7 @@ function readingFixture({
         assert.equal(name, './domain')
         return {
           chooseAnchor: place => ({key: place.anchor, fallback: false}),
+          READING_POSITION_TOLERANCE: 1,
           ReadingCapacityError: class extends Error {},
           ReadingCacheSizeError: class extends Error {},
           ReadingWindowError: class extends Error {},
@@ -415,6 +420,39 @@ test('Back reactivation releases correction before continued touch momentum and 
   )
 })
 
+test('Reading movement before the Back correction frame completes becomes the durable place', () => {
+  const fixture = readingFixture({initialPlace: targetPlace})
+  fixture.flush()
+  fixture.move(45)
+  fixture.depart()
+  fixture.move(500)
+  fixture.focusAgain()
+  fixture.scrollBy(23)
+  fixture.flush()
+  assert.equal(fixture.saved.at(-1)?.offset, -121)
+  fixture.advance(200)
+  fixture.events.get('resize')()
+  fixture.flush()
+  assert.equal(fixture.rowTop, 22)
+  fixture.hidden()
+  assert.equal(fixture.saved.at(-1)?.offset, -121)
+  fixture.cleanup()
+})
+
+test('Departure persists the actual viewport even when no scroll capture is queued', () => {
+  const fixture = readingFixture({initialPlace: targetPlace})
+  fixture.flush()
+  fixture.move(45)
+  fixture.depart()
+  assert.equal(fixture.saved.at(-1)?.offset, -98)
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  const cold = readingFixture({initialPlace: fixture.saved.at(-1)})
+  cold.flush()
+  assert.equal(cold.rowTop, 45)
+  cold.cleanup()
+  fixture.cleanup()
+})
+
 test('A remounted entry uses its exact departure rather than the older durable checkpoint and continues saving', () => {
   const fixture = readingFixture({initialPlace: targetPlace})
   fixture.flush()
@@ -424,7 +462,8 @@ test('A remounted entry uses its exact departure rather than the older durable c
   fixture.remount()
   fixture.flush()
   assert.equal(fixture.rowTop, 45)
-  assert.deepEqual(fixture.saved, [])
+  assert.equal(fixture.saved.at(-1)?.offset, -98)
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
   fixture.scrollBy(30)
   fixture.flush()
   assert.equal(fixture.saved.at(-1)?.offset, -128)
@@ -715,12 +754,14 @@ test('Actual source activation freezes capture until route-entry focus restores 
   const fixture = readingFixture()
   fixture.move(45)
   fixture.depart()
+  const departure = structuredClone(fixture.saved)
+  assert.equal(departure.at(-1)?.offset, -98)
   fixture.move(500)
   fixture.events.get('scroll')()
   fixture.flush()
   assert.deepEqual(
     fixture.saved,
-    [],
+    departure,
     'Destination scroll must never enter source progress',
   )
   fixture.focusAgain()
@@ -914,7 +955,13 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   const document = Object.assign(target(), {
     visibilityState: 'visible',
     activeElement: null,
-    querySelector: () => footer,
+    querySelector: selector =>
+      selector.includes('skyanchor-fixed-viewport')
+        ? {
+            getClientRects: () => [{}],
+            getBoundingClientRect: () => ({bottom: 844}),
+          }
+        : footer,
     documentElement: {
       clientHeight: 844,
       style: {
@@ -937,7 +984,11 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   const exports = {}
   runInNewContext(
     ts.transpileModule(
-      fs.readFileSync('src/lib/hooks/useWebViewport.web.ts', 'utf8'),
+      fs.readFileSync(
+        process.env.SKYANCHOR_VIEWPORT_SOURCE ??
+          'src/lib/hooks/useWebViewport.web.ts',
+        'utf8',
+      ),
       {compilerOptions: {module: ts.ModuleKind.CommonJS}},
     ).outputText,
     {
@@ -1003,6 +1054,18 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   assert.equal(values.get('--skyanchor-viewport-bottom'), '0px')
   assert.equal(shellFooterHeight, 92)
   assert.equal(timers.size, 6)
+  document.documentElement.clientHeight = 780
+  window.fire('scroll')
+  for (const [id, callback] of frames) {
+    frames.delete(id)
+    callback()
+  }
+  assert.equal(
+    values.get('--skyanchor-viewport-bottom'),
+    '0px',
+    'A stale root height must not lift or lower an otherwise correctly fixed footer',
+  )
+  document.documentElement.clientHeight = 844
   Object.assign(viewport, {height: 914, offsetTop: 20})
   viewport.fire('resize')
   viewport.fire('scroll')

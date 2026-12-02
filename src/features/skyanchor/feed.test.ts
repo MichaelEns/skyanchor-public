@@ -5,8 +5,10 @@ import {occurrenceKey} from './domain'
 import {
   bridgeNewer,
   isNewReadingOccurrence,
+  loadOlderReadingWindow,
   rawKey,
   recoverRemoteWindow,
+  restoreWindow,
 } from './feed'
 
 const mockFetch = jest.fn()
@@ -130,7 +132,7 @@ it('recovers beyond 360 entries with progress and retains the actual history cur
     return Promise.resolve({
       feed:
         index === 16
-          ? [{post, reason}]
+          ? [{post, reason}, {post}]
           : Array.from({length: 30}, () => ({post})),
       cursor: 'page' + index,
     })
@@ -149,6 +151,141 @@ it('recovers beyond 360 entries with progress and retains the actual history cur
   expect(progress).toHaveBeenLastCalledWith(16, 'revalidate')
   expect(result.cursor).toBe('page16')
   expect(call).toHaveBeenCalledTimes(1)
+})
+
+it('keeps cold restored history pageable without a shallow cursor search that falsely ends a day-old feed', async () => {
+  const {client} = clientWithPosts()
+  mockFetch.mockResolvedValue({feed: [{post}], cursor: 'not-the-saved-tail'})
+  const page = await restoreWindow(did, client, {
+    place,
+    feed: [{post, reason}],
+  })
+  expect(page?.feed).toEqual([{post, reason}])
+  expect(page).toHaveProperty('readingTail', rawKey({post, reason}))
+  expect(mockFetch).not.toHaveBeenCalled()
+})
+
+it('recovers an immediately older occurrence when the target is the final item of a history page', async () => {
+  const {client} = clientWithPosts()
+  mockFetch
+    .mockResolvedValueOnce({feed: [{post, reason}], cursor: 'older-page'})
+    .mockResolvedValueOnce({feed: [{post}], cursor: 'still-older'})
+  const page = await recoverRemoteWindow(
+    did,
+    client,
+    place,
+    'following',
+    () => true,
+  )
+  expect(page.feed.map(item => rawKey(item))).toEqual([
+    rawKey({post, reason}),
+    rawKey({post}),
+  ])
+  expect(page.cursor).toBe('still-older')
+  expect(mockFetch).toHaveBeenNthCalledWith(2, {
+    cursor: 'older-page',
+    limit: 30,
+    signal: expect.any(AbortSignal),
+  })
+})
+
+it('retains older context when revalidation deletes every row after the target', async () => {
+  const {client} = clientWithPosts()
+  mockFetch
+    .mockResolvedValueOnce({
+      feed: [
+        {post, reason},
+        {post: {...post, uri: `at://${did}/app.bsky.feed.post/deleted`}},
+      ],
+      cursor: 'older-page',
+    })
+    .mockResolvedValueOnce({feed: [{post}]})
+  const page = await recoverRemoteWindow(
+    did,
+    client,
+    place,
+    'following',
+    () => true,
+  )
+  expect(page.feed).toEqual([{post, reason}, {post}])
+  expect(mockFetch).toHaveBeenCalledTimes(2)
+})
+
+it('rejects an adjacent older page that repeats a history cursor before adopting its window', async () => {
+  const {client} = clientWithPosts()
+  mockFetch
+    .mockResolvedValueOnce({feed: [{post, reason}], cursor: 'repeated'})
+    .mockResolvedValueOnce({feed: [{post}], cursor: 'repeated'})
+  await expect(
+    recoverRemoteWindow(did, client, place, 'following', () => true),
+  ).rejects.toThrow('cursor-loop')
+})
+
+it('continues a deep cached tail by exact occurrence without skipping the rest of its current page', async () => {
+  const {client} = clientWithPosts()
+  const olderReason = {...reason, indexedAt: '2026-01-01T12:00:00.000Z'}
+  mockFetch.mockImplementation(() => {
+    const index = mockFetch.mock.calls.length
+    return Promise.resolve({
+      feed:
+        index === 8
+          ? [{post}, {post, reason}, {post, reason: olderReason}]
+          : [{post}],
+      cursor: 'history' + index,
+    })
+  })
+  const page = await loadOlderReadingWindow(
+    did,
+    client,
+    rawKey({post, reason}),
+    'following',
+    new AbortController().signal,
+  )
+  expect(mockFetch).toHaveBeenCalledTimes(8)
+  expect(page.feed).toEqual([{post, reason: olderReason}])
+  expect(page.cursor).toBe('history8')
+  expect(page).not.toHaveProperty('readingTail')
+})
+
+it('fails explicitly instead of fabricating the continuation of a missing cached repost', async () => {
+  const {client} = clientWithPosts()
+  mockFetch.mockResolvedValue({feed: [{post}]})
+  await expect(
+    loadOlderReadingWindow(
+      did,
+      client,
+      rawKey({post, reason}),
+      'following',
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow('unavailable')
+})
+
+it('does not exceed the combined history, adjacent-page and revalidation request budget', async () => {
+  const {client, call} = clientWithPosts()
+  const other = (index: number) => ({
+    post: {
+      ...post,
+      uri: `at://${did}/app.bsky.feed.post/older${index}` as const,
+      reply: undefined,
+    },
+  })
+  mockFetch.mockImplementation(() => {
+    const index = mockFetch.mock.calls.length
+    return Promise.resolve({
+      feed:
+        index === 296
+          ? [...Array.from({length: 29}, (_, i) => other(i)), {post, reason}]
+          : index === 297
+            ? Array.from({length: 30}, (_, i) => other(i + 30))
+            : [{post}],
+      cursor: 'history' + index,
+    })
+  })
+  await expect(
+    recoverRemoteWindow(did, client, place, 'following', () => true),
+  ).rejects.toThrow('history-limit')
+  expect(mockFetch.mock.calls.length + call.mock.calls.length).toBe(300)
 })
 
 it.each(['exhausted', 'loop', 'oversized', 'deleted'])(

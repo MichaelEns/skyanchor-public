@@ -7,6 +7,7 @@ import {logger} from '#/logger'
 import {
   chooseAnchor,
   isStorageQuotaError,
+  READING_POSITION_TOLERANCE,
   ReadingCacheSizeError,
   ReadingCapacityError,
   readingEpoch,
@@ -17,8 +18,6 @@ import {
 } from './domain'
 
 const departures = new Map<string, {place: ReadingPlace; epoch: number}>()
-// Fractional layout offsets can be finer than WebKit's whole-CSS-pixel scrolling.
-const positionTolerance = 1
 
 export function useReadingPlace({
   did,
@@ -280,7 +279,7 @@ export function useReadingPlace({
     const offset = chosen.fallback ? 0 : desired.current.offset
     const delta =
       node.getBoundingClientRect().top - visibleHeaderBottom() - offset
-    if (Math.abs(delta) > positionTolerance) {
+    if (Math.abs(delta) > READING_POSITION_TOLERANCE) {
       clearScrollIntent()
       correcting.current = true
       window.scrollBy({top: delta, behavior: 'instant'})
@@ -331,14 +330,15 @@ export function useReadingPlace({
     let frame = 0
     const onScroll = () => {
       if (leaving.current) return
-      if (
-        switching.current &&
-        !correcting.current &&
-        window.scrollY !== correctedScrollY.current
-      )
-        pendingTarget.current?.cancel()
-      if (correcting.current || switching.current) return
       if (window.scrollY === correctedScrollY.current) return
+      if (switching.current) {
+        pendingTarget.current?.cancel()
+        return
+      }
+      if (correcting.current) {
+        cancelAnimationFrame(correctionFrame.current)
+        correcting.current = false
+      }
       correctedScrollY.current = undefined
       capturePaused.current = false
       panningUntil.current = Math.max(panningUntil.current, Date.now() + 150)
@@ -511,6 +511,7 @@ export function useReadingPlace({
       if (!place) return
       cancelIntent()
       flushCapture()
+      savePlace(place)
       departures.delete(entry)
       departures.set(entry, {place, epoch: readingEpoch(did)})
       if (departures.size > 64)
@@ -646,7 +647,7 @@ export function useReadingPlace({
           stableFrames =
             delta !== undefined &&
             Number.isFinite(delta) &&
-            Math.abs(delta) <= positionTolerance
+            Math.abs(delta) <= READING_POSITION_TOLERANCE
               ? stableFrames + 1
               : 0
           if (stableFrames >= 3) {

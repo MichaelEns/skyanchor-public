@@ -41,7 +41,7 @@ import * as userActionHistory from '#/state/userActionHistory'
 import {KnownError} from '#/view/com/posts/PostFeedErrorMessage'
 import {IS_WEB} from '#/env'
 import {validReadingFeed} from '#/features/skyanchor/domain'
-import {restoreWindow} from '#/features/skyanchor/feed'
+import {loadOlderReadingWindow, restoreWindow} from '#/features/skyanchor/feed'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {useFeedTuners} from '../preferences/feed-tuners'
@@ -81,7 +81,8 @@ export interface FeedParams {
   feedCacheKey?: 'discover' | 'explore' | undefined
 }
 
-type RQPageParam = {cursor: string | undefined; api: FeedAPI} | undefined
+type RQPageParam =
+  {cursor: string | undefined; api: FeedAPI; readingTail?: string} | undefined
 
 export const RQKEY_ROOT = 'post-feed'
 export function RQKEY(feedDesc: FeedDescriptor, params?: FeedParams) {
@@ -119,6 +120,7 @@ export interface FeedPostSlice {
 export interface FeedPageUnselected {
   api: FeedAPI
   cursor: string | undefined
+  readingTail?: string
   feed: app.bsky.feed.defs.FeedViewPost[]
   fetchedAt: number
 }
@@ -198,8 +200,19 @@ export function usePostFeedQuery(
     enabled,
     staleTime: STALE.INFINITY,
     queryKey: RQKEY(feedDesc, params),
-    async queryFn({pageParam}: {pageParam: RQPageParam}) {
+    async queryFn({pageParam, signal}) {
       logger.debug('usePostFeedQuery', {feedDesc, cursor: pageParam?.cursor})
+      if (pageParam?.readingTail) {
+        if (!IS_WEB || !validReadingFeed(feedDesc) || !currentAccount)
+          throw new Error('The saved reading feed is no longer active')
+        return loadOlderReadingWindow(
+          currentAccount.did,
+          client,
+          pageParam.readingTail,
+          feedDesc,
+          signal,
+        )
+      }
       if (
         IS_WEB &&
         validReadingFeed(feedDesc) &&
@@ -255,10 +268,13 @@ export function usePostFeedQuery(
     },
     initialPageParam: undefined,
     getNextPageParam: lastPage =>
-      lastPage.cursor
+      lastPage.readingTail || lastPage.cursor
         ? {
             api: lastPage.api,
             cursor: lastPage.cursor,
+            ...(lastPage.readingTail
+              ? {readingTail: lastPage.readingTail}
+              : {}),
           }
         : undefined,
     select: useCallback(

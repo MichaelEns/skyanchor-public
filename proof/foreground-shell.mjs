@@ -49,7 +49,39 @@ export async function verifyForegroundShell({
           visibleBottom: visualViewport.offsetTop + visualViewport.height,
         }
       })
-    const before = await saved()
+    for (const drift of [64, 112, 28, 0]) {
+      await page.evaluate(drift => {
+        const root = document.documentElement
+        window.fixtureOriginalClientHeight ??= root.clientHeight
+        Object.defineProperty(root, 'clientHeight', {
+          configurable: true,
+          get: () => window.fixtureOriginalClientHeight + drift,
+        })
+        scrollBy(0, drift > 28 ? 100 : -100)
+        dispatchEvent(new Event('scroll'))
+      }, drift)
+      await expect
+        .poll(async () => {
+          const current = await geometry()
+          return Math.abs(current.footerBottom - current.visibleBottom)
+        })
+        .toBeLessThanOrEqual(2)
+      const current = await geometry()
+      assert.ok(Math.abs(current.footerTop - current.composeBottom - 16) <= 2)
+      assert.ok(Math.abs(current.footerTop - current.arrowBottom - 16) <= 2)
+      report.measurements.push({
+        name: 'Phone WebKit stale root height while scrolling',
+        drift,
+        geometry: current,
+      })
+    }
+    await page.evaluate(() => {
+      delete document.documentElement.clientHeight
+      scrollTo(0, 0)
+      dispatchEvent(new Event('scroll'))
+    })
+    await page.waitForTimeout(400)
+    const afterScrolling = await saved()
     for (const [name, height] of [
       ['collapsed footer measurement', 0],
       ['stale tall footer measurement', 360],
@@ -84,7 +116,7 @@ export async function verifyForegroundShell({
         .toBeLessThanOrEqual(2)
       assert.deepEqual(
         await saved(),
-        before,
+        afterScrolling,
         'Foreground geometry must not save or scroll the feed',
       )
       report.measurements.push({
@@ -127,7 +159,7 @@ export async function verifyForegroundShell({
       await page.waitForTimeout(450)
       const actual = await geometry()
       assert.ok(Math.abs(actual.footerBottom - actual.visibleBottom) <= 2)
-      assert.deepEqual(await saved(), before)
+      assert.deepEqual(await saved(), afterScrolling)
       report.measurements.push({
         name: `Phone WebKit ${name}`,
         recovered: await geometry(),
