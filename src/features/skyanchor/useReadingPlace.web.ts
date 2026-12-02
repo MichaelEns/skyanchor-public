@@ -332,7 +332,7 @@ export function useReadingPlace({
       if (leaving.current) return
       if (window.scrollY === correctedScrollY.current) return
       if (switching.current) {
-        pendingTarget.current?.cancel()
+        if (!correcting.current) pendingTarget.current?.cancel()
         return
       }
       if (correcting.current) {

@@ -829,6 +829,33 @@ test('Return remeasures natural-to-sticky geometry and saves only after stable p
   assert.deepEqual(fixture.saved, [targetPlace])
 })
 
+test('Explicit Resume settles a layout scroll within its correction frame instead of treating it as cancellation', async () => {
+  const fixture = readingFixture()
+  const completion = fixture.hook.setTarget(targetPlace, true)
+  fixture.frames.shift()()
+  fixture.scrollBy(3)
+  assert.deepEqual(fixture.saved, [])
+  fixture.flush()
+  await completion
+  assert.equal(fixture.rowTop, 143 + targetPlace.offset)
+  assert.deepEqual(fixture.saved, [targetPlace])
+})
+
+test('Real reading input still cancels explicit Resume during its correction frame', async () => {
+  for (const input of ['wheel', 'touchstart']) {
+    const fixture = readingFixture()
+    const rejected = assert.rejects(
+      fixture.hook.setTarget(targetPlace, true),
+      /cancelled/,
+    )
+    fixture.frames.shift()()
+    fixture.events.get(input)()
+    fixture.flush()
+    await rejected
+    assert.deepEqual(fixture.saved, [])
+  }
+})
+
 test('Exact occurrence settlement handles browser scroll quantization without changing the saved offset', async () => {
   for (const offset of [-42.5, -42.875, -42.125]) {
     const fixture = readingFixture({quantizedScroll: true})

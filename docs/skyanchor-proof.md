@@ -18,11 +18,17 @@ reactivation/departure, then retains complete byte-equality checks across Media
 and other author reading. Following and cloud isolation assertions are unchanged.
 
 Departure now persists its actual DOM occurrence locally even when no scroll
-capture RAF remains queued. Movement that differs from a correction's recorded
+capture RAF remains queued. After Back, movement that differs from a correction's recorded
 scroll position can also cancel its pending completion frame and become the
 new local checkpoint; the correction's own scroll still cannot count as input.
 Owning tests cover that pre-frame Back race, cold departure, account/entry
 isolation and unchanged non-intentional sharing semantics.
+Explicit Resume/Return retain their correction-frame layout-scroll guard instead
+of mistaking those movements for cancellation. They still require exact bounded
+settlement, and real wheel/touch input still cancels before saving. The production
+frozen-offer proof injects a three-pixel layout scroll during that correction
+frame and retains the exact frozen position, newer cloud revision and subsequent
+explicit-cancellation assertions.
 
 Shared-place agreement now uses the same one-CSS-pixel tolerance as restore
 settlement. A half-pixel WebKit residual at the exact same occurrence cannot

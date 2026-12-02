@@ -2542,10 +2542,33 @@ export async function verifyHandoff({
       await c.evaluate(() => window.scrollBy(0, 23))
       const newer = await confirmation(c)
       assert.ok(newer.revision > third.revision)
+      await a.evaluate(() => {
+        const scroll = window.scrollBy
+        window.fixtureResumeLayoutShift = undefined
+        window.scrollBy = function (...args) {
+          window.scrollBy = scroll
+          scroll.apply(window, args)
+          requestAnimationFrame(() => {
+            const before = scrollY
+            scroll.call(window, 0, 3)
+            window.dispatchEvent(new Event('scroll'))
+            window.fixtureResumeLayoutShift = {before, after: scrollY}
+          })
+        }
+      })
       held.release()
-      await expect
-        .poll(async () => JSON.stringify(await local(a)))
-        .toBe(third.state)
+      try {
+        await expect
+          .poll(async () => JSON.stringify(await local(a)))
+          .toBe(third.state)
+      } finally {
+        report.frozenOfferLayoutShift = await a.evaluate(
+          () => window.fixtureResumeLayoutShift,
+        )
+      }
+      const layoutShift = report.frozenOfferLayoutShift
+      assert.equal(layoutShift.after - layoutShift.before, 3)
+      assert.ok((await placementError(a, JSON.parse(third.state))) <= 2)
       await readingPanel(a)
       await expect(
         a.getByRole('button', {name: 'Resume other device', exact: true}),
@@ -2870,6 +2893,34 @@ export async function verifyHandoff({
     }
     await closeReadingPanel(b)
     const missingUri = JSON.parse(third.state).anchor.split('|')[0]
+    await b.evaluate(() => {
+      window.fixtureResumeActivation = []
+      const nodes = new WeakMap()
+      let next = 0
+      for (const name of ['pointerdown', 'pointerup', 'click'])
+        for (const capture of [true, false])
+          addEventListener(
+            name,
+            event => {
+              const target = event.target
+              if (!target.closest?.('[data-testid="skyanchor-toolbar"]')) return
+              if (window.fixtureResumeActivation.length >= 40) return
+              const button = target.closest('button, [role="button"]')
+              if (button && !nodes.has(button)) nodes.set(button, ++next)
+              window.fixtureResumeActivation.push({
+                name,
+                capture,
+                trusted: event.isTrusted,
+                prevented: event.defaultPrevented,
+                button: button?.getAttribute('aria-label'),
+                node: button ? nodes.get(button) : null,
+                disabled: button?.getAttribute('aria-disabled'),
+                connected: button?.isConnected,
+              })
+            },
+            capture,
+          )
+    })
     contexts[1].fixture.controls.setTimeline(
       history.map(item =>
         item.post.uri === missingUri
@@ -2998,6 +3049,9 @@ export async function verifyHandoff({
           readingLabel: await context.fixture.page
             .getByTestId('skyanchor-reading-button')
             .getAttribute('aria-label'),
+          resumeActivation: await context.fixture.page.evaluate(
+            () => window.fixtureResumeActivation,
+          ),
           historyRequests: context.fixture.controls.timelineRequests,
         })),
     )
