@@ -1,5 +1,73 @@
 # Verification
 
+`pnpm skyanchor:e2e --restored-history-only` creates a real shared page-end
+checkpoint, adds 330 newer synthetic occurrences, and resumes it in fresh
+Chromium and phone-sized WebKit profiles. The target must have an older neighbor,
+retain its exact offset through item/Back and cold reopen, and load contiguous
+older rows beyond the cached tail with no receiving/passive-pagination PUT.
+Every exact cloud row, history row and clock value remains unchanged.
+This models aged history, not a physical iPhone or its precise failure sequence.
+
+Profile isolation compares the complete source snapshot at each actual inactive
+boundary. Re-entering Posts can legitimately grow its bounded cache as older
+history becomes available; it must retain the exact place. Freezing the byte
+baseline before that active phase made hosted acceptance mistake cache growth
+for an inactive-tab write. The proof freezes the source at the native tab click
+and after its actual pagehide save, checks exact-place preservation during
+reactivation/departure, then retains complete byte-equality checks across Media
+and other author reading. Following and cloud isolation assertions are unchanged.
+After the real offline/reconnect and author CAS assertions, profile fixture
+cleanup waits for an actual successful public health response/body, or verifies
+that no probe started, failed or remains in flight during a full polling period.
+Only then does cleanup leave the document. WebKit maps JavaScript-source console
+errors to page errors and can report a caught outgoing-document fetch this way;
+no such error is filtered or accepted. Exact local place, cloud bytes and
+Following isolation are checked through this cleanup boundary. Actual cold
+reload, Back and offline-failure coverage remains unchanged.
+
+Departure now persists its actual DOM occurrence locally even when no scroll
+capture RAF remains queued. After Back, movement that differs from a correction's recorded
+scroll position can also cancel its pending completion frame and become the
+new local checkpoint; the correction's own scroll still cannot count as input.
+Owning tests cover that pre-frame Back race, cold departure, account/entry
+isolation and unchanged non-intentional sharing semantics.
+Explicit Resume/Return retain their correction-frame layout-scroll guard instead
+of mistaking those movements for cancellation. They still require exact bounded
+settlement, and real wheel/touch input still cancels before saving. The production
+frozen-offer proof injects a three-pixel layout scroll during that correction
+frame and retains the exact frozen position, newer cloud revision and subsequent
+explicit-cancellation assertions.
+
+Shared-place agreement now uses the same one-CSS-pixel tolerance as restore
+settlement. A half-pixel WebKit residual at the exact same occurrence cannot
+spuriously pause sharing on foreground checks. The settlement proof requires
+an unchanged receiving cloud row, an already-here check, then an automatic
+confirmed save after deliberate reading. Its separate own-history path still
+requires the durable explicit-sharing pause; occurrence identity, CAS revisions
+and decisions for genuinely different positions are unchanged.
+
+The final fresh supplier audit also requires compatible cross-spawn 7.1.0,
+ws 8.23.0/7.5.14 and Forge 1.4.4 fixes. Actual installed-supplier proofs cover
+Windows batch argument preservation/newline rejection, bounded automatic pong
+queues and unsupported RSA-version rejection with normal two-prime signing.
+All four old behavioral failures are retained as before/after evidence.
+
+Separate exact-source reviews retain raw build-only findings for Crowdin's
+uninvoked JRE tar downloader, Terser's output-map disclosure, and existing local
+glob/minimatch callers. Crowdin is not invoked by accepted release/postinstall
+commands; all generated maps are inspected and deleted before artifact sealing.
+This does not claim these packages or excluded tools are generally safe or
+vendor-fixed. Exact advisory facts, all installed consumers, bound commands and
+the lock remain pinned; runtime bundling or drift still fails closed.
+
+The mobile footer measures an inert fixed-position baseline instead of assuming
+the document root height is the fixed containing block's current bottom.
+The foreground-shell proof varies stale root-height reports while scrolling
+down and back up, requiring the footer at the visual bottom and both floating
+controls 16 pixels above it within two CSS pixels. Existing keyboard, pinch,
+elastic-boundary and lifecycle checks remain. This is a controlled geometry
+reproduction, not proof of the phone's compositor or screenshot behavior.
+
 Use `pnpm skyanchor:verify` on the exact clean committed snapshot. Preparation
 runs through the owning scripts; do not manually extract or compile translations.
 The gate covers formatting, notices, all platform/Worker types, lint, affected
@@ -148,6 +216,13 @@ empty-error assertion. A later full run still reported an aborted request
 without this attribution; the instrumented full browser run passed. That is
 not proof that every navigation timing variation has been eliminated, and
 the exact committed candidate still requires all local and hosted gates.
+An additional full run caught another read between the first idle snapshot
+and document replacement. Reload preparation now also waits for the real
+foreground operation's enabled Save control, closes that panel, and crosses
+two actual RAF boundaries before rechecking every request and response parse.
+Request phase/completion timestamps and the actual reload-start boundary are
+retained on success as well as failure. The no-abort/no-parse-error assertion,
+original timeouts and all local/cloud/history preservation checks remain.
 
 Saved-window loading tests hold actual source revalidation promises. The
 unchanged implementation starts one 25-post request; the optimized
@@ -252,11 +327,12 @@ cancel/new-tab, repeated Back, continued-reading and late-layout assertions stay
 in place. The cold-departure race activates a visible DOM link while RAFs are
 held; it is not a physical touch/swipe or OS process-eviction test.
 
-Resize and departure now flush only an already-pending capture before correction
-or freezing the source. The flush is local and non-intentional, uses the existing
-window persistence and account/feed/epoch guards, and does not unconditionally
-save on navigation, alter Return, or authorize cloud sharing. Completed RAFs
-clear their pending marker so later layout-only resizes still correct normally.
+That earlier repair flushed only an already-pending capture before correction
+or freezing the source. Resize retains that rule; departure now also persists
+the actual DOM place without a pending capture, as described above. These saves
+remain local and non-intentional, use the existing window persistence and
+account/feed/epoch guards, and do not alter Return or authorize cloud sharing.
+Completed RAFs clear their pending marker so later layout-only resizes still correct normally.
 Hook regressions cover passive/owned pending capture, subsequent reading and
 late layout, plus durable cold restoration. These controlled reproductions do
 not identify the reported phone event or establish the phone's running build;
@@ -571,6 +647,12 @@ unprevented End keydown/keyup without scrolling or the next cursor request at
 150 rows. Focus was therefore not established as the cause. That native Edge
 End interaction remains unresolved; pagination setup no longer depends on it.
 Separate Home keyboard and input-intent coverage remains unchanged.
+Final source positioning at the exact repost/reply occurrence also uses trusted
+wheel input rather than passive centering followed by programmatic scrolling.
+The latter could run after the previous pagination gesture's ownership expired
+while final rows were still publishing. The exact target key and requested
+minus-37-pixel top (within the existing two-pixel bound) must be observed before
+the real source Save; no local snapshot or cloud state is injected.
 The parent's Edge wheel trace proved a setup-oracle race: the old last row240
 reached the viewport, then real responses at offsets240/270 appended through
 row300 before polling examined the DOM's new last row. Setup therefore does not

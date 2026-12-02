@@ -142,6 +142,13 @@ test('Shared-place agreement requires the actual occurrence and offset, not matc
     true,
   )
   assert.equal(sameReadingPlace(place, {...place, offset: -27}), false)
+  for (const residual of [-1, -0.5, 0.5, 1])
+    assert.equal(
+      sameReadingPlace(place, {...place, offset: place.offset + residual}),
+      true,
+      'An unchanged occurrence within accepted restore precision is not a new remote decision',
+    )
+  assert.equal(sameReadingPlace(place, {...place, offset: -22.5}), false)
   assert.equal(
     sameReadingPlace(place, {...place, anchor: occurrenceKey(uri + '2')}),
     false,

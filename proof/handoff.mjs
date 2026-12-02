@@ -210,6 +210,7 @@ export async function verifyDeviceCheckpoints({
   const requests = new Map(),
     profileIds = new Map()
   const documentTransitions = []
+  let checkpointPhase = 'setup'
   let sourceHold
   const writeCount = page =>
     writes.filter(item => item.device === profileIds.get(page)).length
@@ -267,6 +268,7 @@ export async function verifyDeviceCheckpoints({
       const record = {
         number: requests.size + 1,
         started: Date.now(),
+        phase: checkpointPhase,
         profile: profileIds.get(page),
         method: request.method(),
         expectedRevision: body?.revision,
@@ -291,11 +293,15 @@ export async function verifyDeviceCheckpoints({
         errors.push('Checkpoint response parse failed: ' + error.message)
       } finally {
         record.parsed = true
+        record.parsedAt = Date.now()
       }
     })
     page.on('requestfinished', request => {
       const record = requests.get(request)
-      if (record) record.finished = true
+      if (record) {
+        record.finished = true
+        record.finishedAt = Date.now()
+      }
     })
     page.on('requestfailed', request => {
       const record = requests.get(request)
@@ -548,6 +554,7 @@ export async function verifyDeviceCheckpoints({
     )
     // The destination may attempt recovery while A's committed response is still held.
     const bWritesBeforeHeld = writeCount(b)
+    checkpointPhase = 'historical-restore'
     await readingAction(b, 'Resume saved place')
     await expect(b.getByTestId('skyanchor-resume-result')).toContainText(
       'expired or was deleted',
@@ -651,6 +658,7 @@ export async function verifyDeviceCheckpoints({
     assert.equal(writeCount(b), putsBeforeRestore)
     await scrollReading(b, 90)
     await b.waitForTimeout(1200)
+    checkpointPhase = 'historical-foreground'
     let foregroundRead = false
     const delayedForegroundRead = async route => {
       if (route.request().method() !== 'GET' || foregroundRead)
@@ -665,7 +673,25 @@ export async function verifyDeviceCheckpoints({
     await b.waitForTimeout(500)
     assert.deepEqual(await cloud(), beforeRestore)
     assert.equal(writeCount(b), putsBeforeRestore)
+    await readingPanel(b)
+    await expect(
+      b.getByRole('button', {name: 'Save my place', exact: true}),
+    ).toBeEnabled()
+    await closeReadingPanel(b)
+    await b.evaluate(
+      () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    )
     await expect.poll(() => pendingRequests(b).length).toBe(0)
+    checkpointPhase = 'historical-reload'
+    documentTransitions.push({
+      operation: 'reload-start',
+      profile: bId,
+      time: Date.now(),
+      pending: pendingRequests(b).map(item => ({...item})),
+    })
     await b.reload()
     await b.context().unroute('**/api/skyanchor/place', delayedForegroundRead)
     await b.getByTestId('skyanchor-reading-button').waitFor()
@@ -808,6 +834,7 @@ export async function verifyDeviceCheckpoints({
       receivingWritesWhileSourceHeld,
       sourcePendingWhileHeld,
       requests: [...requests.values()],
+      documentTransitions,
       originalSharedRecord,
       isolatedSharedUri: chosenSharedUri,
       isolatedSharedRevalidation: cRevalidation,
@@ -2282,13 +2309,24 @@ export async function verifyHandoff({
     }
     await a.evaluate(() => window.fixturePaginationStop())
     const target = a.locator('[data-skyanchor-key*="/post470|repost:"]').last()
-    await target.scrollIntoViewIfNeeded()
-    await target.evaluate(node =>
-      window.scrollBy(0, node.getBoundingClientRect().top + 37),
+    const targetDistance = await target.evaluate(
+      node => node.getBoundingClientRect().top + 37,
     )
+    await scrollReading(a, targetDistance)
     await expect
       .poll(async () => (await local(a))?.anchor.includes('/post470|repost:'))
       .toBe(true)
+    const targetTop = await target.evaluate(
+      node => node.getBoundingClientRect().top,
+    )
+    assert.ok(Math.abs(targetTop + 37) <= 2)
+    report.handoffSourceSelection = {
+      input: 'trusted mouse wheel',
+      distance: targetDistance,
+      top: targetTop,
+      expectedTop: -37,
+      thresholdCSSPx: 2,
+    }
     const first = await confirmation(a)
     const place = JSON.parse(first.state)
     assert.ok(
@@ -2542,10 +2580,33 @@ export async function verifyHandoff({
       await c.evaluate(() => window.scrollBy(0, 23))
       const newer = await confirmation(c)
       assert.ok(newer.revision > third.revision)
+      await a.evaluate(() => {
+        const scroll = window.scrollBy
+        window.fixtureResumeLayoutShift = undefined
+        window.scrollBy = function (...args) {
+          window.scrollBy = scroll
+          scroll.apply(window, args)
+          requestAnimationFrame(() => {
+            const before = scrollY
+            scroll.call(window, 0, 3)
+            window.dispatchEvent(new Event('scroll'))
+            window.fixtureResumeLayoutShift = {before, after: scrollY}
+          })
+        }
+      })
       held.release()
-      await expect
-        .poll(async () => JSON.stringify(await local(a)))
-        .toBe(third.state)
+      try {
+        await expect
+          .poll(async () => JSON.stringify(await local(a)))
+          .toBe(third.state)
+      } finally {
+        report.frozenOfferLayoutShift = await a.evaluate(
+          () => window.fixtureResumeLayoutShift,
+        )
+      }
+      const layoutShift = report.frozenOfferLayoutShift
+      assert.equal(layoutShift.after - layoutShift.before, 3)
+      assert.ok((await placementError(a, JSON.parse(third.state))) <= 2)
       await readingPanel(a)
       await expect(
         a.getByRole('button', {name: 'Resume other device', exact: true}),
@@ -2870,6 +2931,34 @@ export async function verifyHandoff({
     }
     await closeReadingPanel(b)
     const missingUri = JSON.parse(third.state).anchor.split('|')[0]
+    await b.evaluate(() => {
+      window.fixtureResumeActivation = []
+      const nodes = new WeakMap()
+      let next = 0
+      for (const name of ['pointerdown', 'pointerup', 'click'])
+        for (const capture of [true, false])
+          addEventListener(
+            name,
+            event => {
+              const target = event.target
+              if (!target.closest?.('[data-testid="skyanchor-toolbar"]')) return
+              if (window.fixtureResumeActivation.length >= 40) return
+              const button = target.closest('button, [role="button"]')
+              if (button && !nodes.has(button)) nodes.set(button, ++next)
+              window.fixtureResumeActivation.push({
+                name,
+                capture,
+                trusted: event.isTrusted,
+                prevented: event.defaultPrevented,
+                button: button?.getAttribute('aria-label'),
+                node: button ? nodes.get(button) : null,
+                disabled: button?.getAttribute('aria-disabled'),
+                connected: button?.isConnected,
+              })
+            },
+            capture,
+          )
+    })
     contexts[1].fixture.controls.setTimeline(
       history.map(item =>
         item.post.uri === missingUri
@@ -2998,6 +3087,9 @@ export async function verifyHandoff({
           readingLabel: await context.fixture.page
             .getByTestId('skyanchor-reading-button')
             .getAttribute('aria-label'),
+          resumeActivation: await context.fixture.page.evaluate(
+            () => window.fixtureResumeActivation,
+          ),
           historyRequests: context.fixture.controls.timelineRequests,
         })),
     )

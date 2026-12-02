@@ -5,7 +5,6 @@ import {AuthorFeedAPI} from '#/lib/api/feed/author'
 import {FollowingFeedAPI} from '#/lib/api/feed/following'
 import {type FeedAPI} from '#/lib/api/feed/types'
 import {withRequestDeadline} from '#/lib/async/requestDeadline'
-import {logger} from '#/logger'
 import {type FeedPageUnselected} from '#/state/queries/post-feed'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -65,6 +64,21 @@ export function isNewReadingOccurrence(
 ) {
   const key = rawKey(item)
   return !pages.some(page => page.feed.some(known => rawKey(known) === key))
+}
+
+function includesReadingOccurrence(
+  item: app.bsky.feed.defs.FeedViewPost,
+  anchor: string,
+) {
+  return [
+    rawKey(item),
+    ...(item.reply && 'uri' in item.reply.root
+      ? [rawKey(item, item.reply.root.uri)]
+      : []),
+    ...(item.reply && 'uri' in item.reply.parent
+      ? [rawKey(item, item.reply.parent.uri)]
+      : []),
+  ].includes(anchor)
 }
 
 /** Stage a complete bridge; never publish partial history or trust a discovery buffer. */
@@ -207,15 +221,7 @@ export function snapshotWindow(
 ): ReadingSnapshot {
   const feed = pages.flatMap(page => page.feed)
   const index = feed.findIndex(item =>
-    [
-      rawKey(item),
-      ...(item.reply && 'uri' in item.reply.root
-        ? [rawKey(item, item.reply.root.uri)]
-        : []),
-      ...(item.reply && 'uri' in item.reply.parent
-        ? [rawKey(item, item.reply.parent.uri)]
-        : []),
-    ].includes(place.anchor),
+    includesReadingOccurrence(item, place.anchor),
   )
   if (index === -1)
     throw new ReadingWindowError(
@@ -273,80 +279,104 @@ export async function recoverRemoteWindow(
       const api = readingFeedAPI(client, identity)
       let cursor: string | undefined
       let bytes = 0
+      let requests = 0
       const cursors = new Set<string>()
       const check = () => {
         signal.throwIfAborted()
         if (!active()) throw new Error('Remote Resume cancelled')
       }
-      // Reserve requests for current-post/reply revalidation.
-      for (let i = 0; i < 296; i++) {
+      const request = () => {
         check()
+        if (requests >= 300) throw new RemoteRecoveryError('history-limit')
+        requests++
+      }
+      const consume = (size: number) => {
+        bytes += size
+        if (bytes > 16 * 1024 * 1024)
+          throw new RemoteRecoveryError('response-limit')
+      }
+      const fetchPage = async (after: string | undefined) => {
+        request()
         const page = await api
-          .fetch({cursor, limit: 30, signal})
+          .fetch({cursor: after, limit: 30, signal})
           .catch(error => {
             signal.throwIfAborted()
             throw new RemoteRecoveryError('history-request', error)
           })
         check()
-        bytes +=
+        consume(
           (JSON.stringify(lexToJson(page.feed)).length +
             (page.cursor?.length ?? 0)) *
-          2
-        if (
-          page.feed.length > 30 ||
-          (page.cursor?.length ?? 0) > 8192 ||
-          bytes > 16 * 1024 * 1024
+            2,
         )
+        if (page.feed.length > 30 || (page.cursor?.length ?? 0) > 8192)
           throw new RemoteRecoveryError('response-limit')
+        return {...page, cursor: page.cursor, api, fetchedAt: Date.now()}
+      }
+      const revalidate = (page: FeedPageUnselected) =>
+        restoreWindow(
+          did,
+          client,
+          {place, feed: lexToJson(page.feed) as unknown[]},
+          identity,
+          {signal, page, request, consume},
+        ).catch(error => {
+          signal.throwIfAborted()
+          if (error instanceof RemoteRecoveryError) throw error
+          throw new RemoteRecoveryError('post-request', error)
+        })
+      // History and older context share the 300-request revalidation budget.
+      for (let i = 0; i < 296; i++) {
+        check()
+        const page = await fetchPage(cursor)
         progress(i + 1)
         const index = page.feed.findIndex(item =>
-          [
-            rawKey(item),
-            ...(item.reply && 'uri' in item.reply.root
-              ? [rawKey(item, item.reply.root.uri)]
-              : []),
-            ...(item.reply && 'uri' in item.reply.parent
-              ? [rawKey(item, item.reply.parent.uri)]
-              : []),
-          ].includes(place.anchor),
+          includesReadingOccurrence(item, place.anchor),
         )
         if (index !== -1) {
           progress(i + 1, 'revalidate')
-          const restored = await restoreWindow(
-            did,
-            client,
-            {place, feed: lexToJson(page.feed) as unknown[]},
-            identity,
-            {
-              signal,
-              page: {...page, cursor: page.cursor, api, fetchedAt: Date.now()},
-              consume: size => {
-                bytes += size
-                if (bytes > 16 * 1024 * 1024)
-                  throw new RemoteRecoveryError('response-limit')
-              },
-            },
-          ).catch(error => {
-            signal.throwIfAborted()
-            if (error instanceof RemoteRecoveryError) throw error
-            throw new RemoteRecoveryError('post-request', error)
-          })
+          let restored = await revalidate(page)
           check()
           if (
             !restored ||
             !restored.feed.some(item =>
-              [
-                rawKey(item),
-                ...(item.reply && 'uri' in item.reply.root
-                  ? [rawKey(item, item.reply.root.uri)]
-                  : []),
-                ...(item.reply && 'uri' in item.reply.parent
-                  ? [rawKey(item, item.reply.parent.uri)]
-                  : []),
-              ].includes(place.anchor),
+              includesReadingOccurrence(item, place.anchor),
             )
           )
             throw new RemoteRecoveryError('unavailable')
+          if (
+            includesReadingOccurrence(
+              restored.feed[restored.feed.length - 1],
+              place.anchor,
+            ) &&
+            page.cursor
+          ) {
+            if (cursors.has(page.cursor))
+              throw new RemoteRecoveryError('cursor-loop')
+            const olderPage = await fetchPage(page.cursor)
+            if (
+              olderPage.cursor &&
+              (olderPage.cursor === page.cursor ||
+                cursors.has(olderPage.cursor))
+            )
+              throw new RemoteRecoveryError('cursor-loop')
+            const older = await revalidate(olderPage)
+            check()
+            if (!older) throw new RemoteRecoveryError('unavailable')
+            const known = new Set(restored.feed.map(item => rawKey(item)))
+            restored = {
+              ...older,
+              feed: [
+                ...restored.feed,
+                ...older.feed.filter(item => {
+                  const key = rawKey(item)
+                  if (known.has(key)) return false
+                  known.add(key)
+                  return true
+                }),
+              ],
+            }
+          }
           return restored
         }
         if (!page.cursor) throw new RemoteRecoveryError('unavailable')
@@ -363,6 +393,27 @@ export async function recoverRemoteWindow(
   )
 }
 
+/** Establish the exact cached tail before appending older current history. */
+export async function loadOlderReadingWindow(
+  did: string,
+  client: Client,
+  tail: string,
+  identity: ReadingFeed,
+  signal: AbortSignal,
+) {
+  const page = await recoverRemoteWindow(
+    did,
+    client,
+    {version: 1, anchor: tail, offset: 0, neighbors: []},
+    identity,
+    () => !signal.aborted,
+    signal,
+  )
+  const index = page.feed.findIndex(item => rawKey(item) === tail)
+  if (index === -1) throw new RemoteRecoveryError('unavailable')
+  return {...page, feed: page.feed.slice(index + 1)}
+}
+
 /** Revalidate every saved post and reply context through the active, labeler-configured appview. */
 export async function restoreWindow(
   did: string,
@@ -372,6 +423,7 @@ export async function restoreWindow(
   recovery?: {
     signal: AbortSignal
     page: FeedPageUnselected
+    request: () => void
     consume: (bytes: number) => void
   },
 ): Promise<FeedPageUnselected | undefined> {
@@ -405,6 +457,7 @@ export async function restoreWindow(
         )
         .filter(batch => batch.length)
         .map(async batch => {
+          recovery?.request()
           const response = await client.call(
             app.bsky.feed.getPosts,
             {uris: batch},
@@ -455,21 +508,11 @@ export async function restoreWindow(
   })
   const api = readingFeedAPI(client, identity)
   if (recovery) return {...recovery.page, feed}
-  /* A cursor is not a reading identity. Search a bounded current history to establish pagination. */
-  let cursor: string | undefined
-  let found = false
-  for (let i = 0; i < 4; i++) {
-    const page = await api.fetch({cursor, limit: 30})
-    cursor = page.cursor
-    if (page.feed.some(item => item.post.uri === saved.at(-1)?.post.uri)) {
-      found = true
-      break
-    }
-    if (!cursor) break
+  return {
+    api,
+    feed,
+    cursor: undefined,
+    readingTail: feed.length ? rawKey(feed[feed.length - 1]) : undefined,
+    fetchedAt: Date.now(),
   }
-  if (!found)
-    logger.info(
-      'SkyAnchor restored bounded cache without a contiguous history cursor',
-    )
-  return {api, feed, cursor: found ? cursor : undefined, fetchedAt: Date.now()}
 }

@@ -930,9 +930,22 @@ export async function verifySettlement({
       'WebKit explicit shared fractional checkpoint settlement',
     )
     assert.deepEqual(await cloud(), baseline)
+    await readingAction(receiver, 'Check other device')
+    await expect(await readingPanel(receiver)).toContainText(
+      'Already at the shared place.',
+    )
+    assert.deepEqual(await cloud(), baseline)
+    await closeReadingPanel(receiver)
+    await scrollReading(receiver, 73)
+    await expect
+      .poll(async () => (await cloud()).place.revision, {timeout: 10000})
+      .toBeGreaterThan(baseline.place.revision)
+    await expect
+      .poll(async () => (await cloud()).place.state)
+      .toBe(JSON.stringify(await localPlace(receiver)))
     assert.deepEqual(placementFailures, [])
     report.checks.push(
-      'Phone WebKit own-profile history and shared Resume accept the exact fractional checkpoint within browser precision, persist its original bytes, and never write cloud progress; historical reading/foreground retain sharing pause.',
+      'Phone WebKit own-profile history and shared Resume accept exact fractional checkpoints within browser precision and do not write while receiving/checking; historical reading/foreground retain sharing pause, while deliberate reading after latest-shared adoption automatically saves without a false fractional-offset conflict.',
     )
   } finally {
     for (const context of contexts) await context.close()

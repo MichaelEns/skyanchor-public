@@ -16,6 +16,7 @@ import {verifyProfileLatest} from './profile-latest.mjs'
 import {verifyLocalSaving} from './local-save.mjs'
 import {verifyPhoneSearch} from './phone-search.mjs'
 import {verifyForegroundShell} from './foreground-shell.mjs'
+import {verifyRestoredHistory} from './restored-history.mjs'
 import {
   verifyAutomaticSource,
   verifyHandoff,
@@ -1247,6 +1248,22 @@ async function runBrowserProof() {
       .first()
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
+  }
+  if (process.argv.includes('--restored-history-only')) {
+    await verifyRestoredHistory({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      origin,
+      worker,
+      report,
+      post,
+      installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
   }
   if (process.argv.includes('--foreground-shell-only')) {
     await verifyForegroundShell({
@@ -2553,6 +2570,17 @@ async function runBrowserProof() {
     installViewportFixture,
     worker,
     entries,
+  })
+  await verifyRestoredHistory({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    origin,
+    worker,
+    report,
+    post,
+    installViewportFixture,
   })
   report.composer = [
     await verifyComposer(page, false),

@@ -26,6 +26,9 @@ explicit decision regardless of accepted revision or last-writer browser,
 unless deliberate movement is pending against the unchanged accepted baseline.
 Revision is a CAS base, not evidence that a restored local viewport matches.
 Only actual occurrence/offset agreement permits the already-here caption.
+Agreement uses the same one-CSS-pixel precision as restore settlement, not a
+stricter fractional comparison that the browser's scrolling cannot satisfy.
+An explicit historical sharing pause is independent of that comparison.
 Passive captures, cold restores, layout and navigation do not authorize writes.
 Reading-input ownership continues while scroll events remain contiguous, ending
 at native scrollend or 250 ms quiescence. Held touch/native scrollbar contacts
@@ -84,8 +87,16 @@ of at most 30 entries, reserves four current-post/reply revalidation requests,
 and bounds the total to 16 MiB (conservative UTF-16 accounting) and 90 seconds.
 Exhaustion, repeated cursors, oversized responses, deletion, moderation,
 timeout or cancellation fail explicitly without accepting a remote revision.
-Only the recovered page becomes the reading window, retaining its real API
-cursor; this does not assert that older/newer gaps have been loaded.
+The recovered page becomes the reading window, retaining its real API cursor.
+When the target is its final surviving occurrence, one adjacent older page is
+also revalidated so placement has older context when the service provides it.
+All history, adjacent-page and post-revalidation calls share the 300-request,
+16-MiB, 90-second bound; this is not a claim that every newer gap was loaded.
+Cold cached windows revalidate immediately without a shallow head search.
+Their first older-page request locates the exact cached tail in bounded current
+history, appends the remainder of that page without skipping its boundary, then
+continues with the actual service cursor. A missing tail or exhausted bound
+fails explicitly, rather than pretending the cache is the end of the feed.
 Existing Return and the original local window are not consumed by a failed
 Resume. Successful exact placement must settle and persist locally before
 revision acceptance. Resume does not upload the fetched place; a fresh remote

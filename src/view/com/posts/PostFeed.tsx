@@ -92,6 +92,7 @@ import {
   readSnapshot,
   type ResumeOptions,
   RETURN_PREFIX,
+  sameReadingPlace,
   saveReturnCheckpoint,
   validReadingFeed,
 } from '#/features/skyanchor/domain'
@@ -1272,9 +1273,7 @@ let PostFeed = ({
       const checkpoint = !readReturnCheckpoint(localStorage, did, readingFeed)
         ? snapshotWindow(local, raw.pages)
         : undefined
-      const same =
-        local.anchor === place.anchor &&
-        Math.abs(local.offset - place.offset) <= 0.25
+      const same = sameReadingPlace(local, place)
       const page = await recoverRemoteWindow(
         did,
         appviewClient,

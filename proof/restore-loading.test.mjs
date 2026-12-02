@@ -38,11 +38,19 @@ function fixture({failBatch = -1} = {}) {
         return {jsonToLex: value => value, lexToJson: value => value}
       if (name.endsWith('/following')) return {FollowingFeedAPI: API}
       if (name.endsWith('/author')) return {AuthorFeedAPI: API}
-      if (name === '#/types/bsky') return {parse: (_type, value) => value}
+      if (name === '#/types/bsky')
+        return {parse: (_type, value) => value, isType: () => false}
       if (name === '#/lexicons')
-        return {app: {bsky: {feed: {defs: {feedViewPost: {}}, getPosts: {}}}}}
+        return {
+          app: {
+            bsky: {
+              feed: {defs: {feedViewPost: {}, reasonRepost: {}}, getPosts: {}},
+            },
+          },
+        }
       if (name === '#/logger') return {logger: {info() {}}}
-      if (name === './domain') return {readSnapshot: () => snapshot}
+      if (name === './domain')
+        return {readSnapshot: () => snapshot, occurrenceKey: uri => uri}
       if (name === '#/lib/async/requestDeadline') return {}
       throw new Error('Unexpected restore dependency: ' + name)
     },
@@ -120,7 +128,8 @@ test(
       !result.feed.some(item => item.post.uri === 'post1'),
       'Deleted posts stay removed',
     )
-    assert.equal(result.cursor, 'older')
+    assert.equal(result.cursor, undefined)
+    assert.equal(result.readingTail, 'post89')
   },
 )
 

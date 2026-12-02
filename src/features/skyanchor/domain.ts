@@ -5,6 +5,9 @@ export type ReadingPlace = {
   neighbors: string[]
 }
 
+/** WebKit can quantize scrolling more coarsely than fractional post layout. */
+export const READING_POSITION_TOLERANCE = 1
+
 export function sameReadingPlace(
   left: ReadingPlace | null | undefined,
   right: ReadingPlace | null | undefined,
@@ -13,7 +16,7 @@ export function sameReadingPlace(
     !!left &&
     !!right &&
     left.anchor === right.anchor &&
-    Math.abs(left.offset - right.offset) <= 0.25
+    Math.abs(left.offset - right.offset) <= READING_POSITION_TOLERANCE
   )
 }
 

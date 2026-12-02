@@ -8,14 +8,18 @@ export function viewportEdges(
   viewport: {height: number; offsetTop: number; scale: number} | undefined,
   editing: boolean,
   boundary?: {scrollY: number; maxScrollY: number},
+  fixedBottom = layoutHeight,
 ) {
   if (!viewport) return {top: 0, bottom: 0}
   const {height, offsetTop, scale} = viewport
   if (
-    ![layoutHeight, height, offsetTop, scale].every(Number.isFinite) ||
+    ![layoutHeight, height, offsetTop, scale, fixedBottom].every(
+      Number.isFinite,
+    ) ||
     layoutHeight <= 0 ||
     height <= 0 ||
-    scale <= 0
+    scale <= 0 ||
+    fixedBottom <= 0
   )
     throw new Error('Invalid visual viewport geometry')
   // Let pinch panning and the keyboard retain browser-owned layout behavior.
@@ -29,7 +33,7 @@ export function viewportEdges(
     if (top > 0 && scrollY > maxScrollY)
       top -= Math.min(top, scrollY - maxScrollY)
   }
-  return {top, bottom: layoutHeight - top - height}
+  return {top, bottom: fixedBottom - top - height}
 }
 
 export function useWebViewport() {
@@ -49,6 +53,9 @@ export function useWebViewport() {
         (active.matches('input, textarea') || active.isContentEditable)
       let edges
       try {
+        const fixedViewport = document.querySelector<HTMLElement>(
+          '[data-testid="skyanchor-fixed-viewport"]',
+        )
         edges = viewportEdges(
           root.clientHeight,
           window.visualViewport ?? undefined,
@@ -57,6 +64,9 @@ export function useWebViewport() {
             scrollY: window.scrollY,
             maxScrollY: Math.max(0, root.scrollHeight - root.clientHeight),
           },
+          fixedViewport?.getClientRects().length
+            ? fixedViewport.getBoundingClientRect().bottom
+            : root.clientHeight,
         )
       } catch (error) {
         if (!reportedInvalid) {
