@@ -8,6 +8,15 @@ older rows beyond the cached tail with no receiving/passive-pagination PUT.
 Every exact cloud row, history row and clock value remains unchanged.
 This models aged history, not a physical iPhone or its precise failure sequence.
 
+Profile isolation compares the complete source snapshot at each actual inactive
+boundary. Re-entering Posts can legitimately grow its bounded cache as older
+history becomes available; it must retain the exact place. Freezing the byte
+baseline before that active phase made hosted acceptance mistake cache growth
+for an inactive-tab write. The proof freezes the source at the native tab click
+and after its actual pagehide save, checks exact-place preservation during
+reactivation/departure, then retains complete byte-equality checks across Media
+and other author reading. Following and cloud isolation assertions are unchanged.
+
 Departure now persists its actual DOM occurrence locally even when no scroll
 capture RAF remains queued. Movement that differs from a correction's recorded
 scroll position can also cancel its pending completion frame and become the

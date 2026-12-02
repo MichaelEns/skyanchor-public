@@ -475,13 +475,44 @@ export async function verifyProfileReading({
     place.anchor,
   )
   const postsTop = await top(page, sharon, place)
-  await page.getByRole('tab', {name: 'Media', exact: true}).click()
+  const mediaTab = page.getByRole('tab', {name: 'Media', exact: true})
+  await mediaTab.evaluate((node, key) => {
+    node.addEventListener(
+      'click',
+      () =>
+        sessionStorage.setItem(
+          'fixture:profile-tab-baseline',
+          localStorage.getItem(key),
+        ),
+      {capture: true, once: true},
+    )
+  }, storageKey(sharon))
+  await mediaTab.click()
+  const postsBeforeMedia = await page.evaluate(() =>
+    sessionStorage.getItem('fixture:profile-tab-baseline'),
+  )
+  assert.ok(postsBeforeMedia, 'Native tab activation must freeze its source')
+  assert.deepEqual(
+    JSON.parse(postsBeforeMedia).place,
+    place,
+    'Active Posts cache maintenance must preserve the exact reading place',
+  )
+  report.measurements.push({
+    name: 'Profile active Posts cache before inactive-tab boundary',
+    beforeRows: JSON.parse(savedSharon).feed.length,
+    currentRows: JSON.parse(postsBeforeMedia).feed.length,
+    placeUnchanged: true,
+  })
   const media = feed(authors[0], 'posts_with_media')
   await move(page, media, 7)
   await expect
     .poll(async () => (await cloud(media))?.revision ?? 0)
     .toBeGreaterThan(0)
-  assert.equal(await snapshot(page, sharon), savedSharon)
+  assert.equal(
+    await snapshot(page, sharon),
+    postsBeforeMedia,
+    'Inactive Posts snapshot bytes cannot change during Media reading',
+  )
   await page.getByRole('tab', {name: 'Posts', exact: true}).click()
   await page.waitForTimeout(900)
   assert.ok(
@@ -489,13 +520,49 @@ export async function verifyProfileReading({
     'Switching tabs restores the Posts within-row offset',
   )
   await followingUnchanged()
+  const postsBeforeAnother = await snapshot(page, sharon)
+  assert.deepEqual(
+    JSON.parse(postsBeforeAnother).place,
+    place,
+    'Posts reactivation must preserve the exact reading place',
+  )
+  await page.evaluate(key => {
+    addEventListener(
+      'pagehide',
+      () =>
+        sessionStorage.setItem(
+          'fixture:profile-departure-baseline',
+          localStorage.getItem(key),
+        ),
+      {once: true},
+    )
+  }, storageKey(sharon))
   await open(page, authors[1])
+  const departedPosts = await page.evaluate(() =>
+    sessionStorage.getItem('fixture:profile-departure-baseline'),
+  )
+  assert.ok(departedPosts, 'Source pagehide must finish before author reading')
+  assert.deepEqual(
+    JSON.parse(departedPosts).place,
+    place,
+    'Source pagehide must preserve the exact reading place',
+  )
+  report.measurements.push({
+    name: 'Profile source cache at completed pagehide boundary',
+    beforeRows: JSON.parse(postsBeforeAnother).feed.length,
+    currentRows: JSON.parse(departedPosts).feed.length,
+    placeUnchanged: true,
+  })
   const another = feed(authors[1])
   await move(page, another, 10)
   await expect
     .poll(async () => (await cloud(another))?.revision ?? 0)
     .toBeGreaterThan(0)
-  assert.equal(await snapshot(page, sharon), savedSharon)
+  assert.equal(
+    await snapshot(page, sharon),
+    departedPosts,
+    'Another author cannot change the prior Posts snapshot bytes',
+  )
   await followingUnchanged()
   await page.goto(origin + '/')
   await page.getByTestId('skyanchor-reading-button').waitFor({timeout: 30000})
