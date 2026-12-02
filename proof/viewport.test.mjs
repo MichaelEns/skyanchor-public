@@ -975,9 +975,18 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   const values = new Map()
   let footerMeasurement = 92
   let shellFooterHeight = 0
+  let paintedDrift = 0
+  let footerTranslation = 0
   const footer = {
     getClientRects: () => [{}],
-    getBoundingClientRect: () => ({height: footerMeasurement}),
+    getBoundingClientRect: () => ({
+      height: footerMeasurement,
+      bottom:
+        844 +
+        paintedDrift -
+        parseFloat(values.get('--skyanchor-viewport-bottom') ?? '0') +
+        footerTranslation,
+    }),
   }
   const document = Object.assign(target(), {
     visibilityState: 'visible',
@@ -1023,6 +1032,17 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
       window,
       document,
       HTMLElement: class {},
+      getComputedStyle: () => ({
+        bottom: values.get('--skyanchor-viewport-bottom') ?? '0px',
+        transform: footerTranslation
+          ? `matrix(1, 0, 0, 1, 0, ${footerTranslation})`
+          : 'none',
+      }),
+      DOMMatrixReadOnly: class {
+        constructor() {
+          this.m42 = footerTranslation
+        }
+      },
       setTimeout(callback) {
         timers.set(++nextTimer, callback)
         return nextTimer
@@ -1109,6 +1129,33 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
       callback()
     }
   }
+  Object.assign(viewport, {height: 844, offsetTop: 0})
+  paintedDrift = -244
+  window.fire('scroll')
+  flush()
+  assert.equal(values.get('--skyanchor-viewport-bottom'), '-244px')
+  window.fire('scroll')
+  flush()
+  assert.equal(
+    values.get('--skyanchor-viewport-bottom'),
+    '-244px',
+    'Reading a compensated footer must retain, not compound, its correction',
+  )
+  footerTranslation = footerMeasurement
+  window.fire('scroll')
+  flush()
+  assert.equal(
+    values.get('--skyanchor-viewport-bottom'),
+    '-244px',
+    'Minimal-shell hiding translation must not become viewport compensation',
+  )
+  footerTranslation = 0
+  paintedDrift = 0
+  window.fire('scroll')
+  flush()
+  assert.equal(values.get('--skyanchor-viewport-bottom'), '0px')
+  Object.assign(viewport, {height: 914, offsetTop: 20})
+  window.fire('scroll')
   flush()
   assert.equal(values.get('--skyanchor-viewport-top'), '20px')
   assert.equal(values.get('--skyanchor-viewport-bottom'), '-90px')

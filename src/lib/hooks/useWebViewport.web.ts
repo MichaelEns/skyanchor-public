@@ -51,11 +51,24 @@ export function useWebViewport() {
       const editing =
         active instanceof HTMLElement &&
         (active.matches('input, textarea') || active.isContentEditable)
+      const footer = document.querySelector<HTMLElement>(
+        '[data-testid="mobileBottomBar"]',
+      )
       let edges
       try {
-        const fixedViewport = document.querySelector<HTMLElement>(
-          '[data-testid="skyanchor-fixed-viewport"]',
-        )
+        let fixedBottom = root.clientHeight
+        if (footer?.getClientRects().length) {
+          const style = getComputedStyle(footer)
+          const translation =
+            style.transform === 'none'
+              ? 0
+              : new DOMMatrixReadOnly(style.transform).m42
+          // Undo our inset and the hide animation, not the browser's fixed-layer offset.
+          fixedBottom =
+            footer.getBoundingClientRect().bottom +
+            parseFloat(style.bottom) -
+            translation
+        }
         edges = viewportEdges(
           root.clientHeight,
           window.visualViewport ?? undefined,
@@ -64,9 +77,7 @@ export function useWebViewport() {
             scrollY: window.scrollY,
             maxScrollY: Math.max(0, root.scrollHeight - root.clientHeight),
           },
-          fixedViewport?.getClientRects().length
-            ? fixedViewport.getBoundingClientRect().bottom
-            : root.clientHeight,
+          fixedBottom,
         )
       } catch (error) {
         if (!reportedInvalid) {
@@ -80,9 +91,6 @@ export function useWebViewport() {
       reportedInvalid = false
       root.style.setProperty('--skyanchor-viewport-top', `${edges.top}px`)
       root.style.setProperty('--skyanchor-viewport-bottom', `${edges.bottom}px`)
-      const footer = document.querySelector<HTMLElement>(
-        '[data-testid="mobileBottomBar"]',
-      )
       if (footer?.getClientRects().length) {
         const height = footer.getBoundingClientRect().height
         if (

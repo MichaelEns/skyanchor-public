@@ -60,8 +60,16 @@ This does not claim these packages or excluded tools are generally safe or
 vendor-fixed. Exact advisory facts, all installed consumers, bound commands and
 the lock remain pinned; runtime bundling or drift still fails closed.
 
-The mobile footer measures an inert fixed-position baseline instead of assuming
-the document root height is the fixed containing block's current bottom.
+The mobile footer measures its own rendered baseline, adding back its applied
+bottom inset and subtracting the minimal-shell hide animation. Neither root
+height nor an inert zero-sized probe is assumed to track the painted fixed
+layer. A controlled 244-pixel displacement reproduced the screenshot-sized gap
+on the released build while its inert probe stayed unchanged. The production
+proof now varies the painted footer and both floating actions independently of
+that probe, requiring their actual geometry to recover with no scroll or saved
+place change. This equivalent geometry does not identify the physical phone's
+exact compositor state. Owning tests also require repeated updates not to
+compound compensation or cancel the intentional hide animation.
 The foreground-shell proof varies stale root-height reports while scrolling
 down and back up, requiring the footer at the visual bottom and both floating
 controls 16 pixels above it within two CSS pixels. Existing keyboard, pinch,
@@ -80,6 +88,24 @@ fixtures. They preserve exact reading occurrences, continuous post loading,
 immediate Back, cancellation, viewport geometry, regional PDS handoff and
 contrast expectations. They do not authenticate a real account or claim
 physical-device acceptance.
+The cached-adult startup fixture waits for actual timeline requests to finish
+after regional recovery before its cleanup navigation from Moderation to Home.
+Two rendered frames precede that request-completion check. The original
+no-unexpected-request-failures assertion remains mandatory; aborted requests
+are not accepted or filtered. Request phase/completion and navigation-start
+receipts support attribution if it fails. `--startup-only` and
+`--startup-cached-adult-only` are focused browser selectors, not replacements
+for the complete release gate.
+The December 2 supplier check retains two additional tar findings: unchecked
+symlink-target depth can allocate quadratic parent-prefix memory, and compressed
+input/zero-size entries can queue without effective backpressure. The actual
+installed extraction/parser paths and unchanged sole Crowdin downloader caller
+were reviewed against the primary advisories. Neither catch handlers nor the
+decompression-ratio limit mitigate these findings. Crowdin remains uninvoked by
+the bound install/prepare/release commands, and tar remains excluded from both
+shipped inventories. Exact new facts are bound without changing the lock,
+consumer hashes, runtime exclusion or drift rejection; this does not patch tar
+or make the downloader safe.
 
 Referral attribution is disabled when the metrics endpoint is not configured.
 The owning regression verifies that this path reads neither the current URL nor
@@ -248,6 +274,14 @@ Following highlight. No polling interval or sync behavior changes.
 `pnpm skyanchor:e2e --phone-search-only`, also in the full browser gate, checks
 the actual search input font at default, smaller and larger text preferences,
 then selects a real autocomplete profile and verifies focus/keyboard release.
+Failure receipts retain native touch/click activation, actual target URL,
+document readiness and option/footer geometry; a navigation timeout is not
+silently treated as a successful tap or accepted profile selection.
+The cold-phone resume receipt also records exact saved occurrence/offset,
+row/header/footer rectangles and visual viewport/insets before and after reload.
+Its original 1,200 ms sample and two-pixel assertion remain unchanged.
+`--cold-phone-resume-only` retains the preceding setup and startup sequence
+for diagnosis; it does not replace the complete release gate.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after
 the existing text-scale multiplication. Viewport policy and pinch zoom remain
 unchanged. Headless WebKit checks the cause and focus behavior, not physical

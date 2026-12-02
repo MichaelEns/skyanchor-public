@@ -90,13 +90,6 @@ export function BottomBarWeb() {
     <>
       <SwitchAccountDialog control={accountSwitchControl} />
 
-      <View
-        testID="skyanchor-fixed-viewport"
-        aria-hidden={true}
-        pointerEvents="none"
-        style={[a.fixed, {bottom: 0, width: 0, height: 0}]}
-      />
-
       <Animated.View
         testID="mobileBottomBar"
         role="navigation"
