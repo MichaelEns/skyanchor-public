@@ -277,6 +277,11 @@ then selects a real autocomplete profile and verifies focus/keyboard release.
 Failure receipts retain native touch/click activation, actual target URL,
 document readiness and option/footer geometry; a navigation timeout is not
 silently treated as a successful tap or accepted profile selection.
+The cold-phone resume receipt also records exact saved occurrence/offset,
+row/header/footer rectangles and visual viewport/insets before and after reload.
+Its original 1,200 ms sample and two-pixel assertion remain unchanged.
+`--cold-phone-resume-only` retains the preceding setup and startup sequence
+for diagnosis; it does not replace the complete release gate.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after
 the existing text-scale multiplication. Viewport policy and pinch zoom remain
 unchanged. Headless WebKit checks the cause and focus behavior, not physical

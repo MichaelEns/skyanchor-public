@@ -1707,6 +1707,42 @@ async function runBrowserProof() {
         phonePlace.anchor,
       )
     await phonePage.waitForLoadState('networkidle')
+    const phoneSample = () =>
+      phonePage.evaluate(
+        ({anchor, did}) => {
+          const row = [
+            ...document.querySelectorAll('[data-skyanchor-key]'),
+          ].find(node => node.dataset.skyanchorKey === anchor)
+          const header = document.querySelector(
+            '[data-testid="mobileHomeHeader"]',
+          )
+          return {
+            row: row?.getBoundingClientRect().toJSON(),
+            header: header?.getBoundingClientRect().toJSON(),
+            footer: document
+              .querySelector('[data-testid="mobileBottomBar"]')
+              ?.getBoundingClientRect()
+              .toJSON(),
+            place: JSON.parse(
+              localStorage.getItem('skyanchor:following:v1:' + did),
+            )?.place,
+            y: scrollY,
+            viewport: {
+              height: visualViewport?.height,
+              top: visualViewport?.offsetTop,
+              scale: visualViewport?.scale,
+            },
+            topInset: getComputedStyle(
+              document.documentElement,
+            ).getPropertyValue('--skyanchor-viewport-top'),
+            bottomInset: getComputedStyle(
+              document.documentElement,
+            ).getPropertyValue('--skyanchor-viewport-bottom'),
+          }
+        },
+        {anchor: phonePlace.anchor, did: didA},
+      )
+    const phoneBeforeSample = await phoneSample()
     const phoneBefore = await phoneTop()
     await phonePage.reload()
     await phonePage.getByTestId('HomeScreen').waitFor()
@@ -1725,11 +1761,20 @@ async function runBrowserProof() {
       after: phoneAfter,
       deltaCSSPx: phoneDelta,
       thresholdCSSPx: 2,
+      sourcePlace: phonePlace,
+      beforeSample: phoneBeforeSample,
+      afterSample: await phoneSample(),
     })
     assert.ok(
       phoneDelta <= 2,
       `WebKit cold-resume drift ${phoneDelta}px exceeds 2px`,
     )
+    if (process.argv.includes('--cold-phone-resume-only')) {
+      assert.deepEqual(errors, [])
+      assert.deepEqual(unexpected, [])
+      report.passed = true
+      return
+    }
     const row = page
       .locator('[data-skyanchor-key]')
       .filter({hasText: 'Fixture post 20.'})
