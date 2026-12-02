@@ -216,6 +216,13 @@ empty-error assertion. A later full run still reported an aborted request
 without this attribution; the instrumented full browser run passed. That is
 not proof that every navigation timing variation has been eliminated, and
 the exact committed candidate still requires all local and hosted gates.
+An additional full run caught another read between the first idle snapshot
+and document replacement. Reload preparation now also waits for the real
+foreground operation's enabled Save control, closes that panel, and crosses
+two actual RAF boundaries before rechecking every request and response parse.
+Request phase/completion timestamps and the actual reload-start boundary are
+retained on success as well as failure. The no-abort/no-parse-error assertion,
+original timeouts and all local/cloud/history preservation checks remain.
 
 Saved-window loading tests hold actual source revalidation promises. The
 unchanged implementation starts one 25-post request; the optimized

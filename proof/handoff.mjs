@@ -210,6 +210,7 @@ export async function verifyDeviceCheckpoints({
   const requests = new Map(),
     profileIds = new Map()
   const documentTransitions = []
+  let checkpointPhase = 'setup'
   let sourceHold
   const writeCount = page =>
     writes.filter(item => item.device === profileIds.get(page)).length
@@ -267,6 +268,7 @@ export async function verifyDeviceCheckpoints({
       const record = {
         number: requests.size + 1,
         started: Date.now(),
+        phase: checkpointPhase,
         profile: profileIds.get(page),
         method: request.method(),
         expectedRevision: body?.revision,
@@ -291,11 +293,15 @@ export async function verifyDeviceCheckpoints({
         errors.push('Checkpoint response parse failed: ' + error.message)
       } finally {
         record.parsed = true
+        record.parsedAt = Date.now()
       }
     })
     page.on('requestfinished', request => {
       const record = requests.get(request)
-      if (record) record.finished = true
+      if (record) {
+        record.finished = true
+        record.finishedAt = Date.now()
+      }
     })
     page.on('requestfailed', request => {
       const record = requests.get(request)
@@ -548,6 +554,7 @@ export async function verifyDeviceCheckpoints({
     )
     // The destination may attempt recovery while A's committed response is still held.
     const bWritesBeforeHeld = writeCount(b)
+    checkpointPhase = 'historical-restore'
     await readingAction(b, 'Resume saved place')
     await expect(b.getByTestId('skyanchor-resume-result')).toContainText(
       'expired or was deleted',
@@ -651,6 +658,7 @@ export async function verifyDeviceCheckpoints({
     assert.equal(writeCount(b), putsBeforeRestore)
     await scrollReading(b, 90)
     await b.waitForTimeout(1200)
+    checkpointPhase = 'historical-foreground'
     let foregroundRead = false
     const delayedForegroundRead = async route => {
       if (route.request().method() !== 'GET' || foregroundRead)
@@ -665,7 +673,25 @@ export async function verifyDeviceCheckpoints({
     await b.waitForTimeout(500)
     assert.deepEqual(await cloud(), beforeRestore)
     assert.equal(writeCount(b), putsBeforeRestore)
+    await readingPanel(b)
+    await expect(
+      b.getByRole('button', {name: 'Save my place', exact: true}),
+    ).toBeEnabled()
+    await closeReadingPanel(b)
+    await b.evaluate(
+      () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    )
     await expect.poll(() => pendingRequests(b).length).toBe(0)
+    checkpointPhase = 'historical-reload'
+    documentTransitions.push({
+      operation: 'reload-start',
+      profile: bId,
+      time: Date.now(),
+      pending: pendingRequests(b).map(item => ({...item})),
+    })
     await b.reload()
     await b.context().unroute('**/api/skyanchor/place', delayedForegroundRead)
     await b.getByTestId('skyanchor-reading-button').waitFor()
@@ -808,6 +834,7 @@ export async function verifyDeviceCheckpoints({
       receivingWritesWhileSourceHeld,
       sourcePendingWhileHeld,
       requests: [...requests.values()],
+      documentTransitions,
       originalSharedRecord,
       isolatedSharedUri: chosenSharedUri,
       isolatedSharedRevalidation: cRevalidation,
