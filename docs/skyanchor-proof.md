@@ -96,6 +96,16 @@ are not accepted or filtered. Request phase/completion and navigation-start
 receipts support attribution if it fails. `--startup-only` and
 `--startup-cached-adult-only` are focused browser selectors, not replacements
 for the complete release gate.
+The December 2 supplier check retains two additional tar findings: unchecked
+symlink-target depth can allocate quadratic parent-prefix memory, and compressed
+input/zero-size entries can queue without effective backpressure. The actual
+installed extraction/parser paths and unchanged sole Crowdin downloader caller
+were reviewed against the primary advisories. Neither catch handlers nor the
+decompression-ratio limit mitigate these findings. Crowdin remains uninvoked by
+the bound install/prepare/release commands, and tar remains excluded from both
+shipped inventories. Exact new facts are bound without changing the lock,
+consumer hashes, runtime exclusion or drift rejection; this does not patch tar
+or make the downloader safe.
 
 Referral attribution is disabled when the metrics endpoint is not configured.
 The owning regression verifies that this path reads neither the current URL nor

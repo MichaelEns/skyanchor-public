@@ -280,7 +280,7 @@
     },
     "tar": {
       "inventorySha256": "fa9fe7ebe60942b016eccca84105c14d8c0a9aae60870a63e10f2615a4d360fa",
-      "assessment": "The only installed direct consumer of tar 7.5.21 is @crowdin/cli 4.14.2 jdeploy-bundle/jdeploy.js extractTarGz, used by optional Java-runtime downloading when Crowdin is explicitly invoked. Its download/extract path and package manifest were reviewed: no install lifecycle exists. Accepted postinstall and prepare run only the bound lexicons/catalogs scripts; none of the exact release commands invokes Crowdin or accepts archive uploads. The downloader is not claimed safe: symlink containment, PAX framing/injection/NUL and resource-exhaustion vulnerabilities remain real, including its non-checksummed Zulu-download path. Crowdin sync, native/archive services and general package extraction are not accepted operations. A blind tar 8 override is not used because upstream documents incompatible stream/API/option changes. Any new caller, lifecycle, Crowdin invocation, configuration/lock drift or browser/Worker bundling invalidates this exact bounded assessment. Raw supplier findings remain visible; no vendor fix is claimed.",
+      "assessment": "The only installed direct consumer of tar 7.5.21 is @crowdin/cli 4.14.2 jdeploy-bundle/jdeploy.js extractTarGz, used by optional Java-runtime downloading when Crowdin is explicitly invoked. Its download/extract path and package manifest were reviewed: no install lifecycle exists. Accepted postinstall and prepare run only the bound lexicons/catalogs scripts; none of the exact release commands invokes Crowdin or accepts archive uploads. The downloader is not claimed safe: symlink containment, PAX framing/injection/NUL and resource-exhaustion vulnerabilities remain real, including its non-checksummed Zulu-download path. The December 2 findings additionally cover quadratic parent-prefix allocation from unchecked symlink linkpath depth and synchronous decompression/zero-size-entry queues without effective consumer backpressure. The installed getDirs/reserve, unpack CHECKPATH/CHECKFS and parser UNZIP/QUEUE paths were inspected; neither a catch handler nor a decompression-ratio limit is accepted as mitigation. Complete tar and Crowdin source inventories, the frozen lock and every accepted command remain unchanged. Crowdin sync, native/archive services and general package extraction are not accepted operations. A blind tar 8 override is not used because upstream documents incompatible stream/API/option changes. Any new caller, lifecycle, Crowdin invocation, configuration/lock drift or browser/Worker bundling invalidates this exact bounded assessment. Raw supplier findings remain visible; no vendor fix is claimed.",
       "advisories": [
         {
           "id": "GHSA-mhqm-9wj8-w7r4",
@@ -448,6 +448,30 @@
           "title": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
           "vulnerable": ">=7.0.0 <7.5.24",
           "patched": ">=7.5.24",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-xm6h-2993-3ch9",
+          "supplierId": 1251319,
+          "cwe": "CWE-400",
+          "url": "https://github.com/advisories/GHSA-xm6h-2993-3ch9",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-9hmx-4f52-v64x",
+          "supplierId": 1251320,
+          "cwe": "CWE-409, CWE-770",
+          "url": "https://github.com/advisories/GHSA-9hmx-4f52-v64x",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
           "versions": ["7.5.21"]
         }
       ]
