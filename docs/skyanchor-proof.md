@@ -274,6 +274,9 @@ Following highlight. No polling interval or sync behavior changes.
 `pnpm skyanchor:e2e --phone-search-only`, also in the full browser gate, checks
 the actual search input font at default, smaller and larger text preferences,
 then selects a real autocomplete profile and verifies focus/keyboard release.
+Failure receipts retain native touch/click activation, actual target URL,
+document readiness and option/footer geometry; a navigation timeout is not
+silently treated as a successful tap or accepted profile selection.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after
 the existing text-scale multiplication. Viewport policy and pinch zoom remain
 unchanged. Headless WebKit checks the cause and focus behavior, not physical
