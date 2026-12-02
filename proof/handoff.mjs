@@ -2309,13 +2309,24 @@ export async function verifyHandoff({
     }
     await a.evaluate(() => window.fixturePaginationStop())
     const target = a.locator('[data-skyanchor-key*="/post470|repost:"]').last()
-    await target.scrollIntoViewIfNeeded()
-    await target.evaluate(node =>
-      window.scrollBy(0, node.getBoundingClientRect().top + 37),
+    const targetDistance = await target.evaluate(
+      node => node.getBoundingClientRect().top + 37,
     )
+    await scrollReading(a, targetDistance)
     await expect
       .poll(async () => (await local(a))?.anchor.includes('/post470|repost:'))
       .toBe(true)
+    const targetTop = await target.evaluate(
+      node => node.getBoundingClientRect().top,
+    )
+    assert.ok(Math.abs(targetTop + 37) <= 2)
+    report.handoffSourceSelection = {
+      input: 'trusted mouse wheel',
+      distance: targetDistance,
+      top: targetTop,
+      expectedTop: -37,
+      thresholdCSSPx: 2,
+    }
     const first = await confirmation(a)
     const place = JSON.parse(first.state)
     assert.ok(

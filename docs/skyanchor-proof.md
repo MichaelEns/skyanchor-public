@@ -647,6 +647,12 @@ unprevented End keydown/keyup without scrolling or the next cursor request at
 150 rows. Focus was therefore not established as the cause. That native Edge
 End interaction remains unresolved; pagination setup no longer depends on it.
 Separate Home keyboard and input-intent coverage remains unchanged.
+Final source positioning at the exact repost/reply occurrence also uses trusted
+wheel input rather than passive centering followed by programmatic scrolling.
+The latter could run after the previous pagination gesture's ownership expired
+while final rows were still publishing. The exact target key and requested
+minus-37-pixel top (within the existing two-pixel bound) must be observed before
+the real source Save; no local snapshot or cloud state is injected.
 The parent's Edge wheel trace proved a setup-oracle race: the old last row240
 reached the viewport, then real responses at offsets240/270 appended through
 row300 before polling examined the DOM's new last row. Setup therefore does not
