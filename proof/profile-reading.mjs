@@ -854,6 +854,29 @@ export async function verifyProfileReading({
     beforeOffline,
     'Profile viewport changes do not alter the cloud row/revision',
   )
+  const healthUrl = 'https://public.api.bsky.app/xrpc/_health'
+  const activeHealth = new Set()
+  let healthStarted = 0
+  let healthFailed = 0
+  let healthResponse
+  const onHealthRequest = request => {
+    if (request.url() !== healthUrl) return
+    activeHealth.add(request)
+    healthStarted++
+  }
+  const onHealthFinished = request => activeHealth.delete(request)
+  const onHealthFailed = request => {
+    if (request.url() !== healthUrl) return
+    activeHealth.delete(request)
+    healthFailed++
+  }
+  const onHealthResponse = response => {
+    if (response.url() === healthUrl) healthResponse = response
+  }
+  phonePage.on('request', onHealthRequest)
+  phonePage.on('requestfinished', onHealthFinished)
+  phonePage.on('requestfailed', onHealthFailed)
+  phonePage.on('response', onHealthResponse)
   const failedPoll = phonePage.waitForEvent('requestfailed', {
     predicate: request =>
       request.method() === 'GET' &&
@@ -913,7 +936,45 @@ export async function verifyProfileReading({
   await followingUnchanged()
   await page.goto(origin + '/')
   await page.getByTestId('skyanchor-reading-button').waitFor({timeout: 30000})
+  const cleanupPlace = JSON.parse(await snapshot(phonePage, sharon)).place
+  const cleanupCloud = await cloud(sharon)
+  healthResponse = undefined
+  const healthBefore = {started: healthStarted, failed: healthFailed}
+  const healthDeadline = Date.now() + 2500
+  while (!healthResponse && Date.now() < healthDeadline)
+    await phonePage.waitForTimeout(25)
+  if (healthResponse) {
+    assert.equal(healthResponse.status(), 200)
+    assert.equal(await healthResponse.finished(), null)
+    assert.deepEqual(await healthResponse.json(), {
+      version: 'fixture-appview',
+    })
+    await phonePage.evaluate(
+      () => new Promise(resolve => requestAnimationFrame(resolve)),
+    )
+  } else {
+    assert.equal(healthStarted, healthBefore.started)
+    assert.equal(healthFailed, healthBefore.failed)
+  }
+  assert.equal(activeHealth.size, 0, 'Cleanup must not abandon a health probe')
+  assert.deepEqual(
+    JSON.parse(await snapshot(phonePage, sharon)).place,
+    cleanupPlace,
+  )
+  assert.deepEqual(await cloud(sharon), cleanupCloud)
+  await followingUnchanged()
+  report.measurements.push({
+    name: 'Profile cleanup health request settlement',
+    outcome: healthResponse ? 'actual completed response' : 'no active probe',
+    started: healthStarted - healthBefore.started,
+    active: activeHealth.size,
+    exactPlaceAndCloudPreserved: true,
+  })
   await phonePage.goto(origin + '/')
+  phonePage.off('request', onHealthRequest)
+  phonePage.off('requestfinished', onHealthFinished)
+  phonePage.off('requestfailed', onHealthFailed)
+  phonePage.off('response', onHealthResponse)
   await phonePage
     .getByTestId('skyanchor-reading-button')
     .waitFor({timeout: 30000})

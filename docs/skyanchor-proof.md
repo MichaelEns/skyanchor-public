@@ -16,6 +16,14 @@ for an inactive-tab write. The proof freezes the source at the native tab click
 and after its actual pagehide save, checks exact-place preservation during
 reactivation/departure, then retains complete byte-equality checks across Media
 and other author reading. Following and cloud isolation assertions are unchanged.
+After the real offline/reconnect and author CAS assertions, profile fixture
+cleanup waits for an actual successful public health response/body, or verifies
+that no probe started, failed or remains in flight during a full polling period.
+Only then does cleanup leave the document. WebKit maps JavaScript-source console
+errors to page errors and can report a caught outgoing-document fetch this way;
+no such error is filtered or accepted. Exact local place, cloud bytes and
+Following isolation are checked through this cleanup boundary. Actual cold
+reload, Back and offline-failure coverage remains unchanged.
 
 Departure now persists its actual DOM occurrence locally even when no scroll
 capture RAF remains queued. After Back, movement that differs from a correction's recorded
