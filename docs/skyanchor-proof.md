@@ -88,6 +88,14 @@ fixtures. They preserve exact reading occurrences, continuous post loading,
 immediate Back, cancellation, viewport geometry, regional PDS handoff and
 contrast expectations. They do not authenticate a real account or claim
 physical-device acceptance.
+The cached-adult startup fixture waits for actual timeline requests to finish
+after regional recovery before its cleanup navigation from Moderation to Home.
+Two rendered frames precede that request-completion check. The original
+no-unexpected-request-failures assertion remains mandatory; aborted requests
+are not accepted or filtered. Request phase/completion and navigation-start
+receipts support attribution if it fails. `--startup-only` and
+`--startup-cached-adult-only` are focused browser selectors, not replacements
+for the complete release gate.
 
 Referral attribution is disabled when the metrics endpoint is not configured.
 The owning regression verifies that this path reads neither the current URL nor

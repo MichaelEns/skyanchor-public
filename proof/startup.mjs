@@ -49,6 +49,11 @@ export async function verifyStartup({
     'fade-pause',
     'cached-geo',
   ]) {
+    if (
+      process.argv.includes('--startup-cached-adult-only') &&
+      scenario !== 'geo-cached-adult'
+    )
+      continue
     console.log(
       `Startup fixture: ${phone ? 'WebKit phone' : 'Chromium'} ${scenario}`,
     )
@@ -180,6 +185,9 @@ export async function verifyStartup({
     const failures = []
     const pageErrors = []
     const unexpectedFailures = []
+    const timelineRequests = new Map()
+    const transitions = []
+    let phase = 'boot'
     let current
     const cloudBefore = await worker.db
       .prepare('SELECT state, revision FROM places WHERE did = ?')
@@ -256,8 +264,36 @@ export async function verifyStartup({
         await route.fallback()
       })
       current = await context.newPage()
+      current.on('request', request => {
+        const url = new URL(request.url())
+        if (url.pathname !== '/xrpc/app.bsky.feed.getTimeline') return
+        timelineRequests.set(request, {
+          phase,
+          started: Date.now(),
+          path: url.pathname,
+          limit: url.searchParams.get('limit'),
+          cursor: url.searchParams.get('cursor'),
+        })
+      })
+      current.on('requestfinished', request => {
+        const record = timelineRequests.get(request)
+        if (record) record.finished = Date.now()
+      })
+      current.on('framenavigated', frame => {
+        if (frame === current.mainFrame())
+          transitions.push({
+            phase,
+            event: 'navigation-commit',
+            time: Date.now(),
+          })
+      })
       current.on('pageerror', error => pageErrors.push(error.message))
       current.on('requestfailed', request => {
+        const record = timelineRequests.get(request)
+        if (record) {
+          record.failed = Date.now()
+          record.failure = request.failure()?.errorText
+        }
         if (heldRequests.has(request)) {
           failures.push(request.failure()?.errorText)
         } else {
@@ -526,6 +562,29 @@ export async function verifyStartup({
         )
         assert.equal(confirmed.countryCode, 'CA')
         assert.equal(confirmed.regionCode, 'ON')
+        await current.evaluate(
+          () =>
+            new Promise(resolve =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        )
+        await expect
+          .poll(
+            () =>
+              [...timelineRequests.values()].filter(
+                item => !item.finished && !item.failed,
+              ).length,
+          )
+          .toBe(0)
+        phase = 'moderation-to-home'
+        transitions.push({
+          phase,
+          event: 'navigation-start',
+          time: Date.now(),
+          pending: [...timelineRequests.values()].filter(
+            item => !item.finished && !item.failed,
+          ),
+        })
         await current.goto(origin + '/')
       }
       await current.getByTestId('HomeScreen').waitFor({timeout: 20_000})
@@ -607,7 +666,20 @@ export async function verifyStartup({
         bootPhase,
         exactPlaceWithinCSSPx: 2,
         expectedHeldRequestFailures: failures.length,
+        timelineRequests: [...timelineRequests.values()],
+        transitions,
       })
+    } catch (error) {
+      report.startupFailure = {
+        engine: phone ? 'webkit-phone' : 'chromium',
+        scenario,
+        phase,
+        timelineRequests: [...timelineRequests.values()],
+        transitions,
+        unexpectedFailures,
+        pageErrors,
+      }
+      throw error
     } finally {
       hanging = false
       release()

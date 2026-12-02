@@ -1653,6 +1653,15 @@ async function runBrowserProof() {
       report,
       worker,
     })
+  if (
+    process.argv.includes('--startup-only') ||
+    process.argv.includes('--startup-cached-adult-only')
+  ) {
+    assert.deepEqual(errors, [])
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
   const initialKeys = await page
     .locator('[data-skyanchor-key]')
     .evaluateAll(nodes => nodes.map(node => node.dataset.skyanchorKey))
