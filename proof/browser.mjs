@@ -1267,6 +1267,7 @@ async function runBrowserProof() {
   }
   if (process.argv.includes('--foreground-shell-only')) {
     await verifyForegroundShell({
+      desktopBrowser,
       phoneBrowser,
       mockUpstream,
       signIn,
@@ -1591,6 +1592,7 @@ async function runBrowserProof() {
   )
   await verifyViewport({page: phonePage, report})
   await verifyForegroundShell({
+    desktopBrowser,
     phoneBrowser,
     mockUpstream,
     signIn,

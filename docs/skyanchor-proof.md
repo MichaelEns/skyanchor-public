@@ -60,8 +60,16 @@ This does not claim these packages or excluded tools are generally safe or
 vendor-fixed. Exact advisory facts, all installed consumers, bound commands and
 the lock remain pinned; runtime bundling or drift still fails closed.
 
-The mobile footer measures an inert fixed-position baseline instead of assuming
-the document root height is the fixed containing block's current bottom.
+The mobile footer measures its own rendered baseline, adding back its applied
+bottom inset and subtracting the minimal-shell hide animation. Neither root
+height nor an inert zero-sized probe is assumed to track the painted fixed
+layer. A controlled 244-pixel displacement reproduced the screenshot-sized gap
+on the released build while its inert probe stayed unchanged. The production
+proof now varies the painted footer and both floating actions independently of
+that probe, requiring their actual geometry to recover with no scroll or saved
+place change. This equivalent geometry does not identify the physical phone's
+exact compositor state. Owning tests also require repeated updates not to
+compound compensation or cancel the intentional hide animation.
 The foreground-shell proof varies stale root-height reports while scrolling
 down and back up, requiring the footer at the visual bottom and both floating
 controls 16 pixels above it within two CSS pixels. Existing keyboard, pinch,
