@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
-  "lockSha256": "4ca7b6ed3345c1a78cc227d85105a38c5e0147cfd5ff9ac6a724c1fc896b694f",
-  "boundarySha256": "556c0b7de3f07b9ff0082be0125fdc9b7c20707ee99bab3ac66d70fd598292c6",
+  "lockSha256": "60805e2bb170d91156df96c7b5415b2aba7f454500d4b69fa9e84cff36b4aa5e",
+  "boundarySha256": "f7e6e9acdf8fba5274b64c15281fed341ae2ee056268b8ea92167d3ddb88e334",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -28,6 +28,8 @@
     "scripts/skyanchor/build-web.mjs",
     "scripts/skyanchor/build-worker.mjs",
     "scripts/skyanchor/catalogs.mjs",
+    "scripts/skyanchor/postinstall.mjs",
+    "scripts/skyanchor/lexicons.mjs",
     "scripts/skyanchor/verify.mjs",
     "scripts/skyanchor/worker-dry-run.mjs",
     "scripts/skyanchor/pnpm-cli.mjs",
@@ -181,7 +183,7 @@
     },
     "glob": {
       "inventorySha256": "a253d004fad510910d28b6e9ae29c6f7e99322060fdff9c606037b4195926949",
-      "assessment": "Full installed direct-consumer inventory includes Expo CLI 58.1.19/fingerprint 0.21.9, Jest config/runtime/reporters/test-exclude, Lingui, Babel module resolver, sucrase, Sentry build plugins and rimraf; superseded Expo config/plugins/Metro/expo-updates direct consumers were removed. The compatible 13.x copy is pinned to vendor-fixed 13.0.7 after full archive/source/license review and actual cancellation/stream tests; its advisory backport range split was reviewed explicitly. Older 9/10/11 copies remain vulnerable, not vendor-fixed. Active export/test/catalog calls use local project/package globs, not remote patterns or a request timeout as a traversal security boundary. Babel normalizeRoot uses glob.sync on configured roots; Jest uses sync project/module/coverage paths; Lingui uses sync checked-in catalogs; fingerprint uses local ignore patterns and fixed **/.gitignore discovery. Expo CLI utils/glob.js anyMatchAsync does have AbortController first-match cancellation, but no consumer imports/calls it in this exact installed CLI tree; it must not be treated as a safe timeout. Sentry upload paths are not invoked in the personal export. No hosted glob/native/dev service is deployed. All copies and every direct consumer tree plus release configs/lock are pinned, including unaffected glob 7. A new glob service, imported cancellation helper or changed patterns invalidates this bounded build assessment.",
+      "assessment": "Full installed direct-consumer inventory includes Expo CLI 58.1.19/fingerprint 0.21.9, Jest config/runtime/reporters/test-exclude, Lingui, Babel module resolver, sucrase, Sentry build plugins and rimraf; superseded Expo config/plugins/Metro/expo-updates direct consumers were removed. The compatible 13.x copy has the verified 13.0.7 cancellation backport, not a fix for the later ignore-pattern brace-budget advisory. Older 9/10/11 copies remain vulnerable, not vendor-fixed. All complete consumer source trees are unchanged in the later review. Active export/test/catalog calls use reviewed local candidate/package patterns and ignore lists, not remote text, attacker-provided escaped authorization patterns or a request timeout as a traversal security boundary. Babel normalizeRoot uses glob.sync on configured roots; Jest uses sync project/module/coverage paths; Lingui uses sync checked-in catalogs; fingerprint uses local ignore patterns and fixed **/.gitignore discovery. Expo CLI utils/glob.js anyMatchAsync does have AbortController first-match cancellation, but no consumer imports/calls it in this exact installed CLI tree; it must not be treated as a safe timeout. Sentry upload paths are not invoked in the personal export. No hosted glob/native/dev service is deployed. All copies and every direct consumer tree plus release configs/lock are pinned, including unaffected glob 7. A new glob service, imported cancellation helper or changed patterns invalidates this bounded build assessment.",
       "advisories": [
         {
           "id": "GHSA-3g3m-2fjr-6pw4",
@@ -194,6 +196,18 @@
           "vulnerable": ">=9.0.0 <13.0.7",
           "patched": ">=13.0.7",
           "versions": ["10.5.0", "11.1.0", "9.3.5"]
+        },
+        {
+          "id": "GHSA-qxr8-q827-836c",
+          "supplierId": 1250818,
+          "cwe": "CWE-400, CWE-405, CWE-770",
+          "url": "https://github.com/advisories/GHSA-qxr8-q827-836c",
+          "package": "glob",
+          "severity": "moderate",
+          "title": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+          "vulnerable": ">=13.0.5 <=14.0.5",
+          "patched": ">=14.0.6",
+          "versions": ["13.0.7"]
         }
       ]
     },
@@ -218,7 +232,7 @@
     },
     "minimatch": {
       "inventorySha256": "aa2a10208c6cfaa1407a1b12cce011628b2aabc97a9f2410ab22f8b05fe42c32",
-      "assessment": "Consumers are the fully inventoried glob copies, test-exclude, @expo/fingerprint 0.21.9, @ts-morph/common and ESLint configuration tooling. The release uses checked-in catalog/module/project/instrumentation patterns and package-owned fixed glob patterns, not network-supplied globparts. test-exclude matches filename against configured include/exclude; fingerprint Path.js builds matchers from local ignore patterns, with changed source and fixed local .gitignore discovery separately reviewed; ts-morph common uses minimatch for source-file patterns in lexicon generation. Lexicon source and build configs are versioned, not a public schema/pattern upload endpoint. Existing vulnerable amplification is not claimed fixed; release CI is a bounded read-only job and public requests cannot invoke this toolchain. Package/consumer/pattern/config/lock drift or runtime bundling fails closed; do not use this assessment for an untrusted build-as-a-service.",
+      "assessment": "Consumers are the fully inventoried glob copies, test-exclude, @expo/fingerprint 0.21.9, @ts-morph/common and ESLint configuration tooling. The release uses checked-in catalog/module/project/instrumentation patterns and package-owned fixed glob patterns, not network-supplied globparts. test-exclude matches filename against configured include/exclude; fingerprint Path.js builds matchers from local ignore patterns, with changed source and fixed local .gitignore discovery separately reviewed; ts-morph common uses minimatch for source-file patterns in lexicon generation. The later escape/negation/comment/brace advisory was separately reviewed against those unchanged complete consumer trees: no public allow/deny authorization decision over attacker-controlled escaped text is exposed. Lexicon source and build configs are versioned, not a public schema/pattern upload endpoint. Neither vulnerable amplification nor literal escaping is claimed fixed; release CI is a bounded read-only job and public requests cannot invoke this toolchain. Package/consumer/pattern/config/lock drift or runtime bundling fails closed; do not use this assessment for an untrusted build-as-a-service.",
       "advisories": [
         {
           "id": "GHSA-g3hv-75wg-m249",
@@ -231,6 +245,210 @@
           "vulnerable": ">=7.0.0 <11.0.1",
           "patched": ">=11.0.1",
           "versions": ["10.2.5", "8.0.7", "9.0.9"]
+        },
+        {
+          "id": "GHSA-c859-jr93-m5j4",
+          "supplierId": 1251034,
+          "cwe": "CWE-116",
+          "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+          "package": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "vulnerable": ">=7.4.0 <=11.0.7",
+          "patched": ">=11.0.8",
+          "versions": ["10.2.5", "8.0.7", "9.0.9"]
+        }
+      ]
+    },
+    "terser": {
+      "inventorySha256": "5e0e88c365f481996c48c0295a1c39885cd3c8ad38847cff6d20514f9383842c",
+      "assessment": "Only installed direct consumers are metro-minify-terser 0.87.1 and terser-webpack-plugin 5.6.0; complete consumer/package source trees are pinned. The active Metro minifier does pass an input sourceMap.content; sourcesContent leakage in the resulting map is real and is not claimed patched. Owned build-web.mjs gathers and verifies every external map, then unlinks all map files before browserArtifactEvidence and sealing. Its reviewed configuration does not request inline maps. No source map is deployed, no private source input or public minification endpoint is accepted, and webpack/Sentry/native analyzer paths are outside this bounded static export. Changed source/config/consumer/lock identity, map publication or browser/Worker bundling invalidates this assessment; all sealed artifact checks and the exact full gate remain mandatory.",
+      "advisories": [
+        {
+          "id": "GHSA-6jpm-p5cq-9q44",
+          "supplierId": 1251040,
+          "cwe": "CWE-540",
+          "url": "https://github.com/advisories/GHSA-6jpm-p5cq-9q44",
+          "package": "terser",
+          "severity": "moderate",
+          "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
+          "vulnerable": ">=5.0.0 <5.51.3",
+          "patched": ">=5.51.3",
+          "versions": ["5.47.1"]
+        }
+      ]
+    },
+    "tar": {
+      "inventorySha256": "fa9fe7ebe60942b016eccca84105c14d8c0a9aae60870a63e10f2615a4d360fa",
+      "assessment": "The only installed direct consumer of tar 7.5.21 is @crowdin/cli 4.14.2 jdeploy-bundle/jdeploy.js extractTarGz, used by optional Java-runtime downloading when Crowdin is explicitly invoked. Its download/extract path and package manifest were reviewed: no install lifecycle exists. Accepted postinstall and prepare run only the bound lexicons/catalogs scripts; none of the exact release commands invokes Crowdin or accepts archive uploads. The downloader is not claimed safe: symlink containment, PAX framing/injection/NUL and resource-exhaustion vulnerabilities remain real, including its non-checksummed Zulu-download path. Crowdin sync, native/archive services and general package extraction are not accepted operations. A blind tar 8 override is not used because upstream documents incompatible stream/API/option changes. Any new caller, lifecycle, Crowdin invocation, configuration/lock drift or browser/Worker bundling invalidates this exact bounded assessment. Raw supplier findings remain visible; no vendor fix is claimed.",
+      "advisories": [
+        {
+          "id": "GHSA-mhqm-9wj8-w7r4",
+          "supplierId": 1251100,
+          "cwe": "CWE-22, CWE-59",
+          "url": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-jmj2-9c5q-vw73",
+          "supplierId": 1251101,
+          "cwe": "CWE-22",
+          "url": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+          "vulnerable": ">=7.5.5 <8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-hqgx-p3r3-2cfg",
+          "supplierId": 1251102,
+          "cwe": "CWE-22, CWE-59",
+          "url": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-gvrf-jx37-rjv5",
+          "supplierId": 1251103,
+          "cwe": "CWE-22, CWE-59",
+          "url": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-4pf9-5fpx-xmr6",
+          "supplierId": 1251105,
+          "cwe": "CWE-22, CWE-59",
+          "url": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+          "vulnerable": ">=7.5.5 <8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-3wwj-8j6r-q339",
+          "supplierId": 1251106,
+          "cwe": "CWE-22, CWE-59",
+          "url": "https://github.com/advisories/GHSA-3wwj-8j6r-q339",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+          "vulnerable": ">=7.5.5 <8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-wpwg-r92p-fjjh",
+          "supplierId": 1251110,
+          "cwe": "CWE-158",
+          "url": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-rgjp-p5j7-w36x",
+          "supplierId": 1251111,
+          "cwe": "CWE-20, CWE-436",
+          "url": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+          "vulnerable": ">=7.5.0 <8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-qv2w-fc3h-pm27",
+          "supplierId": 1251112,
+          "cwe": "CWE-436",
+          "url": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-p96f-8xj2-g85p",
+          "supplierId": 1251113,
+          "cwe": "CWE-436",
+          "url": "https://github.com/advisories/GHSA-p96f-8xj2-g85p",
+          "package": "tar",
+          "severity": "moderate",
+          "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+          "vulnerable": ">=7.0.0 <8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-mpg7-vg3p-wc3m",
+          "supplierId": 1251114,
+          "cwe": "CWE-22, CWE-93",
+          "url": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-ffhw-4r4q-5cwv",
+          "supplierId": 1251115,
+          "cwe": "CWE-20, CWE-345",
+          "url": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-7c32-79xj-j3jp",
+          "supplierId": 1251116,
+          "cwe": "CWE-401, CWE-407, CWE-770",
+          "url": "https://github.com/advisories/GHSA-7c32-79xj-j3jp",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+          "vulnerable": "<8.0.2",
+          "patched": ">=8.0.2",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-ph3c-p786-j4rp",
+          "supplierId": 1251118,
+          "cwe": "CWE-1284",
+          "url": "https://github.com/advisories/GHSA-ph3c-p786-j4rp",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
+          "vulnerable": ">=7.0.0 <7.5.24",
+          "patched": ">=7.5.24",
+          "versions": ["7.5.21"]
         }
       ]
     }

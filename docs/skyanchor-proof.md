@@ -23,6 +23,20 @@ confirmed save after deliberate reading. Its separate own-history path still
 requires the durable explicit-sharing pause; occurrence identity, CAS revisions
 and decisions for genuinely different positions are unchanged.
 
+The final fresh supplier audit also requires compatible cross-spawn 7.1.0,
+ws 8.23.0/7.5.14 and Forge 1.4.4 fixes. Actual installed-supplier proofs cover
+Windows batch argument preservation/newline rejection, bounded automatic pong
+queues and unsupported RSA-version rejection with normal two-prime signing.
+All four old behavioral failures are retained as before/after evidence.
+
+Separate exact-source reviews retain raw build-only findings for Crowdin's
+uninvoked JRE tar downloader, Terser's output-map disclosure, and existing local
+glob/minimatch callers. Crowdin is not invoked by accepted release/postinstall
+commands; all generated maps are inspected and deleted before artifact sealing.
+This does not claim these packages or excluded tools are generally safe or
+vendor-fixed. Exact advisory facts, all installed consumers, bound commands and
+the lock remain pinned; runtime bundling or drift still fails closed.
+
 The mobile footer measures an inert fixed-position baseline instead of assuming
 the document root height is the fixed containing block's current bottom.
 The foreground-shell proof varies stale root-height reports while scrolling

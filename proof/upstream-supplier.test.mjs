@@ -1,12 +1,83 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {createRequire} from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import {Duplex} from 'node:stream'
 import {test} from 'node:test'
 import {setTimeout as delay} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
 import {glob, globStream, globStreamSync, globSync} from 'glob'
 import ts from 'typescript'
+
+const require = createRequire(import.meta.url)
+
+test('Windows batch spawning rejects unrepresentable newlines and preserves literal forwarded arguments', t => {
+  if (process.platform !== 'win32') return
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-spawn-'))
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}))
+  const batch = path.join(root, 'literal.cmd')
+  const reader = path.join(root, 'reader.cjs')
+  fs.writeFileSync(
+    reader,
+    'process.stdout.write(JSON.stringify(process.argv.slice(2)))',
+  )
+  fs.writeFileSync(
+    batch,
+    `@echo off\r\n"${process.execPath}" "${reader}" %*\r\n`,
+  )
+  const spawn = require('cross-spawn')
+  assert.throws(() => spawn._parse(batch, ['line\nbreak']), TypeError)
+  const values = [
+    '" & echo SKYANCHOR_LITERAL_ONLY & "',
+    '%SKYANCHOR_SYNTHETIC%',
+    '!SKYANCHOR_SYNTHETIC!',
+  ]
+  const result = spawn.sync(batch, values, {
+    encoding: 'utf8',
+    timeout: 5000,
+    env: {...process.env, SKYANCHOR_SYNTHETIC: 'must-not-expand'},
+  })
+  assert.ifError(result.error)
+  assert.equal(result.status, 0)
+  assert.deepEqual(JSON.parse(result.stdout), values)
+})
+
+for (const [name, load] of [
+  ['ws8', require],
+  ['ws7', createRequire(path.resolve('node_modules', 'metro', 'package.json'))],
+]) {
+  test(`${name} closes a peer at the pending automatic-pong bound`, t => {
+    const WebSocket = load('ws')
+    const socket = new Duplex({read() {}, write() {}})
+    socket.setTimeout = () => socket
+    socket.setNoDelay = () => socket
+    const peer = new WebSocket(null, undefined, {
+      autoPong: true,
+      maxPendingAutoPongs: 2,
+    })
+    peer.on('error', error => assert.fail(error.message))
+    t.after(() => socket.destroy())
+    peer.setSocket(socket, Buffer.alloc(0), {maxPayload: 1024})
+    for (let i = 0; i < 3; i++)
+      peer._receiver.emit('ping', Buffer.from('synthetic'))
+    assert.notEqual(peer.readyState, WebSocket.OPEN)
+  })
+}
+
+test('Forge rejects unsupported private-key versions while retaining two-prime signing', () => {
+  const forge = require('node-forge')
+  const pair = forge.pki.rsa.generateKeyPair({bits: 512, workers: 0})
+  const valid = forge.pki.privateKeyToAsn1(pair.privateKey)
+  const parsed = forge.pki.privateKeyFromAsn1(valid)
+  const message = forge.md.sha256.create()
+  message.update('synthetic supplier compatibility fixture')
+  const signature = parsed.sign(message)
+  assert.equal(pair.publicKey.verify(message.digest().bytes(), signature), true)
+  const invalid = forge.pki.privateKeyToAsn1(pair.privateKey)
+  invalid.value[0].value = '\x01'
+  assert.throws(() => forge.pki.privateKeyFromAsn1(invalid), /two-prime/)
+})
 
 function globTree(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-glob-abort-'))

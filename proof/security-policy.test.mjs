@@ -172,6 +172,49 @@ test('Runtime exposure and consumer, lock or release-boundary drift fail closed'
   )
 })
 
+for (const name of ['tar', 'terser']) {
+  test(`Reviewed ${name} tool boundary never authorizes runtime exposure or changed findings`, () => {
+    const review = usagePolicy.reviews[name]
+    for (const known of review.advisories) {
+      const finding = {
+        id: known.supplierId,
+        cwe: known.cwe,
+        url: known.url,
+        github_advisory_id: known.id,
+        module_name: known.package,
+        severity: known.severity,
+        title: known.title,
+        vulnerable_versions: known.vulnerable,
+        patched_versions: known.patched,
+        findings: known.versions.map(version => ({version})),
+      }
+      const inventory = {sha256: review.inventorySha256}
+      assert.match(assessBuildUsage(finding, inventory, context), /^Reviewed/)
+      for (const change of [
+        {bundled: true},
+        {boundary: 'new-operation'},
+        {lock: 'new-suppliers'},
+      ])
+        assert.match(
+          assessBuildUsage(finding, inventory, {...context, ...change}),
+          /^UNRESOLVED/,
+        )
+      assert.match(
+        assessBuildUsage(finding, {sha256: 'new-caller'}, context),
+        /^UNRESOLVED/,
+      )
+      assert.match(
+        assessBuildUsage(
+          {...finding, patched_versions: '>=99'},
+          inventory,
+          context,
+        ),
+        /^UNRESOLVED/,
+      )
+    }
+  })
+}
+
 test('Unpatched picomatch review is restricted to the exact non-runtime supplier and consumer boundary', () => {
   const review = usagePolicy.reviews.picomatch
   const known = review.advisories[0]
