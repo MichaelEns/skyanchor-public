@@ -306,11 +306,12 @@ cancel/new-tab, repeated Back, continued-reading and late-layout assertions stay
 in place. The cold-departure race activates a visible DOM link while RAFs are
 held; it is not a physical touch/swipe or OS process-eviction test.
 
-Resize and departure now flush only an already-pending capture before correction
-or freezing the source. The flush is local and non-intentional, uses the existing
-window persistence and account/feed/epoch guards, and does not unconditionally
-save on navigation, alter Return, or authorize cloud sharing. Completed RAFs
-clear their pending marker so later layout-only resizes still correct normally.
+That earlier repair flushed only an already-pending capture before correction
+or freezing the source. Resize retains that rule; departure now also persists
+the actual DOM place without a pending capture, as described above. These saves
+remain local and non-intentional, use the existing window persistence and
+account/feed/epoch guards, and do not alter Return or authorize cloud sharing.
+Completed RAFs clear their pending marker so later layout-only resizes still correct normally.
 Hook regressions cover passive/owned pending capture, subsequent reading and
 late layout, plus durable cold restoration. These controlled reproductions do
 not identify the reported phone event or establish the phone's running build;
