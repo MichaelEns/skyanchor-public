@@ -193,6 +193,31 @@ for (const [source, target] of [
     path.join('node_modules', '@bsky.app', 'alf', 'package.json'),
     'alf-package.json',
   ],
+  [
+    path.join('node_modules', 'mediabunny', 'LICENSE'),
+    'mediabunny-MPL-2.0.txt',
+  ],
+  [
+    path.join('node_modules', 'mediabunny', 'package.json'),
+    'mediabunny-package.json',
+  ],
+  [
+    path.join(
+      'node_modules',
+      '@bsky.app',
+      'react-native-uitextview',
+      'LICENSE',
+    ),
+    'uitextview-MIT.txt',
+  ],
+  [
+    path.join('node_modules', '@bsky.app', 'sift', 'package.json'),
+    'sift-package.json',
+  ],
+  [
+    path.join('node_modules', '@bsky.app', 'tapper', 'package.json'),
+    'tapper-package.json',
+  ],
   [path.join('patches', 'zod-security.json'), 'zod-backport.json'],
 ])
   copyFileSync(path.join(root, source), path.join(dist, 'licenses', target))

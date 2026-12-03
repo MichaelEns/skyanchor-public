@@ -1735,6 +1735,11 @@
     "source": "sparkles"
   },
   {
+    "file": "src\\components\\icons\\Sparkle.tsx",
+    "export": "Sparkle_Stroke2_Corner0_Rounded_Filled",
+    "source": "sparkles"
+  },
+  {
     "file": "src\\components\\icons\\Speaker.tsx",
     "export": "SpeakerVolumeFull_Stroke2_Corner0_Rounded",
     "source": "volume-2"

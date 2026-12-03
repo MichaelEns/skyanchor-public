@@ -79,6 +79,124 @@ test('Forge rejects unsupported private-key versions while retaining two-prime s
   assert.throws(() => forge.pki.privateKeyFromAsn1(invalid), /two-prime/)
 })
 
+test('Shell quoting recognizes updated control tokens without promoting literal arguments', () => {
+  const {parse, quote} = require('shell-quote')
+  for (const op of [';;&', ';&', '>(', '<<-', '<<', '>|', '&>>', '&>', '<>']) {
+    assert.deepEqual(parse(`left ${op} right`), ['left', {op}, 'right'])
+    assert.deepEqual(parse(quote(['left', {op}, 'right'])), [
+      'left',
+      op,
+      'right',
+    ])
+  }
+  const values = ['', '&>>', '$HOME', 'a;b', 'two words', "single'quote"]
+  assert.deepEqual(parse(quote(values), {HOME: 'must-not-expand'}), values)
+  assert.throws(() => quote([{comment: 'comment'}, 'line\nbreak']), TypeError)
+})
+
+test('Media output retains exact valid bytes without optional ArrayBuffer transfer', async t => {
+  const {
+    ALL_FORMATS,
+    AudioSample,
+    AudioSampleSource,
+    BlobSource,
+    BufferTarget,
+    Input,
+    Output,
+    WavOutputFormat,
+  } = await import('mediabunny')
+  const descriptor = Object.getOwnPropertyDescriptor(
+    ArrayBuffer.prototype,
+    'transferToFixedLength',
+  )
+  const outputs = []
+  for (const withoutTransfer of [false, true]) {
+    try {
+      if (withoutTransfer) {
+        assert.equal(
+          Reflect.deleteProperty(
+            ArrayBuffer.prototype,
+            'transferToFixedLength',
+          ),
+          true,
+        )
+      }
+      const target = new BufferTarget()
+      const output = new Output({format: new WavOutputFormat(), target})
+      const source = new AudioSampleSource({codec: 'pcm-s16'})
+      output.addAudioTrack(source)
+      await output.start()
+      const sample = new AudioSample({
+        format: 'f32',
+        data: new Float32Array([0, 0.25, -0.25, 0.5, -0.5, 0]),
+        numberOfChannels: 1,
+        sampleRate: 8000,
+        timestamp: 0,
+      })
+      try {
+        await source.add(sample)
+        source.close()
+        await output.finalize()
+      } finally {
+        sample.close()
+      }
+      const bytes = Buffer.from(target.buffer)
+      assert.equal(bytes.subarray(0, 4).toString(), 'RIFF')
+      assert.equal(bytes.subarray(8, 12).toString(), 'WAVE')
+      assert.equal(bytes.readUInt32LE(4) + 8, bytes.length)
+      const data = bytes.indexOf(Buffer.from('data'))
+      assert.ok(data >= 12)
+      assert.equal(bytes.readUInt32LE(data + 4), 12)
+      outputs.push(bytes)
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(
+          ArrayBuffer.prototype,
+          'transferToFixedLength',
+          descriptor,
+        )
+      } else {
+        Reflect.deleteProperty(ArrayBuffer.prototype, 'transferToFixedLength')
+      }
+    }
+  }
+  assert.deepEqual(outputs[1], outputs[0])
+
+  const fetch = t.mock.method(globalThis, 'fetch', () => {
+    throw new Error('Local media probing must not make network requests')
+  })
+  const input = new Input({
+    source: new BlobSource(new Blob([outputs[1]], {type: 'audio/wav'})),
+    formats: ALL_FORMATS,
+  })
+  try {
+    assert.equal(await input.getPrimaryVideoTrack(), null)
+    const audio = await input.getPrimaryAudioTrack()
+    assert.ok(audio)
+    assert.equal(await audio.getCodec(), 'pcm-s16')
+    assert.equal(await audio.getSampleRate(), 8000)
+    assert.equal(await audio.getNumberOfChannels(), 1)
+    assert.equal(await input.computeDuration(), 6 / 8000)
+  } finally {
+    input.dispose()
+  }
+
+  const playlist = new Input({
+    source: new BlobSource(
+      new Blob([
+        '#EXTM3U\n#EXTINF:1,\nhttps://example.invalid/segment.ts\n#EXT-X-ENDLIST\n',
+      ]),
+    ),
+    formats: ALL_FORMATS,
+  })
+  try {
+    await assert.rejects(playlist.getPrimaryVideoTrack(), /PathedSource/)
+  } finally {
+    playlist.dispose()
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 function globTree(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-glob-abort-'))
   t.after(() => fs.rmSync(root, {recursive: true, force: true}))

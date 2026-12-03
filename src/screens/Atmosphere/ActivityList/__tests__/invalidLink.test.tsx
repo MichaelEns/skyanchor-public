@@ -45,12 +45,12 @@ jest.mock('#/view/screens/NotFound', () => ({NotFoundScreen: () => null}))
 jest.mock('#/components/Lists', () => ({ListFooter: () => null}))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
 jest.mock(
-  '#/screens/Atmosphere/ActivityTab/components/ActivityContentHider',
+  '#/screens/Atmosphere/activity/components/ActivityContentHider',
   () => ({
     ActivityContentHider: () => null,
   }),
 )
-jest.mock('#/screens/Atmosphere/ActivityTab/components/ActivityRow', () => ({
+jest.mock('#/screens/Atmosphere/activity/components/ActivityRow', () => ({
   ActivityContentCard: () => null,
   ActivityWarning: () => null,
 }))

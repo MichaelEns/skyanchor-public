@@ -1,0 +1,45 @@
+{
+  "name": "@bsky.app/tapper",
+  "version": "0.8.0",
+  "license": "MIT",
+  "description": "A minimal rich text editor for React Native and web.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bluesky-social/toolbox"
+  },
+  "author": "Eric Bailey <git@esb.lol> (https://github.com/estrattonbailey)",
+  "homepage": "https://github.com/bluesky-social/toolbox/tree/main/packages/tapper",
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "keywords": [
+    "react-native",
+    "expo",
+    "tapper",
+    "Tapper"
+  ],
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "expo": "58.0.19",
+    "expo-module-scripts": "5.0.8",
+    "react": "19.3.0",
+    "react-native": "0.88.0",
+    "vitest": "^3.1.1",
+    "tlds": "^1.234.0"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*",
+    "tlds": "*"
+  },
+  "scripts": {
+    "build": "expo-module clean && EXPO_NONINTERACTIVE=1 expo-module build",
+    "clean": "expo-module clean",
+    "lint": "expo-module lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "expo-module": "expo-module",
+    "open:ios": "xed example/ios",
+    "open:android": "open -a \"Android Studio\" example/android"
+  }
+}

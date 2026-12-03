@@ -43,6 +43,11 @@ export function verifySourceNotices(root = process.cwd()) {
     [['expo', 'LICENSE'], 'expo-MIT.txt'],
     [['@bsky', 'sdk', 'LICENSE.txt'], 'bsky-sdk-license.txt'],
     [['@bsky.app', 'alf', 'package.json'], 'alf-package.json'],
+    [['mediabunny', 'LICENSE'], 'mediabunny-MPL-2.0.txt'],
+    [['mediabunny', 'package.json'], 'mediabunny-package.json'],
+    [['@bsky.app', 'react-native-uitextview', 'LICENSE'], 'uitextview-MIT.txt'],
+    [['@bsky.app', 'sift', 'package.json'], 'sift-package.json'],
+    [['@bsky.app', 'tapper', 'package.json'], 'tapper-package.json'],
   ]) {
     const supplier = fs
       .readFileSync(path.join(root, 'node_modules', ...source), 'utf8')
@@ -51,7 +56,7 @@ export function verifySourceNotices(root = process.cwd()) {
       .readFileSync(path.join(root, 'licenses', notice), 'utf8')
       .replaceAll('\r\n', '\n')
     if (
-      notice === 'alf-package.json'
+      notice.endsWith('-package.json')
         ? !isDeepStrictEqual(JSON.parse(supplier), JSON.parse(retained))
         : supplier !== retained
     )

@@ -18,7 +18,7 @@ function Tab(load: Load) {
 
 function renderTab(load: Load, isActive = true) {
   const tree = (props: Load, active: boolean) => (
-    <AtmosphereMetricsScope tab="following" surface="tab" isActive={active}>
+    <AtmosphereMetricsScope tab="combined" surface="tab" isActive={active}>
       <Tab {...props} />
     </AtmosphereMetricsScope>
   )
@@ -46,11 +46,10 @@ it('logs the first load once after the tab is shown', () => {
     [
       'atmosphere:content:loaded',
       {
-        tab: 'following',
+        tab: 'combined',
         surface: 'tab',
         state: 'populated',
         itemCount: 3,
-        hasCachedData: false,
       },
     ],
   ])
@@ -62,13 +61,7 @@ it('waits until shown to log already loaded data', () => {
 
   update({hasData: true, isError: false, itemCount: 0})
   expect(loaded('atmosphere:content:loaded')).toEqual([
-    [
-      'atmosphere:content:loaded',
-      expect.objectContaining({
-        state: 'empty',
-        hasCachedData: true,
-      }),
-    ],
+    ['atmosphere:content:loaded', expect.objectContaining({state: 'empty'})],
   ])
 })
 
@@ -85,7 +78,6 @@ it('logs a load that settled while away only on return', () => {
       expect.objectContaining({
         state: 'populated',
         itemCount: 2,
-        hasCachedData: false,
       }),
     ],
   ])
@@ -99,10 +91,7 @@ it('waits for the load to settle after returning to a loading tab', () => {
 
   update({hasData: false, isError: true, itemCount: 0})
   expect(loaded('atmosphere:content:loaded')).toEqual([
-    [
-      'atmosphere:content:loaded',
-      expect.objectContaining({state: 'error', hasCachedData: false}),
-    ],
+    ['atmosphere:content:loaded', expect.objectContaining({state: 'error'})],
   ])
 })
 
@@ -129,7 +118,7 @@ it('logs page growth once, not the initial load or unchanged page counts', () =>
     [
       'atmosphere:list:pageLoaded',
       {
-        tab: 'following',
+        tab: 'combined',
         surface: 'tab',
         pageIndex: 1,
         itemCount: 1,
@@ -149,7 +138,7 @@ it('counts each new page when multiple pages arrive before a render', () => {
     [
       'atmosphere:list:pageLoaded',
       {
-        tab: 'following',
+        tab: 'combined',
         surface: 'tab',
         pageIndex: 1,
         itemCount: 1,
@@ -159,7 +148,7 @@ it('counts each new page when multiple pages arrive before a render', () => {
     [
       'atmosphere:list:pageLoaded',
       {
-        tab: 'following',
+        tab: 'combined',
         surface: 'tab',
         pageIndex: 2,
         itemCount: 2,
@@ -181,7 +170,7 @@ it('does not recount cached pages and allows new pages after the list shrinks', 
     [
       'atmosphere:list:pageLoaded',
       {
-        tab: 'following',
+        tab: 'combined',
         surface: 'tab',
         pageIndex: 1,
         itemCount: 1,
@@ -196,7 +185,6 @@ it('logs nothing outside a scope', () => {
     <Tab hasData isError={false} itemCount={1} pages={[[1]]} />,
   )
   metrics?.logRefresh()
-  metrics?.logRetry('initial')
   screen.rerender(
     <Tab hasData isError={false} itemCount={2} pages={[[1], [2]]} />,
   )

@@ -1,0 +1,46 @@
+{
+  "name": "@bsky.app/sift",
+  "version": "0.4.2",
+  "license": "MIT",
+  "description": "A little React Native library for building autocompletes.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bluesky-social/toolbox"
+  },
+  "author": "Eric Bailey <git@esb.lol> (https://github.com/estrattonbailey)",
+  "homepage": "https://github.com/bluesky-social/toolbox/tree/main/packages/sift",
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "keywords": [
+    "react-native",
+    "expo",
+    "sift",
+    "Tapper"
+  ],
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "expo": "58.0.19",
+    "expo-module-scripts": "5.0.8",
+    "react": "19.3.0",
+    "react-native": "0.88.0",
+    "react-native-safe-area-context": "5.10.1",
+    "vitest": "^3.1.1"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": ">=5.6.0 <6"
+  },
+  "scripts": {
+    "build": "expo-module clean && EXPO_NONINTERACTIVE=1 expo-module build",
+    "watch": "expo-module clean && expo-module build",
+    "clean": "expo-module clean",
+    "lint": "expo-module lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "expo-module": "expo-module",
+    "open:ios": "xed example/ios",
+    "open:android": "open -a \"Android Studio\" example/android"
+  }
+}
