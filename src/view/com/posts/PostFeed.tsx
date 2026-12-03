@@ -84,6 +84,7 @@ import {
   useLiveNowConfig,
 } from '#/features/liveNow'
 import {
+  JUMP_RETURN_PREFIX,
   occurrenceKey,
   readingEpoch,
   type ReadingPlace,
@@ -396,21 +397,31 @@ let PostFeed = ({
   }
   const [readingError, setReadingError] = useState('')
   const [canReturn, setCanReturn] = useState(false)
+  const [jumpPlace, setJumpPlace] = useState<ReadingPlace>()
   useEffect(() => {
     if (!skyanchorEnabled || !currentAccount) return
     setReadingError('')
+    setJumpPlace(undefined)
     setNewContent(undefined)
     onHasNew?.(false)
     try {
       setCanReturn(
         !!readReturnCheckpoint(localStorage, currentAccount.did, readingFeed),
       )
+      setJumpPlace(
+        readReturnCheckpoint(
+          localStorage,
+          currentAccount.did,
+          readingFeed,
+          JUMP_RETURN_PREFIX,
+        )?.place,
+      )
     } catch (error) {
       logger.error('SkyAnchor return checkpoint could not load', {
         message: error,
       })
       setReadingError(
-        'Saved return checkpoint is invalid or unsupported. It was not restored.',
+        l`A saved recovery checkpoint is invalid or unsupported. It was kept but not restored.`,
       )
     }
   }, [skyanchorEnabled, currentAccount?.did, readingFeed, onHasNew])
@@ -922,6 +933,36 @@ let PostFeed = ({
         throw new Error('The active reading window changed before saving')
       persistWindow(currentAccount.did, place, raw.pages, readingFeed)
     },
+    onJump(place) {
+      try {
+        const raw = queryClient.getQueryData<{pages: FeedPageUnselected[]}>(
+          RQKEY(feed, feedParams),
+        )
+        if (
+          !currentAccount ||
+          !raw ||
+          !readingScope.current.active ||
+          readingScope.current.did !== currentAccount.did ||
+          readingScope.current.feed !== readingFeed
+        )
+          throw new Error('The active reading window changed before recovery')
+        saveReturnCheckpoint(
+          localStorage,
+          currentAccount.did,
+          snapshotWindow(place, raw.pages),
+          readingFeed,
+          JUMP_RETURN_PREFIX,
+        )
+        setJumpPlace(place)
+      } catch (error) {
+        logger.error('SkyAnchor could not retain the pre-jump place', {
+          safeMessage: error,
+        })
+        const message = l`Could not save an Undo checkpoint for this jump. Your existing Return was kept.`
+        setReadingError(message)
+        Toast.show(message, 'error')
+      }
+    },
   })
   const loadNewer = async () => {
     if (
@@ -1156,17 +1197,19 @@ let PostFeed = ({
         resumeRequest.current = undefined
     }
   }
-  const returnToPlace = async () => {
+  const returnToPlace = async (undoJump = false) => {
     if (!currentAccount || !readingScope.current.active) return
     const started = readingScope.current
     const did = currentAccount.did
     const epoch = readingEpoch(did)
     try {
-      const saved = readReturnCheckpoint(localStorage, did, readingFeed)
+      const prefix = undoJump ? JUMP_RETURN_PREFIX : RETURN_PREFIX
+      const saved = readReturnCheckpoint(localStorage, did, readingFeed, prefix)
       if (!saved) throw new Error('Return checkpoint is unavailable')
       const page = await restoreWindow(did, appviewClient, saved, readingFeed)
       if (
         !page ||
+        readingScope.current !== started ||
         readingEpoch(did) !== epoch ||
         !readingScope.current.active ||
         readingScope.current.did !== did ||
@@ -1192,23 +1235,27 @@ let PostFeed = ({
         : undefined
       const unavailable =
         !anchorVisibility || anchorVisibility.filter || anchorVisibility.blur
-      const placement = reading.setTarget(saved.place)
+      if (undoJump && unavailable)
+        throw new Error(
+          l`Your pre-jump post is unavailable or excluded by current moderation. Your Undo checkpoint was kept.`,
+        )
+      const placement = reading.setTarget(saved.place, undoJump)
       queryClient.setQueryData(RQKEY(feed, feedParams), {
         pages: [page],
         pageParams: [undefined],
       })
       await placement
       if (
+        readingScope.current !== started ||
         readingEpoch(did) !== epoch ||
         !readingScope.current.active ||
         readingScope.current.did !== did ||
         readingScope.current.feed !== started.feed
       )
         throw new Error('Return cancelled because the account or feed changed')
-      localStorage.removeItem(
-        readingStorageKey(RETURN_PREFIX, did, readingFeed),
-      )
-      setCanReturn(false)
+      localStorage.removeItem(readingStorageKey(prefix, did, readingFeed))
+      if (undoJump) setJumpPlace(undefined)
+      else setCanReturn(false)
       setReadingError(
         unavailable
           ? 'Saved occurrence is not currently displayable (missing or excluded by current moderation). Showing nearby content; retrieval is bounded and intervening history may be unavailable.'
@@ -1219,6 +1266,11 @@ let PostFeed = ({
       setReadingError(
         'Could not revalidate your saved place. The return checkpoint was preserved.',
       )
+      if (undoJump)
+        Toast.show(
+          l`Could not restore your pre-jump place. Undo is still available in Reading place.`,
+          'error',
+        )
     }
   }
   const resumeRemotePlace = async (
@@ -1844,12 +1896,14 @@ let PostFeed = ({
           }
           hasNew={!!hasNewContent}
           canReturn={canReturn}
+          jumpPlace={jumpPlace}
           localSaveError={reading.saveError}
           onRefresh={loadNewer}
           onLatest={loadNewer}
           onGoToLatest={readingFeed !== 'following' ? goToLatest : undefined}
           loading={newerStatus}
-          onReturn={returnToPlace}
+          onReturn={() => returnToPlace()}
+          onUndoJump={() => returnToPlace(true)}
           capture={reading.capture}
           snapshot={reading.snapshot}
           resume={resumeRemotePlace}

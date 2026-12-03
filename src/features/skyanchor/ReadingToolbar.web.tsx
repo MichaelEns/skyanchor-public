@@ -4,6 +4,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {createPortal} from 'react-dom'
 
 import {withRequestDeadline} from '#/lib/async/requestDeadline'
+import {useBottomBarOffset} from '#/lib/hooks/useBottomBarOffset'
 import {formatDateTime} from '#/lib/strings/time'
 import {logger} from '#/logger'
 import {type SessionAccount, useSession, useSessionApi} from '#/state/session'
@@ -54,11 +55,13 @@ export function ReadingToolbar({
   localSaveError = '',
   hasNew,
   canReturn,
+  jumpPlace,
   loading,
   onRefresh,
   onLatest,
   onGoToLatest,
   onReturn,
+  onUndoJump,
   capture,
   snapshot,
   resume,
@@ -70,11 +73,13 @@ export function ReadingToolbar({
   localSaveError?: string
   hasNew: boolean
   canReturn: boolean
+  jumpPlace?: ReadingPlace
   loading: string
   onRefresh: () => Promise<void>
   onLatest: () => Promise<void>
   onGoToLatest?: () => Promise<void>
   onReturn: () => Promise<void>
+  onUndoJump?: () => Promise<void>
   capture: () => ReadingPlace | undefined
   snapshot: () => ReadingPlace | undefined
   resume: (
@@ -84,6 +89,7 @@ export function ReadingToolbar({
 }) {
   const {t: l, i18n} = useLingui()
   const t = useTheme()
+  const jumpBottomOffset = useBottomBarOffset(72)
   const {currentAccount} = useSession()
   const {refreshSession} = useSessionApi()
   const liveAccount = useRef(currentAccount)
@@ -121,6 +127,8 @@ export function ReadingToolbar({
   const [result, setResult] = useState<
     {message: string; error: boolean} | undefined
   >()
+  const [dismissedJump, setDismissedJump] = useState<ReadingPlace>()
+  const showJump = !!jumpPlace && dismissedJump !== jumpPlace && !!onUndoJump
   const resumeController = useRef<AbortController | undefined>(undefined)
   const choiceEpoch = useRef(0)
   const checkSequence = useRef(0)
@@ -967,7 +975,7 @@ export function ReadingToolbar({
     notice,
     unsaved,
     hasNew,
-    canReturn,
+    canReturn: canReturn || !!jumpPlace,
   })
   const indicator =
     marker.kind === 'error'
@@ -989,7 +997,9 @@ export function ReadingToolbar({
               : marker.kind === 'new'
                 ? l`New posts above`
                 : marker.kind === 'return'
-                  ? l`Return available`
+                  ? jumpPlace
+                    ? l`Undo jump available`
+                    : l`Return available`
                   : ''
   const connectionLabel = !csrf
     ? l`Not connected`
@@ -1234,14 +1244,16 @@ export function ReadingToolbar({
         </div>,
         slot,
       )}
-      {result &&
+      {(result || showJump) &&
         !expanded &&
         createPortal(
           <div
             data-testid="skyanchor-resume-result"
             style={{
               position: 'fixed',
-              bottom: 76,
+              bottom: showJump
+                ? `calc(var(--skyanchor-viewport-bottom, 0px) + ${jumpBottomOffset}px)`
+                : 76,
               right: 12,
               left: 12,
               margin: '0 auto',
@@ -1257,10 +1269,13 @@ export function ReadingToolbar({
                 t.atoms.bg,
                 t.atoms.border_contrast_medium,
               ]}>
-              <Text role={result.error ? 'alert' : 'status'} aria-live="polite">
-                {result.message}
+              <Text
+                role={result?.error ? 'alert' : 'status'}
+                aria-live="polite">
+                {result?.message ??
+                  l`Jumped to the top. Your previous place is saved.`}
               </Text>
-              <View style={[a.flex_row, a.gap_sm]}>
+              <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
                 {restoring ? (
                   <Button
                     label={l`Cancel Resume`}
@@ -1273,7 +1288,20 @@ export function ReadingToolbar({
                   </Button>
                 ) : (
                   <>
-                    {result.error && (
+                    {jumpPlace && onUndoJump && (
+                      <Button
+                        testID="skyanchor-undo-jump"
+                        label={l`Undo jump to top`}
+                        size="large"
+                        color="primary"
+                        disabled={busy}
+                        onPress={() => void run(onUndoJump)}>
+                        <ButtonText>
+                          <Trans>Undo jump</Trans>
+                        </ButtonText>
+                      </Button>
+                    )}
+                    {result?.error && (
                       <Button
                         label={l`Open Reading place to retry`}
                         size="large"
@@ -1288,7 +1316,10 @@ export function ReadingToolbar({
                       label={l`Dismiss reading-place result`}
                       size="large"
                       color="secondary"
-                      onPress={() => setResult(undefined)}>
+                      onPress={() => {
+                        setResult(undefined)
+                        setDismissedJump(jumpPlace)
+                      }}>
                       <ButtonText>
                         <Trans>Dismiss</Trans>
                       </ButtonText>
@@ -1744,6 +1775,18 @@ export function ReadingToolbar({
                     onPress={() => navigateFromPanel(onReturn)}>
                     <ButtonText>
                       <Trans>Return to my place</Trans>
+                    </ButtonText>
+                  </Button>
+                )}
+                {jumpPlace && onUndoJump && (
+                  <Button
+                    label={l`Undo jump to top`}
+                    size="large"
+                    color="primary"
+                    disabled={busy}
+                    onPress={() => navigateFromPanel(onUndoJump)}>
+                    <ButtonText>
+                      <Trans>Undo jump to top</Trans>
                     </ButtonText>
                   </Button>
                 )}

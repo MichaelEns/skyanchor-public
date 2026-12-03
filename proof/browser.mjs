@@ -17,6 +17,7 @@ import {verifyLocalSaving} from './local-save.mjs'
 import {verifyPhoneSearch} from './phone-search.mjs'
 import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
+import {verifyJumpUndo} from './jump-undo.mjs'
 import {
   verifyAutomaticSource,
   verifyHandoff,
@@ -1456,6 +1457,21 @@ async function runBrowserProof() {
   }
   await signIn(page, 'fixture@example.test', 'open')
   await signIn(phonePage, 'reader.test')
+  if (process.argv.includes('--jump-undo-only')) {
+    await verifyJumpUndo({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+      installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--new-content-only')) {
     await verifyNewContent({
       desktopBrowser,
@@ -2597,6 +2613,16 @@ async function runBrowserProof() {
     holdApi,
   })
   await verifyScrollInput({phoneBrowser, mockUpstream, signIn, worker, report})
+  await verifyJumpUndo({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    entries,
+    installViewportFixture,
+  })
   await verifyNewContent({
     desktopBrowser,
     phoneBrowser,

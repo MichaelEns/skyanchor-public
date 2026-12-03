@@ -1,5 +1,18 @@
 # Verification
 
+`pnpm skyanchor:e2e --jump-undo-only` exercises instantaneous and animated
+browser-owned jumps to the top in Chromium and phone-sized WebKit. It records
+the actual pre-jump occurrence/offset, requires visible Undo, tests cold reopen
+and dismissed-notice recovery through Reading place, and restores within two
+CSS pixels. A separately seeded legacy Return comes from a real saved window
+and must remain byte-identical; cloud rows, history, clock and private write
+counts cannot change. The same proof runs in the full browser gate.
+Owning hook tests reproduce missing instant/animated/Home-key recovery on the
+released hook, including current DOM versus a pending capture, while explicit
+correction must not create another checkpoint. Domain and account-removal
+tests cover independent bounded storage and cleanup. This is equivalent
+browser-event coverage, not a physical status-bar tap reproduction.
+
 `pnpm skyanchor:e2e --restored-history-only` creates a real shared page-end
 checkpoint, adds 330 newer synthetic occurrences, and resumes it in fresh
 Chromium and phone-sized WebKit profiles. The target must have an older neighbor,

@@ -9,11 +9,13 @@ export function ReadingToolbar(_props: {
   localSaveError?: string
   hasNew: boolean
   canReturn: boolean
+  jumpPlace?: ReadingPlace
   loading: string
   onRefresh: () => Promise<void>
   onLatest: () => Promise<void>
   onGoToLatest?: () => Promise<void>
   onReturn: () => Promise<void>
+  onUndoJump?: () => Promise<void>
   capture: () => ReadingPlace | undefined
   snapshot: () => ReadingPlace | undefined
   resume: (

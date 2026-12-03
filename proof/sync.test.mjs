@@ -3,6 +3,41 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 
+test('Account removal clears its jump recovery while preserving other accounts', async () => {
+  const result = await build({
+    entryPoints: [path.join('src', 'features', 'skyanchor', 'sync.web.ts')],
+    bundle: true,
+    format: 'esm',
+    write: false,
+  })
+  const sync = await import(
+    'data:text/javascript;base64,' +
+      Buffer.from(result.outputFiles[0].text).toString('base64')
+  )
+  const profile = 'author|did:plc:aaaaaaaaaaaaaaaaaaaaaaaa|posts_with_replies'
+  const storage = {
+    'skyanchor:jump-return:v1:owner': 'following',
+    [`skyanchor:jump-return:v1:owner:${profile}`]: 'profile',
+    'skyanchor:jump-return:v1:other': 'keep',
+  }
+  Object.defineProperty(storage, 'removeItem', {
+    value: key => delete storage[key],
+  })
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: storage,
+  })
+  try {
+    sync.clearReadingAccount('owner', false)
+    assert.deepEqual(Object.keys(storage), ['skyanchor:jump-return:v1:other'])
+    assert.equal(storage['skyanchor:jump-return:v1:other'], 'keep')
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  }
+})
+
 test(
   'A queued session exchange cancels promptly without sending, and an aborted response body releases the cookie queue',
   {timeout: 3000},

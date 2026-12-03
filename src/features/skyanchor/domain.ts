@@ -153,6 +153,7 @@ export function chooseAnchor(place: ReadingPlace, keys: string[]) {
 
 export const STORAGE_PREFIX = 'skyanchor:following:v1:'
 export const RETURN_PREFIX = 'skyanchor:return:v1:'
+export const JUMP_RETURN_PREFIX = 'skyanchor:jump-return:v1:'
 export const MAX_SNAPSHOT_BYTES = 1_048_576
 export const MAX_OCCURRENCES = 90
 
@@ -220,8 +221,9 @@ export function readReturnCheckpoint(
   storage: {getItem(key: string): string | null},
   did: string,
   feed: ReadingFeed = 'following',
+  prefix: typeof RETURN_PREFIX | typeof JUMP_RETURN_PREFIX = RETURN_PREFIX,
 ): ReadingSnapshot | undefined {
-  const text = storage.getItem(readingStorageKey(RETURN_PREFIX, did, feed))
+  const text = storage.getItem(readingStorageKey(prefix, did, feed))
   if (!text) return
   if (new TextEncoder().encode(text).byteLength > MAX_SNAPSHOT_BYTES + 64)
     throw new Error('Return checkpoint exceeds bound')
@@ -243,12 +245,13 @@ export function saveReturnCheckpoint(
   did: string,
   snapshot: ReadingSnapshot,
   feed: ReadingFeed = 'following',
+  prefix: typeof RETURN_PREFIX | typeof JUMP_RETURN_PREFIX = RETURN_PREFIX,
 ) {
   saveSnapshot(
     {
       setItem: (_key, text) =>
         storage.setItem(
-          readingStorageKey(RETURN_PREFIX, did, feed),
+          readingStorageKey(prefix, did, feed),
           JSON.stringify({version: 1, snapshot: JSON.parse(text)}),
         ),
     },

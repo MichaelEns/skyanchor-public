@@ -33,6 +33,7 @@ files.push(
   path.join('proof', 'restored-history.mjs'),
   path.join('proof', 'handoff.mjs'),
   path.join('proof', 'reading-panel.mjs'),
+  path.join('proof', 'jump-undo.mjs'),
   path.join('proof', 'auth-contrast.mjs'),
   path.join('proof', 'viewport.mjs'),
   path.join('proof', 'viewport.test.mjs'),

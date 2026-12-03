@@ -8,6 +8,7 @@ export function useReadingPlace(_options: {
   headerOffset: number
   keys: string[]
   save: (place: ReadingPlace) => void
+  onJump?: (place: ReadingPlace) => void
 }) {
   return {
     notice: '',
