@@ -1,14 +1,15 @@
 import {useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
+import Animated from 'react-native-reanimated'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {createPortal} from 'react-dom'
 
 import {withRequestDeadline} from '#/lib/async/requestDeadline'
-import {useBottomBarOffset} from '#/lib/hooks/useBottomBarOffset'
+import {useMinimalShellFabTransform} from '#/lib/hooks/useMinimalShellTransform'
 import {formatDateTime} from '#/lib/strings/time'
 import {logger} from '#/logger'
 import {type SessionAccount, useSession, useSessionApi} from '#/state/session'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as TextField from '#/components/forms/TextField'
@@ -89,7 +90,8 @@ export function ReadingToolbar({
 }) {
   const {t: l, i18n} = useLingui()
   const t = useTheme()
-  const jumpBottomOffset = useBottomBarOffset(72)
+  const {gtMobile} = useBreakpoints()
+  const jumpTransform = useMinimalShellFabTransform({useMeasuredFooter: true})
   const {currentAccount} = useSession()
   const {refreshSession} = useSessionApi()
   const liveAccount = useRef(currentAccount)
@@ -1247,19 +1249,25 @@ export function ReadingToolbar({
       {(result || showJump) &&
         !expanded &&
         createPortal(
-          <div
-            data-testid="skyanchor-resume-result"
-            style={{
-              position: 'fixed',
-              bottom: showJump
-                ? `calc(var(--skyanchor-viewport-bottom, 0px) + ${jumpBottomOffset}px)`
-                : 76,
-              right: 12,
-              left: 12,
-              margin: '0 auto',
-              maxWidth: 480,
-              zIndex: 100,
-            }}>
+          <Animated.View
+            testID="skyanchor-resume-result"
+            style={[
+              a.fixed,
+              {
+                right: 12,
+                left: 12,
+                marginHorizontal: 'auto',
+                maxWidth: 480,
+                zIndex: 100,
+              },
+              showJump
+                ? web({
+                    bottom:
+                      'calc(var(--skyanchor-viewport-bottom, 0px) + 88px)',
+                  })
+                : {bottom: 76},
+              showJump && !gtMobile && jumpTransform,
+            ]}>
             <View
               style={[
                 a.p_md,
@@ -1328,7 +1336,7 @@ export function ReadingToolbar({
                 )}
               </View>
             </View>
-          </div>,
+          </Animated.View>,
           document.body,
         )}
       <Dialog.Outer

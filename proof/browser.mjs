@@ -1457,6 +1457,13 @@ async function runBrowserProof() {
   }
   await signIn(page, 'fixture@example.test', 'open')
   await signIn(phonePage, 'reader.test')
+  if (process.argv.includes('--viewport-only')) {
+    await verifyViewport({page: phonePage, report})
+    assert.deepEqual(unexpected, [])
+    assert.deepEqual(errors, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--jump-undo-only')) {
     await verifyJumpUndo({
       desktopBrowser,

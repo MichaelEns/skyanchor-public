@@ -12,6 +12,11 @@ released hook, including current DOM versus a pending capture, while explicit
 correction must not create another checkpoint. Domain and account-removal
 tests cover independent bounded storage and cleanup. This is equivalent
 browser-event coverage, not a physical status-bar tap reproduction.
+The notice uses the floating actions' measured-footer/minimal-shell transform
+on its actual fixed hit-tested container, rather than a capped footer estimate.
+With a 92-pixel footer, the earlier estimate let the persistent card intercept
+the original Compose tap in the viewport proof. Both that native-tap assertion
+and new notice/action clearance and hit-target assertions remain required.
 
 `pnpm skyanchor:e2e --restored-history-only` creates a real shared page-end
 checkpoint, adds 330 newer synthetic occurrences, and resumes it in fresh

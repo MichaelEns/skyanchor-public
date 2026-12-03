@@ -137,6 +137,36 @@ export async function verifyJumpUndo({
           .toBeLessThanOrEqual(1)
         const undo = page.getByTestId('skyanchor-undo-jump')
         await expect(undo).toBeVisible()
+        const clearance = index
+          ? await page.evaluate(() => {
+              const notice = document
+                .querySelector('[data-testid="skyanchor-resume-result"]')
+                .getBoundingClientRect()
+              const fab = document
+                .querySelector('[data-testid="composeFAB"]')
+                .getBoundingClientRect()
+              return {
+                horizontalOverlap:
+                  notice.left < fab.right && notice.right > fab.left,
+                gap: fab.top - notice.bottom,
+                composeHitTarget: !!document
+                  .elementFromPoint(
+                    fab.left + fab.width / 2,
+                    fab.top + fab.height / 2,
+                  )
+                  ?.closest('[data-testid="composeFAB"]'),
+              }
+            })
+          : undefined
+        report.jumpUndoMeasurements ??= []
+        report.jumpUndoMeasurements.push({browser: index, behavior, clearance})
+        if (index) {
+          assert.ok(
+            !clearance.horizontalOverlap || clearance.gap >= 14,
+            `Undo notice must remain16px above floating actions within2px: ${JSON.stringify(clearance)}`,
+          )
+          assert.equal(clearance.composeHitTarget, true)
+        }
         const jumped = await measure()
         assert.deepEqual(JSON.parse(jumped.jump).snapshot.place, before.place)
         assert.equal(jumped.previousReturn, before.previousReturn)
@@ -183,7 +213,7 @@ export async function verifyJumpUndo({
         assert.ok(Math.abs(settled.offset - before.offset) <= 2)
         assert.deepEqual(await cloud(), protectedCloud)
         report.checks.push(
-          `${index ? 'Phone WebKit' : 'Chromium'} ${behavior} browser-owned top jump: exact durable pre-jump place, visible Undo, ${behavior === 'instant' ? 'cold reopen' : 'dismiss then Reading place recovery'}, <=2px return and unchanged independent Return/cloud/history/clock`,
+          `${index ? 'Phone WebKit' : 'Chromium'} ${behavior} browser-owned top jump: exact durable pre-jump place, visible Undo, ${behavior === 'instant' ? 'cold reopen' : 'dismiss then Reading place recovery'}, <=2px return and unchanged independent Return/cloud/history/clock${index ? ', notice leaves16px action clearance and native Compose hit target' : ', desktop has no floating Compose control'}`,
         )
         await closeReadingPanel(page)
       }
