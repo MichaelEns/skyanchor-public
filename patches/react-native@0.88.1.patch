@@ -2,7 +2,7 @@ diff --git a/React/Fabric/Mounting/ComponentViews/Modal/RCTModalHostViewComponen
 index 5333370ec079d4978d6eeb2a79de7cdb1ddad610..378a8ae9d676522d602f06e245e4d22018a29a0e 100644
 --- a/React/Fabric/Mounting/ComponentViews/Modal/RCTModalHostViewComponentView.mm
 +++ b/React/Fabric/Mounting/ComponentViews/Modal/RCTModalHostViewComponentView.mm
-@@ -162,7 +162,13 @@ - (void)dismissViewController:(UIViewController *)modalViewController
+@@ -162,7 +162,13 @@ static ModalHostViewEventEmitter::OnOrientationChange onOrientationChangeStruct(
                       animated:(BOOL)animated
                     completion:(void (^)(void))completion
  {
@@ -21,7 +21,7 @@ diff --git a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTPullToRefreshVie
 index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90180691f1 100644
 --- a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTPullToRefreshViewComponentView.mm
 +++ b/React/Fabric/Mounting/ComponentViews/ScrollView/RCTPullToRefreshViewComponentView.mm
-@@ -42,6 +42,32 @@ - (void)setRefreshing:(BOOL)refreshing
+@@ -42,6 +42,32 @@ using namespace facebook::react;
  @implementation RCTPullToRefreshViewComponentView {
    UIRefreshControl *_refreshControl;
    RCTScrollViewComponentView *__weak _scrollViewComponentView;
@@ -54,7 +54,7 @@ index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90
    // This variable keeps track of whether the view is recycled or not. Once the view is recycled, the component
    // creates a new instance of UIRefreshControl, resetting the native props to the default values.
    // However, when recycling, we are keeping around the old _props. The flag is used to force the application
-@@ -79,10 +105,25 @@ + (ComponentDescriptorProvider)componentDescriptorProvider
+@@ -79,10 +105,25 @@ using namespace facebook::react;
    return concreteComponentDescriptorProvider<PullToRefreshViewComponentDescriptor>();
  }
  
@@ -80,7 +80,7 @@ index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90
    [self _initializeUIRefreshControl];
    _recycled = YES;
  }
-@@ -93,7 +134,8 @@ - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &
+@@ -93,7 +134,8 @@ using namespace facebook::react;
    const auto &newConcreteProps = static_cast<const PullToRefreshViewProps &>(*props);
  
    if (_recycled || newConcreteProps.tintColor != oldConcreteProps.tintColor) {
@@ -90,7 +90,7 @@ index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90
    }
  
    if (_recycled || newConcreteProps.progressViewOffset != oldConcreteProps.progressViewOffset) {
-@@ -141,11 +183,50 @@ - (void)handleUIControlEventValueChanged
+@@ -141,11 +183,50 @@ using namespace facebook::react;
  
  - (void)_updateProgressViewOffset:(Float)progressViewOffset
  {
@@ -142,7 +142,7 @@ index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90
  }
  
  - (void)_updateTitle
-@@ -153,7 +234,12 @@ - (void)_updateTitle
+@@ -153,7 +234,12 @@ using namespace facebook::react;
    const auto &concreteProps = static_cast<const PullToRefreshViewProps &>(*_props);
  
    if (concreteProps.title.empty()) {
@@ -156,7 +156,7 @@ index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90
      return;
    }
  
-@@ -172,6 +258,18 @@ - (void)layoutSubviews
+@@ -172,6 +258,18 @@ using namespace facebook::react;
  {
    [super layoutSubviews];
  
@@ -175,7 +175,7 @@ index 60160efb163d91813fa2ca7ca758b51afcf261e1..fb646fe945ffe4aa4a386f80a1e42a90
    // Attempts to begin refreshing before the initial layout are ignored by _refreshControl. So if the control is
    // refreshing when mounted, we need to call beginRefreshing in layoutSubviews or it won't work.
    if (self.window) {
-@@ -209,6 +307,15 @@ - (void)_attach
+@@ -209,6 +307,15 @@ using namespace facebook::react;
  
      // This ensures that layoutSubviews is called. Without this, recycled instances won't refresh on mount
      [self setNeedsLayout];
@@ -195,7 +195,7 @@ diff --git a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewCompon
 index 14a08b49cb7c93374a2625294bfb082226e6d933..21abb2d60e00aaaecb35c5579a77802c4ff4b233 100644
 --- a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
 +++ b/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
-@@ -1157,6 +1157,11 @@ - (RCTVirtualViewContainerState *)virtualViewContainerState
+@@ -1157,6 +1157,11 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
    return _virtualViewContainerState;
  }
  
@@ -211,7 +211,7 @@ diff --git a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponen
 index 8f55121cd23d27577bab45716d91d6cdad878e41..8bbb6cfea2970fd13b41082767807dfecbb488cb 100644
 --- a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
 +++ b/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
-@@ -381,6 +381,10 @@ - (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
+@@ -381,6 +381,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
      _previousContentSize = _backedTextInputView.contentSize;
      static_cast<const TextInputEventEmitter &>(*_eventEmitter).onContentSizeChange([self _textInputMetrics]);
    }
@@ -222,7 +222,7 @@ index 8f55121cd23d27577bab45716d91d6cdad878e41..8bbb6cfea2970fd13b41082767807dfe
  }
  
  - (void)prepareForRecycle
-@@ -843,6 +847,47 @@ - (void)scrollCursorIntoView
+@@ -843,6 +847,47 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
    }
  }
  
@@ -314,6 +314,23 @@ index 0a1ea2abc558505f734b584066feef723bb93c00..97d829a24760741d1a3d8cbfa5c6b4c8
          }
        }
        into(hermesDir)
+diff --git a/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.kt b/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.kt
+index bcdbee9996758476eee1e055de8d08129837d62d..59d22d96f7d222627b6e86016ad19779e21b0852 100644
+--- a/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.kt
++++ b/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.kt
+@@ -335,7 +335,11 @@ internal constructor(
+       logViewHierarchy(parentView, false)
+     }
+ 
+-    val currParentView = view.parent
++    var currParentView = view.parent
++    if (currParentView is ViewGroup && currParentView.indexOfChild(view) == -1) {
++      currParentView.endViewTransition(view)
++      currParentView = view.parent
++    }
+     if (currParentView != null) {
+       val actualParentId = if (currParentView is ViewGroup) currParentView.id else View.NO_ID
+       ReactSoftExceptionLogger.logSoftException(
 diff --git a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt
 index 289cd0571949e06834b1dcd888c481ef5eaba134..441286622047d0e245aec8c61d8e53ce589cb01d 100644
 --- a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt
@@ -418,6 +435,46 @@ index 17b14c439f16534365c1fb41b3f10a4e12f59001..9c46cd9906ad31621534009a6151e004
    TextLayoutContext textLayoutContext{
        .pointScaleFactor = layoutContext.pointScaleFactor,
        .surfaceId = getSurfaceId(),
+diff --git a/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp b/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp
+index eaf72fdb2cce606196551822a0e407ae83eca73d..1e57d4aaf305bcd2eee8e09a0c3af7992e716169 100644
+--- a/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp
++++ b/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp
+@@ -587,11 +587,20 @@ YogaLayoutableShadowNode& YogaLayoutableShadowNode::cloneChildInPlace(
+ void YogaLayoutableShadowNode::setSize(Size size) const {
+   ensureUnsealed();
+ 
++  auto width = yoga::StyleSizeLength::points(size.width);
++  auto height = yoga::StyleSizeLength::points(size.height);
++
++  // Component descriptors call this from `adopt`, which runs on every clone.
++  // Dirtying the node when nothing changed would make every commit that clones
++  // it re-run layout over the whole tree.
+   auto style = yogaNode_.style();
+-  style.setDimension(
+-      yoga::Dimension::Width, yoga::StyleSizeLength::points(size.width));
+-  style.setDimension(
+-      yoga::Dimension::Height, yoga::StyleSizeLength::points(size.height));
++  if (width == style.dimension(yoga::Dimension::Width) &&
++      height == style.dimension(yoga::Dimension::Height)) {
++    return;
++  }
++
++  style.setDimension(yoga::Dimension::Width, width);
++  style.setDimension(yoga::Dimension::Height, height);
+   yogaNode_.setStyle(style);
+   yogaNode_.setDirty(true);
+ }
+@@ -626,6 +635,10 @@ void YogaLayoutableShadowNode::setPositionType(
+   ensureUnsealed();
+ 
+   auto style = yogaNode_.style();
++  if (style.positionType() == yoga::scopedEnum(positionType)) {
++    return;
++  }
++
+   style.setPositionType(yoga::scopedEnum(positionType));
+   yogaNode_.setStyle(style);
+   yogaNode_.setDirty(true);
 diff --git a/ReactCommon/react/renderer/scheduler/Scheduler.cpp b/ReactCommon/react/renderer/scheduler/Scheduler.cpp
 index e74e8025c267022145beca65dbb525b8fc1c7836..1b6123318a0748cb9ef10a36b177b04c72d70ffa 100644
 --- a/ReactCommon/react/renderer/scheduler/Scheduler.cpp
@@ -665,7 +722,7 @@ index 5f9847a398faaef208c5b1ea3c507e8019c8803c..0996f41196c1aee1f051295bdb935730
  }
  
  static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsizeMode)
-@@ -63,10 +185,67 @@ - (TextMeasurement)measureAttributedString:(AttributedString)attributedString
+@@ -63,10 +185,67 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
                               layoutContext:(TextLayoutContext)layoutContext
                           layoutConstraints:(LayoutConstraints)layoutConstraints
  {
@@ -737,7 +794,7 @@ index 5f9847a398faaef208c5b1ea3c507e8019c8803c..0996f41196c1aee1f051295bdb935730
  }
  
  - (CGRect)drawingFrameForAttributedString:(AttributedString)attributedString
-@@ -132,10 +311,20 @@ - (void)drawAttributedString:(AttributedString)attributedString
+@@ -132,10 +311,20 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
                         frame:(CGRect)frame
             drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
  {
@@ -762,7 +819,7 @@ index 5f9847a398faaef208c5b1ea3c507e8019c8803c..0996f41196c1aee1f051295bdb935730
    NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
    NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
  
-@@ -621,15 +810,16 @@ - (TextMeasurement)_measureTextStorage:(NSTextStorage *)textStorage
+@@ -621,15 +810,16 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
                    CGSize attachmentSize = attachment.bounds.size;
                    CGRect glyphRect = [layoutManager boundingRectForGlyphRange:range inTextContainer:textContainer];
  
@@ -813,7 +870,7 @@ diff --git a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/ren
 index 82cad8fd2eed44f8567e5007a52a755996ac2c95..4f435b528aa43b4109f8d406d6d77fc7342dd9d2 100644
 --- a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/TextLayoutManager.mm
 +++ b/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/TextLayoutManager.mm
-@@ -100,6 +100,17 @@
+@@ -100,6 +100,17 @@ TextMeasurement TextLayoutManager::measure(
    return measurement;
  }
  

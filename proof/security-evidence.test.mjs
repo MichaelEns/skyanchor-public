@@ -658,7 +658,7 @@ test('Committed source license notices match supplier text and fail on drift', (
   }
 })
 
-test('Retained ALF declaration permits formatting only and rejects metadata drift', () => {
+test('Retained package declarations permit formatting only and reject metadata drift', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-declaration-'))
   try {
     fs.mkdirSync(path.join(root, 'licenses'))
@@ -674,6 +674,14 @@ test('Retained ALF declaration permits formatting only and rejects metadata drif
       [['expo', 'LICENSE'], 'expo-MIT.txt'],
       [['@bsky', 'sdk', 'LICENSE.txt'], 'bsky-sdk-license.txt'],
       [['@bsky.app', 'alf', 'package.json'], 'alf-package.json'],
+      [['mediabunny', 'LICENSE'], 'mediabunny-MPL-2.0.txt'],
+      [['mediabunny', 'package.json'], 'mediabunny-package.json'],
+      [
+        ['@bsky.app', 'react-native-uitextview', 'LICENSE'],
+        'uitextview-MIT.txt',
+      ],
+      [['@bsky.app', 'sift', 'package.json'], 'sift-package.json'],
+      [['@bsky.app', 'tapper', 'package.json'], 'tapper-package.json'],
     ]) {
       const target = path.join(root, 'node_modules', ...supplier)
       fs.mkdirSync(path.dirname(target), {recursive: true})
@@ -683,16 +691,31 @@ test('Retained ALF declaration permits formatting only and rejects metadata drif
         path.join(root, 'licenses', notice),
       )
     }
-    const declarationPath = path.join(root, 'licenses', 'alf-package.json')
-    const declaration = JSON.parse(fs.readFileSync(declarationPath, 'utf8'))
-    fs.writeFileSync(declarationPath, JSON.stringify(declaration))
-    verifySourceNotices(root)
-    for (const field of ['license', 'version', 'author']) {
-      fs.writeFileSync(
-        declarationPath,
-        JSON.stringify({...declaration, [field]: 'changed'}),
-      )
+    for (const name of [
+      'alf-package.json',
+      'mediabunny-package.json',
+      'sift-package.json',
+      'tapper-package.json',
+    ]) {
+      const declarationPath = path.join(root, 'licenses', name)
+      const declaration = JSON.parse(fs.readFileSync(declarationPath, 'utf8'))
+      fs.writeFileSync(declarationPath, JSON.stringify(declaration))
+      verifySourceNotices(root)
+      for (const field of ['license', 'version', 'author']) {
+        fs.writeFileSync(
+          declarationPath,
+          JSON.stringify({...declaration, [field]: 'changed'}),
+        )
+        assert.throws(() => verifySourceNotices(root), /differs/)
+      }
+      fs.writeFileSync(declarationPath, JSON.stringify(declaration))
+    }
+    for (const name of ['mediabunny-MPL-2.0.txt', 'uitextview-MIT.txt']) {
+      const notice = path.join(root, 'licenses', name)
+      const original = fs.readFileSync(notice)
+      fs.writeFileSync(notice, 'Altered supplier notice')
       assert.throws(() => verifySourceNotices(root), /differs/)
+      fs.writeFileSync(notice, original)
     }
   } finally {
     fs.rmSync(root, {recursive: true})

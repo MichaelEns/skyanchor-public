@@ -1,5 +1,6 @@
 /* eslint-disable import/no-nodejs-modules -- Config plugin tests run in Node. */
 const fs = require('fs')
+const path = require('path')
 const {IOSConfig} = require('expo/config-plugins')
 const plist = require('@expo/plist').default
 
@@ -53,7 +54,9 @@ async function generateClipInfoPlist(inputConfig) {
 
   expect(fs.writeFileSync).toHaveBeenCalledTimes(1)
   const [targetPath, xml] = jest.mocked(fs.writeFileSync).mock.calls[0]
-  expect(targetPath).toBe('/project/ios/BlueskyClip/Info.plist')
+  expect(targetPath).toBe(
+    path.join('/project', 'ios', 'BlueskyClip', 'Info.plist'),
+  )
   if (typeof xml !== 'string') {
     throw new Error('Expected a plist string')
   }
@@ -85,6 +88,17 @@ describe('App Clip orientations', () => {
     )
     expect(clip).not.toHaveProperty('UIBackgroundModes')
     expect(clip.UILaunchScreen).toEqual({})
+    expect(clip.UIApplicationSceneManifest).toEqual({
+      UIApplicationSupportsMultipleScenes: false,
+      UISceneConfigurations: {
+        UIWindowSceneSessionRoleApplication: [
+          {
+            UISceneConfigurationName: 'Default Configuration',
+            UISceneDelegateClassName: '$(PRODUCT_MODULE_NAME).SceneDelegate',
+          },
+        ],
+      },
+    })
     expect(clip.NSAppClip).toEqual({
       NSAppClipRequestEphemeralUserNotification: false,
       NSAppClipRequestLocationConfirmation: false,

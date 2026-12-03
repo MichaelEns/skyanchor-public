@@ -129,6 +129,58 @@ policy. Its upstream event-shape, batching and third-party restrictions are
 tested under an explicit test-only override, while disabled-policy tests require
 no network feedback for either an owned or third-party feed. Neither build
 environment variables nor ordinary UI state enable either disclosure policy.
+The 1.139 integration applies that guard in the shared feedback core as well:
+Atmosphere recommendations call the core directly rather than the older feed
+wrapper. The enabled upstream event assertions remain under test-only overrides.
+
+Owned exact-reading feeds explicitly opt out of web list virtualization, as
+threads already do. The optional virtualizer's find-in-page text is scoped to
+the viewer's moderation context, not merely a row key. Tests reproduce stale
+text crossing list/account mounts and moderation changes, then require empty
+placeholders in the new context, including late cleanup from the old rows.
+Remounts within the same context still retain their permitted text.
+Height measurement and scroll anchoring are unchanged.
+
+Native post-image sharing uses owned artwork and existing permitted glyphs.
+Instagram Story handoff is unavailable without a fork-owned registered app
+identity; availability checks must not probe installed apps in that configuration.
+Ordinary image sharing and add-only photo saving remain separate actions.
+Capability failures are reported, and a late response cannot re-enable a
+disabled check. These tests are synthetic native boundaries, not device acceptance.
+
+An initial quote supplied by URI cannot be published before its author lookup
+finishes, or while that lookup has failed or reports a block. Removing the quote
+unblocks the remaining draft without replacing its text. The guard applies to
+both the publish button and its handler through their shared `canPost` decision.
+
+The browser feature check makes one additional narrow exception for Mediabunny's
+guarded `transferToFixedLength` optimization. Its installed public media-output
+API must produce identical valid WAVE bytes when that method is absent, using
+the supplier's `slice` fallback. This does not waive other unsupported features
+or establish whole-browser or codec support.
+
+The 1.139.0 supplier review verifies all 13 old/new archives and every installed
+file of the seven updated suppliers. Both lock documents and every snapshot edge
+are compared, including native-patch and opaque peer-context changes. All nine
+restricted dependencies' complete installed-copy and consumer inventories remain
+unchanged; fresh advisory facts remain unchanged too. Only the reviewed lock and
+release boundary are rebound, without adding advisory waivers or runtime
+exemptions.
+
+The media assessment covers the actual BlobSource/BufferTarget MP4/WebM boundary,
+source lifecycle, cancellation, metadata, local workers and changed IO/import
+references, not a formal audit of every codec algorithm. Installed Edge also
+executes real synthetic-frame H264/MP4 and VP8/WebM conversions at the app's
+3 Mbps target, then reparses their dimensions, packets and duration. The tested
+phone-sized WebKit engine has no VideoEncoder; this is not WebKit transcoding or
+physical-iPhone acceptance. Its existing no-WebCodecs path remains unchanged.
+Local-file probing must make no network request, including when a selected Blob
+contains an HLS playlist with an external segment URL. Original supplier notices
+and full declarations are bound to installed bytes; the MPL source archive is
+identified explicitly rather than treating Mediabunny as MIT.
+The native App Clip orientation fixtures use host-native filesystem paths so
+their exact plist-content assertions also execute on Windows; their orientation,
+multitasking and scene requirements are unchanged.
 
 DM catch-up stages its cursor until the fetched batch can be delivered. The
 owning tests cancel a later page and require every queued revision to replay
@@ -158,11 +210,13 @@ another card still reports navigation. The full gallery and tooltip suites
 remain in the exact-candidate selectors.
 
 Links may opt into a host's `beforeNavigate` callback to run the existing
-navigation action after its dialog closes. Photo-dialog profile, rich-text and
-gallery links use that callback rather than closing and navigating concurrently.
+navigation action after its dialog closes.
 The exact link handler proof retains internal navigation, external proxy/warning
 decisions, modified web clicks and explicit cancellation; unhosted links remain
-immediate. Photo-dialog tests require no navigation until the close callback runs.
+immediate. Upstream 1.139 replaces the earlier Atmosphere photo dialog with
+direct gallery links and shared cards. Its obsolete dialog tests are not claimed
+as executing; current card/menu tests and the shared deferred-link proof retain
+the applicable contracts.
 Normal deferred web navigation captures its reading departure before host-close
 geometry changes, exactly once; modified clicks retain their existing new-tab
 behavior without that capture.

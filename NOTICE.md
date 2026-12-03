@@ -2,8 +2,8 @@
 
 ## SkyAnchor fork
 
-Based on Bluesky Social PBC's MIT-licensed app source at official release1.138.0,
-commit `d9ac4096a5a0f3ec258558a1ed902c1bbf7155d4`. The upstream copyright
+Based on Bluesky Social PBC's MIT-licensed app source at official release1.139.0,
+commit `971333c9d0f504a030888b9800055de31e2edcd4`. The upstream copyright
 and MIT license remain in `LICENSE`.
 Retained standalone link, Open Graph, Go web and embed services are not upgraded
 or distributed by this app release; they remain at the previously retained
@@ -18,6 +18,11 @@ Copyright (c) 2022, Lucide Contributors. The complete ISC notice is copied from
 the pinned installed Lucide package into the source notice
 `licenses/lucide-ISC.txt`, also copied into every production export.
 Semantic mappings are recorded in `scripts/skyanchor/asset-mappings.json`.
+The post-image screen reuses owned background artwork and the existing Lucide
+download/image symbols, not the upstream Story clouds or Instagram bitmap.
+The new active-recommendation sparkle export deliberately aliases the permitted
+Lucide outline; its selected color still indicates state without copying a
+Central filled glyph.
 This covers the bounded Expo web export, not the undistributed upstream embed,
 Go services, or native bundles. Their asset restrictions remain in `ASSETS.md`.
 
@@ -40,6 +45,21 @@ copyright notice or a claim that the linked supplier repository is available.
 Release checks bind every notice and this declaration to the installed supplier.
 Only JSON formatting may differ in the retained declaration; every metadata
 field must match. The export carries the supplier's original manifest bytes.
+
+The same complete declaration retention applies to Sift and Tapper, whose
+published archives declare MIT and their author but contain no standalone
+license file. Their supplied manifests are retained in
+`licenses/sift-package.json` and `licenses/tapper-package.json`; this does not
+invent a copyright notice or claim the supplier repository is accessible.
+UITextView's supplied Bluesky PBC MIT notice is retained in
+`licenses/uitextview-MIT.txt`.
+
+Mediabunny 1.66.5 is MPL-2.0, not covered by this repository's MIT license.
+Its complete supplied license and package declaration are retained in
+`licenses/mediabunny-MPL-2.0.txt` and `licenses/mediabunny-package.json` and
+copied into the export. Corresponding unmodified supplier source is available
+in the [exact published source archive](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.5.tgz).
+SkyAnchor does not modify Mediabunny's supplied source files.
 
 The static-web export does not distribute Expo Updates' native bzip2/bspatch
 source or binaries, or the development debugger frontend. Their original

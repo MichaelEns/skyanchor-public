@@ -4,6 +4,7 @@ import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid/non-secure'
 
+import {type ResolvedLink} from '#/lib/api/resolve'
 import {type VideoTelemetry} from '#/lib/media/video/telemetry'
 import {type SelfLabel} from '#/lib/moderation'
 import {insertMentionAt} from '#/lib/strings/mention-manip'
@@ -107,6 +108,30 @@ export type ThreadDraft = {
   posts: PostDraft[]
   postgate: app.bsky.feed.postgate.Main
   threadgate: ThreadgateAllowUISetting[]
+}
+
+/** Wait for the initial URI quote's author checks, unless it was removed. */
+export function canPublishInitialQuote(
+  thread: ThreadDraft,
+  initialQuoteUri: string | undefined,
+  resolvedQuote: ResolvedLink | undefined,
+  resolutionError: unknown,
+) {
+  if (
+    !initialQuoteUri ||
+    !thread.posts.some(post => post.embed.quote?.uri === initialQuoteUri)
+  ) {
+    return true
+  }
+  if (
+    resolutionError ||
+    resolvedQuote?.type !== 'record' ||
+    resolvedQuote.kind !== 'post'
+  ) {
+    return false
+  }
+  const viewer = resolvedQuote.view.author.viewer
+  return !viewer?.blocking && !viewer?.blockedBy && !viewer?.blockingByList
 }
 
 export type ComposerState = {

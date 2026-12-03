@@ -52,3 +52,6 @@ export const Sparkle_Stroke2_Corner0_Rounded = createSVG({
   viewBox: '0 0 24 24',
 })
 Sparkle_Stroke2_Corner0_Rounded.svgStrokeWidth = 2
+
+export const Sparkle_Stroke2_Corner0_Rounded_Filled =
+  Sparkle_Stroke2_Corner0_Rounded

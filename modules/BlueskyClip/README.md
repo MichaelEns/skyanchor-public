@@ -17,7 +17,8 @@ BlueskyClip provides a minimal, on-demand iOS app experience for viewing and joi
 
 The App Clip is a standalone iOS target with its own minimal Swift implementation:
 
-- **AppDelegate.swift**: Standard app delegate that sets up the view controller and handles URL routing (both direct URL opens and universal links)
+- **AppDelegate.swift**: Application entry point
+- **SceneDelegate.swift**: Creates the scene's window and view controller, and handles invocation URLs on cold and warm launches (both direct URL opens and universal links)
 - **ViewController.swift**: Main view controller that manages the WKWebView, detects starter pack URLs, and communicates with the web layer
 
 ### Communication Flow
@@ -45,16 +46,19 @@ Main app displays starter pack onboarding flow
 ### Key Implementation Details
 
 **URL Detection** (`isStarterPackUrl`):
+
 - Matches `bsky.app/start/*` and `bsky.app/starter-pack/*` paths (4 path components)
 - Matches short links `go.bsky.app/*` (2 path components)
 
 **WebView Communication** (`WKScriptMessageHandler`):
+
 - Listens for messages on the "onMessage" channel
 - Handles two action types:
   - `present`: Shows the App Store overlay using `SKOverlay`
   - `store`: Writes JSON data to shared UserDefaults with the specified key
 
 **Data Sharing**:
+
 - Uses UserDefaults suite `group.app.bsky` (App Group)
 - Primary key: `starterPackUri` - stores the starter pack URL
 - The main app reads this value on launch via `SharedPrefs.getString('starterPackUri')` (see `src/components/hooks/useStarterPackEntry.native.ts`)
@@ -75,10 +79,12 @@ The App Clip target is automatically configured via Expo config plugins located 
 ### Entitlements
 
 **Main App** (`app.entitlements`):
+
 - `com.apple.security.application-groups`: `group.app.bsky`
 - `com.apple.developer.associated-appclip-app-identifiers`: Links to the App Clip bundle ID
 
 **App Clip** (`BlueskyClip.entitlements`):
+
 - `com.apple.security.application-groups`: `group.app.bsky` (for data sharing)
 - `com.apple.developer.parent-application-identifiers`: Links to the main app bundle ID
 - `com.apple.developer.associated-domains`: Inherits from main app config (for universal links)
@@ -102,11 +108,13 @@ The App Clip target is automatically configured via Expo config plugins located 
 The main app detects App Clip-originated starter packs through `useStarterPackEntry` hook:
 
 **Native** (`src/components/hooks/useStarterPackEntry.native.ts`):
+
 - Reads `starterPackUri` from `SharedPrefs` (App Group)
 - Clears the value after reading to prevent re-use
 - Sets active starter pack in app state
 
 **Web** (`src/components/hooks/useStarterPackEntry.ts`):
+
 - Detects `?clip=true` URL parameter
 - Extracts starter pack URI from URL
 - Sets active starter pack with `isClip: true` flag
@@ -115,7 +123,8 @@ The main app detects App Clip-originated starter packs through `useStarterPackEn
 
 ```
 modules/BlueskyClip/
-├── AppDelegate.swift         # App lifecycle and URL handling
+├── AppDelegate.swift         # Application entry point
+├── SceneDelegate.swift       # Scene window and invocation URL handling
 ├── ViewController.swift      # WebView management and message handling
 └── Images.xcassets/          # App Clip icon assets
     ├── AppIcon.appiconset/

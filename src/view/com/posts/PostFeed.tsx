@@ -429,6 +429,7 @@ let PostFeed = ({
     if (
       !data?.pages[0] ||
       isFetching ||
+      (isEmpty && hasNextPage) ||
       !onHasNew ||
       !enabled ||
       disablePoll ||
@@ -1855,6 +1856,7 @@ let PostFeed = ({
         />
       )}
       <List
+        disableVirtualization={skyanchorEnabled}
         testID={testID ? `${testID}-flatlist` : undefined}
         ref={scrollElRef}
         data={feedItems}

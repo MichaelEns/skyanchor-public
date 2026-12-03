@@ -13,7 +13,7 @@ release ledger. The first public commit must be a clean, parentless sanitized
 snapshot with the owner's GitHub no-reply author and committer. Keep the private
 repository and its history unchanged. Preserve MIT, ASSETS, NOTICE and supplier
 licenses. The upstream pin is public provenance, not a private merge base.
-The official remote tag is `1.138.0` (release name `release1.138.0`); the pin
+The official remote tag is `1.139.0`; the pin
 is validated against the real public tag rather than inferring a tag name.
 
 For initial setup or reactivation, publication and activation must remain

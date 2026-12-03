@@ -11,29 +11,30 @@ import {cleanError} from '#/lib/strings/errors'
 import {ErrorMessage} from '#/view/com/util/error/ErrorMessage'
 import {List} from '#/view/com/util/List'
 import {NotFoundScreen} from '#/view/screens/NotFound'
-import {ActivityContentHider} from '#/screens/Atmosphere/ActivityTab/components/ActivityContentHider'
+import {ActivityContentHider} from '#/screens/Atmosphere/activity/components/ActivityContentHider'
 import {
   ActivityContentCard,
   ActivityWarning,
-} from '#/screens/Atmosphere/ActivityTab/components/ActivityRow'
+} from '#/screens/Atmosphere/activity/components/ActivityRow'
+import {parseActivityListUris} from '#/screens/Atmosphere/activity/links'
+import {getContentMetricContextProps} from '#/screens/Atmosphere/metrics/content'
 import {
   AtmosphereContentItem,
   AtmosphereMetricsScope,
   useLogContentImpression,
 } from '#/screens/Atmosphere/metrics/context'
 import {useLoadMetrics} from '#/screens/Atmosphere/metrics/useLoadMetrics'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {ListFooter} from '#/components/Lists'
 import {Loader} from '#/components/Loader'
 import {useAnalytics} from '#/analytics'
-import {parseActivityListUris} from './links'
 import {
   type ActivityListItem as Item,
   useActivityListQuery,
 } from './useActivityListQuery'
 
-/** What every activity in an actor group targets ("View all"), as cards. */
+/** What every activity in an actor group targets, as cards. */
 export function AtmosphereActivityListScreen({
   route: {
     params: {uris},
@@ -96,11 +97,9 @@ function ActivityListContent({uris}: {uris: AtUriString[]}) {
   const items = data?.pages.flat() ?? []
   const onItemSeen = useLogContentImpression(items, (item, position) => {
     if (!item.content || item.moderation.blur) return
-    return {
-      contentType: item.content.type,
-      contentId: item.content.view.uri,
+    return getContentMetricContextProps(item.content.type, item.content.view, {
       position,
-    }
+    })
   })
   const metrics = useLoadMetrics({
     hasData: !!data,
@@ -126,7 +125,6 @@ function ActivityListContent({uris}: {uris: AtUriString[]}) {
       <ErrorMessage
         message={l`Could not load activity. Please try again.`}
         onPressTryAgain={() => {
-          metrics.logRetry('initial')
           void refetch()
         }}
       />
@@ -155,27 +153,27 @@ function ActivityListContent({uris}: {uris: AtUriString[]}) {
           isFetchingNextPage={isFetchingNextPage}
           hasNextPage={hasNextPage}
           error={isError ? cleanError(error) : undefined}
-          onRetry={() => {
-            metrics.logRetry('pagination')
-            return fetchNextPage()
-          }}
+          onRetry={() => fetchNextPage()}
         />
       }
       sideBorders={false}
+      // The default of 21 keeps about 10 screens of heavy cards mounted each way.
+      windowSize={9}
     />
   )
 }
 
 function ActivityListItem({item, position}: {item: Item; position: number}) {
-  const t = useTheme()
   return (
-    <View style={[a.p_lg, a.border_b, t.atoms.border_contrast_low]}>
+    <View style={[a.px_lg, a.py_sm, position === 0 && a.pt_lg]}>
       {item.content ? (
         <ActivityContentHider moderation={item.moderation}>
           <AtmosphereContentItem
-            contentType={item.content.type}
-            contentId={item.content.view.uri}
-            position={position}>
+            item={getContentMetricContextProps(
+              item.content.type,
+              item.content.view,
+              {position},
+            )}>
             <ActivityContentCard content={item.content} />
           </AtmosphereContentItem>
         </ActivityContentHider>

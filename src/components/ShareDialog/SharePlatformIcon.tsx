@@ -2,9 +2,17 @@ import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
+import {type Props as SVGIconProps} from '#/components/icons/common'
+import {Image_Stroke2_Corner2_Rounded as ImageIcon} from '#/components/icons/Image'
 import {IS_IOS} from '#/env'
 import {getSharePlatform, type SharePlatformId} from './catalog'
 import {MailEnvelope, MessagesBubble} from './icons'
+
+export type BrandAppearance = {
+  icon: React.ComponentType<SVGIconProps>
+}
+
+export const INSTAGRAM_APPEARANCE: BrandAppearance = {icon: ImageIcon}
 
 export function useSharePlatformLabel(id: SharePlatformId): string {
   const {t: l} = useLingui()
@@ -30,10 +38,7 @@ export function useSharePlatformLabel(id: SharePlatformId): string {
   }
 }
 
-/**
- * Permitted Lucide symbols accompany the destination's adjacent text label,
- * rather than redistributing service trademarks.
- */
+/** Permitted symbols accompany destination labels instead of service marks. */
 export function SharePlatformIcon({
   id,
   size,
@@ -43,23 +48,39 @@ export function SharePlatformIcon({
   size: number
   pressed?: boolean
 }) {
-  const t = useTheme()
-  const Icon = id === 'email' || id === 'gmail' ? MailEnvelope : MessagesBubble
+  return (
+    <BrandIcon
+      appearance={{
+        icon: id === 'email' || id === 'gmail' ? MailEnvelope : MessagesBubble,
+      }}
+      gradientId={`share-platform-${id}`}
+      size={size}
+      pressed={pressed}
+    />
+  )
+}
 
+export function BrandIcon({
+  appearance: {icon: Icon},
+  size,
+  pressed = false,
+}: {
+  appearance: BrandAppearance
+  gradientId: string
+  size: number
+  pressed?: boolean
+}) {
+  const t = useTheme()
   return (
     <View
       style={[
         a.align_center,
         a.justify_center,
         a.rounded_full,
-        {
-          width: size,
-          height: size,
-          backgroundColor: t.palette.primary_500,
-          opacity: pressed ? 0.8 : 1,
-        },
+        t.atoms.bg_contrast_100,
+        {width: size, height: size, opacity: pressed ? 0.8 : 1},
       ]}>
-      <Icon width={size * 0.6} fill="#FFFFFF" />
+      <Icon width={size * 0.54} fill={t.palette.contrast_700} />
     </View>
   )
 }

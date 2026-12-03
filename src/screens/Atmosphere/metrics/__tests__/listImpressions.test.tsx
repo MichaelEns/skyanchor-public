@@ -3,15 +3,18 @@ import {I18nProvider} from '@lingui/react'
 import {act, render} from '@testing-library/react-native'
 
 import {AtmosphereActivityListScreen} from '#/screens/Atmosphere/ActivityList'
-import {ActivityTab} from '#/screens/Atmosphere/ActivityTab'
-import {AtmosphereDiscoverTab} from '#/screens/Atmosphere/DiscoverTab'
-import {AtmosphereMetricsScope} from '../context'
 
 const mockMetric = jest.fn()
 let mockFocused = true
 let mockSetFocused: React.Dispatch<React.SetStateAction<boolean>> | undefined
 let mockData: unknown[] = []
 
+jest.mock('#/state/session', () => ({
+  useSession: () => ({hasSession: false}),
+}))
+jest.mock('#/features/feedFeedback', () => ({
+  useFeedFeedbackCore: () => ({enabled: false, sendInteraction: () => {}}),
+}))
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
     metric: mockMetric,
@@ -36,9 +39,6 @@ jest.mock('#/components/Typography', () => ({
 }))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
 jest.mock('#/components/Lists', () => ({ListFooter: () => null}))
-jest.mock('#/screens/Atmosphere/components/AtmosphereNux', () => ({
-  AtmosphereNux: () => null,
-}))
 jest.mock('#/components/Layout', () => {
   const {View, Text} =
     jest.requireActual<typeof import('react-native')>('react-native')
@@ -63,37 +63,40 @@ jest.mock('#/view/com/util/List', () => ({
 jest.mock('#/screens/Atmosphere/metrics/useLoadMetrics', () => ({
   useLoadMetrics: () => ({
     logRefresh: () => {},
-    logRetry: () => {},
   }),
 }))
 jest.mock(
-  '#/screens/Atmosphere/ActivityTab/components/ActivityContentHider',
+  '#/screens/Atmosphere/activity/components/ActivityContentHider',
   () => ({
     ActivityContentHider: () => null,
   }),
 )
-jest.mock('#/screens/Atmosphere/ActivityTab/components/ActivityHeader', () => ({
+jest.mock('#/screens/Atmosphere/activity/components/ActivityHeader', () => ({
   ActivityHeader: () => null,
 }))
-jest.mock('#/screens/Atmosphere/ActivityTab/components/ActivityRow', () => ({
+jest.mock('#/screens/Atmosphere/activity/components/ActivityRow', () => ({
   ActivityRow: () => null,
   ActivityContentCard: () => null,
   ActivityWarning: () => null,
 }))
-jest.mock('#/screens/Atmosphere/ActivityTab/useActivityTimelineQuery', () => ({
-  useActivityTimelineQuery: () => ({data: {pages: [mockData]}}),
-}))
 jest.mock('#/screens/Atmosphere/ActivityList/useActivityListQuery', () => ({
   useActivityListQuery: () => ({data: {pages: [mockData]}}),
 }))
-jest.mock(
-  '#/screens/Atmosphere/DiscoverTab/useAtmosphereRecommendedActivityQuery',
-  () => ({
-    useAtmosphereRecommendedActivityQuery: () => ({data: {items: mockData}}),
-  }),
-)
 
-const content = {type: 'article', view: {uri: 'https://example.com/article'}}
+const AUTHOR = 'did:plc:6ayddqghxhciedbaofoxkcbs'
+const ARTICLE_URI = `at://${AUTHOR}/site.standard.document/3kdoc`
+const content = {
+  type: 'article',
+  view: {
+    uri: 'https://example.com/article',
+    associatedRefs: [{uri: ARTICLE_URI}],
+  },
+}
+const identity = {
+  uri: ARTICLE_URI,
+  collection: 'site.standard.document',
+  authorDid: AUTHOR,
+}
 const normal = {content, moderation: {}}
 const blurred = {content, moderation: {blur: true}}
 
@@ -102,88 +105,6 @@ beforeEach(() => {
   mockMetric.mockClear()
   mockFocused = true
   mockSetFocused = undefined
-})
-
-it('flushes Discover rows on activation, excluding blurred content', () => {
-  mockData = [blurred, normal]
-  const tree = (isActive: boolean) => (
-    <I18nProvider i18n={i18n}>
-      <AtmosphereMetricsScope tab="discover" surface="tab" isActive={isActive}>
-        <AtmosphereDiscoverTab />
-      </AtmosphereMetricsScope>
-    </I18nProvider>
-  )
-  const screen = render(tree(false))
-  const seen = screen.getByTestId('atmosphereDiscoverTab').props.onItemSeen as (
-    item: unknown,
-    index: number,
-  ) => void
-  act(() => {
-    seen(blurred, 0)
-    seen(normal, 1)
-    seen(normal, 1)
-  })
-  expect(mockMetric).not.toHaveBeenCalled()
-  screen.rerender(tree(true))
-  expect(mockMetric.mock.calls).toEqual([
-    [
-      'atmosphere:content:impression',
-      {
-        tab: 'discover',
-        surface: 'tab',
-        contentType: 'article',
-        contentId: content.view.uri,
-        position: 1,
-      },
-    ],
-  ])
-})
-
-it('flushes Following cards on activation without a second List callback', () => {
-  const warning = {kind: 'warning', key: 'warning'}
-  const hidden = {kind: 'card', key: 'hidden', ...blurred}
-  const card = {
-    kind: 'card',
-    key: 'card',
-    ...normal,
-    collection: 'site.standard.document',
-    grouping: 'single',
-  }
-  mockData = [warning, hidden, card]
-  const tree = (isActive: boolean) => (
-    <I18nProvider i18n={i18n}>
-      <AtmosphereMetricsScope tab="following" surface="tab" isActive={isActive}>
-        <ActivityTab />
-      </AtmosphereMetricsScope>
-    </I18nProvider>
-  )
-  const screen = render(tree(false))
-  const seen = screen.getByTestId('activityList').props.onItemSeen as (
-    item: unknown,
-    index: number,
-  ) => void
-  act(() => {
-    seen(warning, 0)
-    seen(hidden, 1)
-    seen(card, 2)
-    seen(card, 2)
-  })
-  expect(mockMetric).not.toHaveBeenCalled()
-  screen.rerender(tree(true))
-  expect(mockMetric.mock.calls).toEqual([
-    [
-      'atmosphere:content:impression',
-      {
-        tab: 'following',
-        surface: 'tab',
-        contentType: 'article',
-        contentId: content.view.uri,
-        position: 2,
-        collection: 'site.standard.document',
-        grouping: 'single',
-      },
-    ],
-  ])
 })
 
 it('logs activity list cards without a tab, excluding warnings and blur', () => {
@@ -216,8 +137,7 @@ it('logs activity list cards without a tab, excluding warnings and blur', () => 
       {
         tab: undefined,
         surface: 'activityList',
-        contentType: 'article',
-        contentId: content.view.uri,
+        ...identity,
         position: 2,
       },
     ],
