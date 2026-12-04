@@ -366,6 +366,16 @@ before return; deleted posts remain excluded and a failed batch rejects the
 window. This improves the saved-window phase of initial feed loading, not a
 claim that every startup bottleneck or a physical network delay is resolved.
 
+The new-content proof uses the existing wheel/touch reading helper when visiting
+every inserted row, reaching older pagination, and choosing its next source
+position. Those phases previously used passive `scrollIntoView`/`scrollTo`
+despite claiming natural reading. A full run returned to the retained post
+instead of leaving the first inserted row visible after nested Back and late
+layout. Input-owned movement now matches that phase's contract; every row's
+original viewport assertion, older-page growth, exact prefix/order, failure
+rollback and cancellation checks remain. The dedicated passive-movement,
+no-write, and correction contrasts are unchanged.
+
 The Following lower-left action is available at the top and while scrolled down even before
 discovery, matching the existing profile-feed control. The production
 `--new-content-only` proof fails its early visibility assertion on the

@@ -1423,18 +1423,35 @@ export async function verifyNewContent({
       // Prove natural upward reading reaches every inserted row and retains older pagination.
       for (let i = incoming.length - 1; i >= 0; i--) {
         const row = current.locator(`[data-skyanchor-key="${expectedNew[i]}"]`)
-        await row.scrollIntoViewIfNeeded()
+        await scrollReading(
+          current,
+          await row.evaluate(
+            node => node.getBoundingClientRect().top - innerHeight / 3,
+          ),
+        )
         await expect(row).toBeInViewport()
       }
-      await current.evaluate(() =>
-        window.scrollTo(0, document.documentElement.scrollHeight),
+      await scrollReading(
+        current,
+        await current.evaluate(
+          () => document.documentElement.scrollHeight - innerHeight - scrollY,
+        ),
       )
       await expect
         .poll(async () => (await snapshot()).keys.length)
         .toBeGreaterThan(afterLoading.keys.length)
-      await current
-        .locator(`[data-skyanchor-key="${before.place.anchor}"]`)
-        .scrollIntoViewIfNeeded()
+      report.newContentReading ??= []
+      report.newContentReading.push({
+        engine: index ? 'phone WebKit' : 'Chromium',
+        insertedRowsReadAndVerifiedVisible: incoming.length,
+        olderPaginationRows: (await snapshot()).keys.length,
+      })
+      await scrollReading(
+        current,
+        await current
+          .locator(`[data-skyanchor-key="${before.place.anchor}"]`)
+          .evaluate(node => node.getBoundingClientRect().top - innerHeight / 3),
+      )
       await current.waitForTimeout(350)
       const beforeUnavailable = await snapshot()
       controls.setTimeline(
