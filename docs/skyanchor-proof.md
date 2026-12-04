@@ -335,6 +335,19 @@ signal and body-completion traces now retain that pre-reload phase; the next
 complete focused run passed with no request/body errors. That focused pass is
 not a substitute for the new exact head's full local and hosted gates.
 
+The original main-phone automatic-save scenario also waits for Resume's final
+cloud verification before beginning ordinary post-Resume reading. The restored
+result is published before that request completes; two RAFs are not a network
+completion barrier. A held 800 ms real GET proves that the result can be visible
+while Save remains disabled. The fixture then waits for enabled Save, closes
+the panel, and retains the original no-receiving-write, 55-pixel reading input,
+strictly newer D1 revision, exact state, and five-second assertions. Bounded
+input/capture/local-state diagnostics remain on failure. This does not claim
+the precise natural cause of the earlier hosted missing-revision failure was
+independently established. Separate overlapping-check and pending-input proofs
+remain unchanged. `--phone-resume-save-only` retains the entire preceding setup
+and exposes this same main-phone phase without the later scenarios.
+
 Saved-window loading tests hold actual source revalidation promises. The
 unchanged implementation starts one 25-post request; the optimized
 implementation starts three, never more, and completes a 90-post window in
