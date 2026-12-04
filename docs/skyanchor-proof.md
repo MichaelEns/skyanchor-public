@@ -321,6 +321,19 @@ two actual RAF boundaries before rechecking every request and response parse.
 Request phase/completion timestamps and the actual reload-start boundary are
 retained on success as well as failure. The no-abort/no-parse-error assertion,
 original timeouts and all local/cloud/history preservation checks remain.
+The three-profile fixture also explicitly foregrounds C and drains its actual
+foreground request/body before its next explicit Check/Resume action. A held
+800 ms read exercises that activation boundary. Hosted evidence caught a C
+GET returning headers then aborting while the fixture was advancing from B's
+historical reload; B's own reload readiness was already satisfied. This does
+not independently identify the natural abort's exact cause. Passive client
+signal-abort attribution and action labels are retained, and all aborted
+requests/body errors remain fatal rather than filtered or accepted.
+A focused attribution attempt also caught a B verification read aborting before
+its later reload. Its exact natural cause is not represented as fixed. Client
+signal and body-completion traces now retain that pre-reload phase; the next
+complete focused run passed with no request/body errors. That focused pass is
+not a substitute for the new exact head's full local and hosted gates.
 
 Saved-window loading tests hold actual source revalidation promises. The
 unchanged implementation starts one 25-post request; the optimized
