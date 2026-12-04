@@ -114,6 +114,16 @@ are not accepted or filtered. Request phase/completion and navigation-start
 receipts support attribution if it fails. `--startup-only` and
 `--startup-cached-adult-only` are focused browser selectors, not replacements
 for the complete release gate.
+The recovered-region case returns from Moderation through its actual Go back
+control (with the existing Home fallback) and verifies that the document remains
+unchanged. Its initial cold
+startup, unknown-region restriction, regional retry, exact saved position and
+cloud/error assertions remain required. An earlier failure had no pending
+timeline request at cleanup navigation, then started two timeline reads after
+the additional hard boot and aborted the first. The exact cancellation cause
+is not independently established. Native Home cleanup avoids introducing that
+extra cold-start/persistence interleaving into this already-recovered-region
+phase; aborted requests remain fatal, not filtered or accepted.
 The December 2 supplier check retains two additional tar findings: unchecked
 symlink-target depth can allocate quadratic parent-prefix memory, and compressed
 input/zero-size entries can queue without effective backpressure. The actual

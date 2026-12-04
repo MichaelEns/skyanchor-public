@@ -585,7 +585,26 @@ export async function verifyStartup({
             item => !item.finished && !item.failed,
           ),
         })
-        await current.goto(origin + '/')
+        const documentTimeOrigin = await current.evaluate(
+          () => performance.timeOrigin,
+        )
+        const back = current.getByRole('button', {
+          name: 'Go back',
+          exact: true,
+        })
+        if (phone) await back.tap()
+        else await back.click()
+        assert.equal(
+          await current.evaluate(() => performance.timeOrigin),
+          documentTimeOrigin,
+          'Recovered-region cleanup uses native Back/Home without another cold boot',
+        )
+        transitions.push({
+          phase,
+          event: 'same-document-home',
+          time: Date.now(),
+          documentTimeOrigin,
+        })
       }
       await current.getByTestId('HomeScreen').waitFor({timeout: 20_000})
       await current.getByTestId('skyanchor-reading-button').waitFor()
