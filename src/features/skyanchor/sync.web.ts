@@ -1,6 +1,11 @@
 import {withRequestDeadline} from '#/lib/async/requestDeadline'
 import {type SessionAccount} from '#/state/session'
-import {invalidateReadingAccount, RETURN_PREFIX, STORAGE_PREFIX} from './domain'
+import {
+  invalidateReadingAccount,
+  JUMP_RETURN_PREFIX,
+  RETURN_PREFIX,
+  STORAGE_PREFIX,
+} from './domain'
 
 const accountRefreshes = new Map<string, Promise<SessionAccount | undefined>>()
 export function refreshSyncAccount(
@@ -97,6 +102,7 @@ export function clearReadingAccount(did: string, revokeSession = true) {
   invalidateReadingAccount(did)
   localStorage.removeItem(STORAGE_PREFIX + did)
   localStorage.removeItem(RETURN_PREFIX + did)
+  localStorage.removeItem(JUMP_RETURN_PREFIX + did)
   localStorage.removeItem('skyanchor:sync-enabled:' + did)
   localStorage.removeItem('skyanchor:revision:' + did)
   localStorage.removeItem('skyanchor:historic-local:' + did)
@@ -105,6 +111,7 @@ export function clearReadingAccount(did: string, revokeSession = true) {
       [
         STORAGE_PREFIX,
         RETURN_PREFIX,
+        JUMP_RETURN_PREFIX,
         'skyanchor:revision:',
         'skyanchor:historic-local:',
       ].some(prefix => key.startsWith(prefix + did + ':author|'))

@@ -17,6 +17,7 @@ import {verifyLocalSaving} from './local-save.mjs'
 import {verifyPhoneSearch} from './phone-search.mjs'
 import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
+import {verifyJumpUndo} from './jump-undo.mjs'
 import {
   verifyAutomaticSource,
   verifyHandoff,
@@ -1456,6 +1457,28 @@ async function runBrowserProof() {
   }
   await signIn(page, 'fixture@example.test', 'open')
   await signIn(phonePage, 'reader.test')
+  if (process.argv.includes('--viewport-only')) {
+    await verifyViewport({page: phonePage, report})
+    assert.deepEqual(unexpected, [])
+    assert.deepEqual(errors, [])
+    report.passed = true
+    return
+  }
+  if (process.argv.includes('--jump-undo-only')) {
+    await verifyJumpUndo({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+      installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--new-content-only')) {
     await verifyNewContent({
       desktopBrowser,
@@ -1960,6 +1983,42 @@ async function runBrowserProof() {
     await expect(
       phonePage.getByTestId('skyanchor-reading-button'),
     ).toHaveAccessibleName(/Reading place: Other device place available/)
+    await readingPanel(phonePage)
+    await expect(
+      phonePage.getByRole('button', {name: 'Save my place', exact: true}),
+    ).toBeEnabled()
+    await closeReadingPanel(phonePage)
+    const phoneResumeCookie = (await phone.cookies(origin)).find(
+      cookie => cookie.name === '__Host-skyanchor',
+    )
+    assert.ok(phoneResumeCookie)
+    const resumeVerification = holdApi('GET', {
+      cookie: phoneResumeCookie.name + '=' + phoneResumeCookie.value,
+      scenario: 'phone-post-resume-verification',
+    })
+    await phonePage.evaluate(() => {
+      window.fixturePhoneSaveEvents = []
+      const observe = event => {
+        window.fixturePhoneSaveEvents.push({
+          type: event.type,
+          at: performance.now(),
+          y: scrollY,
+          ...(event.type === 'skyanchor-place'
+            ? {
+                intentional: event.detail.intentional,
+                place: event.detail.place,
+              }
+            : {}),
+        })
+        if (window.fixturePhoneSaveEvents.length > 100)
+          window.fixturePhoneSaveEvents.shift()
+      }
+      const events = ['touchstart', 'touchend', 'scroll', 'skyanchor-place']
+      for (const event of events) window.addEventListener(event, observe)
+      window.fixtureStopPhoneSaveEvents = () => {
+        for (const event of events) window.removeEventListener(event, observe)
+      }
+    })
     await readingAction(phonePage, 'Resume other device')
     report.remoteResumeGeometry = await phonePage.evaluate(
       ({did, target}) => ({
@@ -2007,6 +2066,33 @@ async function runBrowserProof() {
         )
       })
       .toBeLessThanOrEqual(2)
+    await expect.poll(() => !!resumeVerification.request).toBe(true)
+    await readingPanel(phonePage)
+    const phoneSaveButton = phonePage.getByRole('button', {
+      name: 'Save my place',
+      exact: true,
+    })
+    await expect(phoneSaveButton).toBeDisabled()
+    const beforePhoneReading = await cloudPlace()
+    await phonePage.waitForTimeout(800)
+    report.phonePostResumeReadiness = {
+      oldResultMilestoneStillBusy: await phoneSaveButton.isDisabled(),
+      heldVerificationMilliseconds:
+        Date.now() - resumeVerification.request.wallTime,
+      cloudRevisionBeforeReading: beforePhoneReading.revision,
+    }
+    assert.equal(
+      report.phonePostResumeReadiness.oldResultMilestoneStillBusy,
+      true,
+    )
+    resumeVerification.release()
+    await expect(phoneSaveButton).toBeEnabled()
+    await closeReadingPanel(phonePage)
+    assert.deepEqual(
+      await cloudPlace(),
+      beforePhoneReading,
+      'Finishing Resume verification cannot share a receiving place',
+    )
     const previousRevision = (await cloudPlace()).revision
     await phonePage.evaluate(
       () =>
@@ -2015,9 +2101,38 @@ async function runBrowserProof() {
         ),
     )
     await scrollReading(phonePage, 55)
-    await expect
-      .poll(async () => (await cloudPlace()).revision)
-      .toBeGreaterThan(previousRevision)
+    try {
+      await expect
+        .poll(async () => (await cloudPlace()).revision)
+        .toBeGreaterThan(previousRevision)
+    } catch (error) {
+      report.phoneAutomaticSaveFailure = await phonePage.evaluate(
+        did => ({
+          events: window.fixturePhoneSaveEvents,
+          y: scrollY,
+          visibility: document.visibilityState,
+          local: JSON.parse(
+            localStorage.getItem('skyanchor:following:v1:' + did),
+          )?.place,
+          revision: localStorage.getItem('skyanchor:revision:' + did),
+          historic: localStorage.getItem('skyanchor:historic-local:' + did),
+          indicator: document
+            .querySelector('[data-testid="skyanchor-reading-button"]')
+            ?.getAttribute('aria-label'),
+          sourceState: document.querySelector(
+            '[data-testid="skyanchor-source-state"]',
+          )?.textContent,
+        }),
+        didA,
+      )
+      console.error(
+        'Phone automatic-save failure:',
+        JSON.stringify(report.phoneAutomaticSaveFailure),
+      )
+      throw error
+    } finally {
+      await phonePage.evaluate(() => window.fixtureStopPhoneSaveEvents())
+    }
     const phoneAutomatic = await phonePage.evaluate(
       did =>
         JSON.parse(localStorage.getItem('skyanchor:following:v1:' + did)).place,
@@ -2028,6 +2143,15 @@ async function runBrowserProof() {
       phoneAutomatic,
       'Actual phone movement automatically reaches D1 without Save',
     )
+    report.phonePostResumeReadiness.cloudRevisionAfterReading = (
+      await cloudPlace()
+    ).revision
+    if (process.argv.includes('--phone-resume-save-only')) {
+      assert.deepEqual(errors, [])
+      assert.deepEqual(unexpected, [])
+      report.passed = true
+      return
+    }
     await readingAction(page, 'Check other device')
     await expect(
       page.getByRole('button', {name: 'Resume other device', exact: true}),
@@ -2597,6 +2721,16 @@ async function runBrowserProof() {
     holdApi,
   })
   await verifyScrollInput({phoneBrowser, mockUpstream, signIn, worker, report})
+  await verifyJumpUndo({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    entries,
+    installViewportFixture,
+  })
   await verifyNewContent({
     desktopBrowser,
     phoneBrowser,

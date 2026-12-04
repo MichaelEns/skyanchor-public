@@ -1,5 +1,23 @@
 # Verification
 
+`pnpm skyanchor:e2e --jump-undo-only` exercises instantaneous and animated
+browser-owned jumps to the top in Chromium and phone-sized WebKit. It records
+the actual pre-jump occurrence/offset, requires visible Undo, tests cold reopen
+and dismissed-notice recovery through Reading place, and restores within two
+CSS pixels. A separately seeded legacy Return comes from a real saved window
+and must remain byte-identical; cloud rows, history, clock and private write
+counts cannot change. The same proof runs in the full browser gate.
+Owning hook tests reproduce missing instant/animated/Home-key recovery on the
+released hook, including current DOM versus a pending capture, while explicit
+correction must not create another checkpoint. Domain and account-removal
+tests cover independent bounded storage and cleanup. This is equivalent
+browser-event coverage, not a physical status-bar tap reproduction.
+The notice uses the floating actions' measured-footer/minimal-shell transform
+on its actual fixed hit-tested container, rather than a capped footer estimate.
+With a 92-pixel footer, the earlier estimate let the persistent card intercept
+the original Compose tap in the viewport proof. Both that native-tap assertion
+and new notice/action clearance and hit-target assertions remain required.
+
 `pnpm skyanchor:e2e --restored-history-only` creates a real shared page-end
 checkpoint, adds 330 newer synthetic occurrences, and resumes it in fresh
 Chromium and phone-sized WebKit profiles. The target must have an older neighbor,
@@ -96,6 +114,16 @@ are not accepted or filtered. Request phase/completion and navigation-start
 receipts support attribution if it fails. `--startup-only` and
 `--startup-cached-adult-only` are focused browser selectors, not replacements
 for the complete release gate.
+The recovered-region case returns from Moderation through its actual Go back
+control (with the existing Home fallback) and verifies that the document remains
+unchanged. Its initial cold
+startup, unknown-region restriction, regional retry, exact saved position and
+cloud/error assertions remain required. An earlier failure had no pending
+timeline request at cleanup navigation, then started two timeline reads after
+the additional hard boot and aborted the first. The exact cancellation cause
+is not independently established. Native Home cleanup avoids introducing that
+extra cold-start/persistence interleaving into this already-recovered-region
+phase; aborted requests remain fatal, not filtered or accepted.
 The December 2 supplier check retains two additional tar findings: unchecked
 symlink-target depth can allocate quadratic parent-prefix memory, and compressed
 input/zero-size entries can queue without effective backpressure. The actual
@@ -303,6 +331,32 @@ two actual RAF boundaries before rechecking every request and response parse.
 Request phase/completion timestamps and the actual reload-start boundary are
 retained on success as well as failure. The no-abort/no-parse-error assertion,
 original timeouts and all local/cloud/history preservation checks remain.
+The three-profile fixture also explicitly foregrounds C and drains its actual
+foreground request/body before its next explicit Check/Resume action. A held
+800 ms read exercises that activation boundary. Hosted evidence caught a C
+GET returning headers then aborting while the fixture was advancing from B's
+historical reload; B's own reload readiness was already satisfied. This does
+not independently identify the natural abort's exact cause. Passive client
+signal-abort attribution and action labels are retained, and all aborted
+requests/body errors remain fatal rather than filtered or accepted.
+A focused attribution attempt also caught a B verification read aborting before
+its later reload. Its exact natural cause is not represented as fixed. Client
+signal and body-completion traces now retain that pre-reload phase; the next
+complete focused run passed with no request/body errors. That focused pass is
+not a substitute for the new exact head's full local and hosted gates.
+
+The original main-phone automatic-save scenario also waits for Resume's final
+cloud verification before beginning ordinary post-Resume reading. The restored
+result is published before that request completes; two RAFs are not a network
+completion barrier. A held 800 ms real GET proves that the result can be visible
+while Save remains disabled. The fixture then waits for enabled Save, closes
+the panel, and retains the original no-receiving-write, 55-pixel reading input,
+strictly newer D1 revision, exact state, and five-second assertions. Bounded
+input/capture/local-state diagnostics remain on failure. This does not claim
+the precise natural cause of the earlier hosted missing-revision failure was
+independently established. Separate overlapping-check and pending-input proofs
+remain unchanged. `--phone-resume-save-only` retains the entire preceding setup
+and exposes this same main-phone phase without the later scenarios.
 
 Saved-window loading tests hold actual source revalidation promises. The
 unchanged implementation starts one 25-post request; the optimized
@@ -311,6 +365,16 @@ two network dependency rounds rather than four. Every batch must succeed
 before return; deleted posts remain excluded and a failed batch rejects the
 window. This improves the saved-window phase of initial feed loading, not a
 claim that every startup bottleneck or a physical network delay is resolved.
+
+The new-content proof uses the existing wheel/touch reading helper when visiting
+every inserted row, reaching older pagination, and choosing its next source
+position. Those phases previously used passive `scrollIntoView`/`scrollTo`
+despite claiming natural reading. A full run returned to the retained post
+instead of leaving the first inserted row visible after nested Back and late
+layout. Input-owned movement now matches that phase's contract; every row's
+original viewport assertion, older-page growth, exact prefix/order, failure
+rollback and cancellation checks remain. The dedicated passive-movement,
+no-write, and correction contrasts are unchanged.
 
 The Following lower-left action is available at the top and while scrolled down even before
 discovery, matching the existing profile-feed control. The production

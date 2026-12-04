@@ -101,6 +101,15 @@ Existing Return and the original local window are not consumed by a failed
 Resume. Successful exact placement must settle and persist locally before
 revision acceptance. Resume does not upload the fetched place; a fresh remote
 check gates subsequent automatic saves, preserving newer source revisions.
+Large upward jumps that reach the top preserve their starting occurrence in a
+separate account/feed-scoped local Undo checkpoint. This includes browser-owned
+scroll-to-top movements that bypass application controls. Undo is offered
+visibly and remains in Reading place after dismissal or cold reopen; the
+existing intentional Return is not overwritten. Recovery uses current
+post/moderation revalidation and exact bounded placement before consuming that
+checkpoint. It neither restores excluded content nor grants cloud-sharing
+intent. This protects the reproduced scroll sequence, not every possible
+browser gesture or a claim about a physical iPhone's precise trigger.
 Private sync requests/session exchange have 15-second network deadlines;
 the complete connect/renew operation has a 20-second deadline.
 Foreground web SDK token renewal (including regional accounts first signed in

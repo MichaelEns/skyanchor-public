@@ -27,6 +27,7 @@ export function useReadingPlace({
   headerOffset,
   keys,
   save,
+  onJump,
 }: {
   did: string | undefined
   feed?: ReadingFeed
@@ -35,6 +36,7 @@ export function useReadingPlace({
   headerOffset: number
   keys: string[]
   save: (place: ReadingPlace) => void
+  onJump?: (place: ReadingPlace) => void
 }) {
   const {t: l} = useLingui()
   const route = useRoute()
@@ -54,6 +56,10 @@ export function useReadingPlace({
     undefined,
   )
   const intentEpoch = useRef(0)
+  const lastScrollY = useRef(0)
+  const jumpStart = useRef<
+    {place: ReadingPlace; y: number; at: number} | undefined
+  >(undefined)
   const correctedScrollY = useRef<number | undefined>(undefined)
   const capturePaused = useRef(false)
   const localSaveFailed = useRef(false)
@@ -70,6 +76,7 @@ export function useReadingPlace({
     clearTimeout(intentTimer.current)
     userScrollUntil.current = 0
     scrollContact.current = undefined
+    jumpStart.current = undefined
     if (!Number.isFinite(panningUntil.current)) panningUntil.current = 0
   }
   function clearScrollIntent() {
@@ -99,6 +106,7 @@ export function useReadingPlace({
     activated.current = false
     leaving.current = false
     localSaveFailed.current = false
+    lastScrollY.current = 0
     clearScrollIntent()
   }
   useLayoutEffect(() => {
@@ -114,8 +122,8 @@ export function useReadingPlace({
   }, [did, feed, enabled])
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
-  const latest = useRef({keys, save, headerOffset, enabled})
-  latest.current = {keys, save, headerOffset, enabled}
+  const latest = useRef({keys, save, headerOffset, enabled, onJump})
+  latest.current = {keys, save, headerOffset, enabled, onJump}
   const keySignature = keys.join('\n')
   const getRoot = () =>
     document.querySelector<HTMLElement>(
@@ -328,7 +336,16 @@ export function useReadingPlace({
   useEffect(() => {
     if (!enabled || !did) return
     let frame = 0
+    lastScrollY.current = window.scrollY
+    const rememberJumpStart = () => {
+      const place = snapshot()
+      jumpStart.current = place
+        ? {place, y: window.scrollY, at: Date.now()}
+        : undefined
+    }
     const onScroll = () => {
+      const previousY = lastScrollY.current
+      lastScrollY.current = window.scrollY
       if (leaving.current) return
       if (window.scrollY === correctedScrollY.current) return
       if (switching.current) {
@@ -338,6 +355,35 @@ export function useReadingPlace({
       if (correcting.current) {
         cancelAnimationFrame(correctionFrame.current)
         correcting.current = false
+      }
+      if (
+        isElastic() ||
+        window.scrollY > previousY ||
+        (jumpStart.current && Date.now() - jumpStart.current.at > 250)
+      )
+        jumpStart.current = undefined
+      if (
+        !isElastic() &&
+        window.scrollY < previousY &&
+        !jumpStart.current &&
+        desired.current
+      )
+        jumpStart.current = {
+          place: desired.current,
+          y: previousY,
+          at: Date.now(),
+        }
+      const jump = jumpStart.current
+      if (jump) {
+        jump.at = Date.now()
+        if (
+          window.scrollY <= READING_POSITION_TOLERANCE &&
+          jump.y - window.scrollY >=
+            (window.visualViewport?.height ?? window.innerHeight)
+        ) {
+          jumpStart.current = undefined
+          latest.current.onJump?.(jump.place)
+        }
       }
       correctedScrollY.current = undefined
       capturePaused.current = false
@@ -371,6 +417,7 @@ export function useReadingPlace({
     }
     window.addEventListener('scroll', onScroll, {passive: true})
     const onPanStart = () => {
+      rememberJumpStart()
       departures.delete(entry)
       scrollContact.current = 'touch'
       continueScrollIntent()
@@ -386,6 +433,7 @@ export function useReadingPlace({
       panningUntil.current = Date.now() + 150
     }
     const onWheel = () => {
+      if (Date.now() >= userScrollUntil.current) rememberJumpStart()
       departures.delete(entry)
       continueScrollIntent()
       leaving.current = false
@@ -418,8 +466,10 @@ export function useReadingPlace({
               'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
             ))
         )
-      )
+      ) {
+        if (event.key === 'Home') rememberJumpStart()
         onWheel()
+      }
     }
     window.addEventListener('keydown', onKey)
     const onPointerDown = (event: PointerEvent) => {

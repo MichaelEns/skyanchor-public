@@ -14,6 +14,7 @@ function readingFixture({
   initialPlace,
   quantizedScroll = false,
   clampedScroll = false,
+  scrollY = 1000,
 } = {}) {
   const frames = []
   let nextFrame = 0
@@ -21,6 +22,7 @@ function readingFixture({
   const events = new Map()
   const saved = []
   const dispatched = []
+  const jumps = []
   const effects = []
   const layoutEffects = []
   let effectIndex = 0
@@ -68,7 +70,7 @@ function readingFixture({
     },
   }
   const window = {
-    scrollY: 1000,
+    scrollY,
     innerHeight: 844,
     innerWidth: 1280,
     visualViewport: {offsetTop: 0, height: 844},
@@ -237,6 +239,7 @@ function readingFixture({
       if (saveFailure) throw new Error('Fixture quota failure')
       saved.push(JSON.parse(JSON.stringify(place)))
     },
+    onJump: place => jumps.push(JSON.parse(JSON.stringify(place))),
   }
   function renderHook(overrides = {}) {
     if (overrides.routeKey) routeKey = overrides.routeKey
@@ -257,6 +260,7 @@ function readingFixture({
     frames,
     saved,
     dispatched,
+    jumps,
     keyTarget: (interactive, editable) =>
       new FixtureElement(interactive, editable),
     advance(milliseconds) {
@@ -352,6 +356,55 @@ function readingFixture({
 }
 
 const targetPlace = {version: 1, anchor: 'target', offset: -42, neighbors: []}
+
+test('A browser-owned jump to the top retains the exact pre-jump occurrence without sharing intent', () => {
+  const fixture = readingFixture()
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.scrollBy(-1000)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [before])
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.cleanup()
+})
+
+test('An animated browser top jump retains its starting place rather than an intermediate scroll frame', () => {
+  const fixture = readingFixture({scrollY: 4000})
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  for (let frame = 0; frame < 10; frame++) {
+    fixture.scrollBy(-400)
+    fixture.flush()
+    fixture.advance(16)
+  }
+  assert.deepEqual(fixture.jumps, [before])
+  fixture.cleanup()
+})
+
+test('Home-key jump recovery uses the current DOM before an older queued reading capture', () => {
+  const fixture = readingFixture()
+  fixture.move(50)
+  fixture.hook.capture()
+  fixture.move(37)
+  const before = JSON.parse(JSON.stringify(fixture.hook.snapshot()))
+  fixture.events.get('keydown')({key: 'Home'})
+  fixture.scrollBy(-1000)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [before])
+  fixture.cleanup()
+})
+
+test('An explicit correction to the top must not create another jump checkpoint', async () => {
+  const fixture = readingFixture()
+  fixture.hook.capture()
+  const placement = fixture.hook.setTarget({...targetPlace, offset: 862})
+  fixture.frames.shift()()
+  fixture.events.get('scroll')()
+  fixture.flush()
+  await placement
+  assert.deepEqual(fixture.jumps, [])
+  fixture.cleanup()
+})
 
 test('Viewport resize drains the queued local reading capture before correcting the previous place', () => {
   for (const owned of [false, true]) {

@@ -210,6 +210,7 @@ export async function verifyDeviceCheckpoints({
   const requests = new Map(),
     profileIds = new Map()
   const documentTransitions = []
+  const clientSnapshots = []
   let checkpointPhase = 'setup'
   let sourceHold
   const writeCount = page =>
@@ -249,6 +250,69 @@ export async function verifyDeviceCheckpoints({
       serviceWorkers: 'block',
     })
     contexts.push(context)
+    await context.addInitScript(() => {
+      const original = window.fetch
+      window.fixtureCheckpointClientRequests = []
+      window.fetch = function (...args) {
+        const [input, init] = args
+        const url = new URL(
+          input instanceof Request ? input.url : String(input),
+          location.href,
+        )
+        if (url.pathname !== '/api/skyanchor/place')
+          return Reflect.apply(original, this, args)
+        const record = {
+          started: Date.now(),
+          action: window.fixtureCheckpointAction,
+          method:
+            init?.method ?? (input instanceof Request ? input.method : 'GET'),
+          visibility: document.visibilityState,
+        }
+        window.fixtureCheckpointClientRequests.push(record)
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            record.aborted = Date.now()
+            record.abortName = init.signal.reason?.name
+            record.abortMessage = init.signal.reason?.message
+            record.abortStack = new Error('Checkpoint abort attribution').stack
+          },
+          {once: true},
+        )
+        const result = Reflect.apply(original, this, args)
+        void result.then(
+          response => {
+            record.headers = Date.now()
+            const body = response.body
+            if (body) {
+              const getReader = body.getReader
+              body.getReader = function (...options) {
+                const reader = Reflect.apply(getReader, this, options)
+                const read = reader.read
+                reader.read = function (...args) {
+                  const pending = Reflect.apply(read, this, args)
+                  void pending.then(
+                    result => {
+                      if (result.done) record.bodyDone = Date.now()
+                    },
+                    error => {
+                      record.bodyError = error.message
+                    },
+                  )
+                  return pending
+                }
+                return reader
+              }
+            }
+          },
+          error => {
+            record.rejected = Date.now()
+            record.error = error.message
+          },
+        )
+        return result
+      }
+    })
     const controls = await mockUpstream(context, did)
     controls.setTimeline(scenarioTimeline)
     const page = await context.newPage()
@@ -341,6 +405,36 @@ export async function verifyDeviceCheckpoints({
     ).toBeEnabled()
     await expect.poll(() => pendingRequests(page).length).toBe(0)
     return (await cloud()).place
+  }
+  async function activateCheckpointReader(page, action) {
+    await page.evaluate(action => {
+      window.fixtureCheckpointAction = action
+    }, action)
+    await page.bringToFront()
+    await readingPanel(page)
+    await page.evaluate(() => {
+      dispatchEvent(new Event('focus'))
+      return new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      )
+    })
+    await expect(
+      page.getByRole('button', {name: 'Save my place', exact: true}),
+    ).toBeEnabled()
+    await page.evaluate(
+      () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    )
+    await expect.poll(() => pendingRequests(page).length).toBe(0)
+    documentTransitions.push({
+      operation: 'activation-ready',
+      action,
+      profile: profileIds.get(page),
+      time: Date.now(),
+      pending: pendingRequests(page).map(item => ({...item})),
+    })
   }
   async function phoneCheckpoint(page, distance) {
     await scrollReading(page, distance)
@@ -686,6 +780,11 @@ export async function verifyDeviceCheckpoints({
     )
     await expect.poll(() => pendingRequests(b).length).toBe(0)
     checkpointPhase = 'historical-reload'
+    clientSnapshots.push({
+      profile: bId,
+      phase: 'before-historical-reload',
+      requests: await b.evaluate(() => window.fixtureCheckpointClientRequests),
+    })
     documentTransitions.push({
       operation: 'reload-start',
       profile: bId,
@@ -722,6 +821,18 @@ export async function verifyDeviceCheckpoints({
     const originalSharedUri = chosenSharedUri.replace(did, originalAuthor)
     const originalSharedRecord = cControls.sharedRecordState(originalSharedUri)
     const cResponsesBefore = cControls.revalidationResponses.length
+    let cActivationRead = false
+    const delayedCActivation = async route => {
+      if (route.request().method() !== 'GET' || cActivationRead)
+        return route.fallback()
+      cActivationRead = true
+      await new Promise(resolve => setTimeout(resolve, 800))
+      return route.fallback()
+    }
+    await c.context().route('**/api/skyanchor/place', delayedCActivation)
+    await activateCheckpointReader(c, 'c-after-b-historical-reload')
+    assert.equal(cActivationRead, true)
+    await c.context().unroute('**/api/skyanchor/place', delayedCActivation)
     await readingAction(c, 'Check other device')
     await readingAction(c, 'Resume other device')
     await expect(c.getByTestId('skyanchor-resume-result')).toContainText(
@@ -778,6 +889,7 @@ export async function verifyDeviceCheckpoints({
       null,
     )
     // A tombstone after a list read must reject the cached save before movement.
+    await activateCheckpointReader(c, 'c-before-shared-deletion')
     await readingAction(c, 'Check other device')
     await readingAction(c, 'Resume other device')
     await expect(c.getByTestId('skyanchor-resume-result')).toContainText(
@@ -808,18 +920,31 @@ export async function verifyDeviceCheckpoints({
     assert.deepEqual(await cloud(), deleted)
     assert.equal((await history(aId)).length, 0)
     assert.ok(chosen.revision < chosenCurrent.revision)
+    const clientRequests = [
+      ...clientSnapshots,
+      ...(await Promise.all(
+        [a, b, c].map(async page => ({
+          profile: profileIds.get(page),
+          requests: await page.evaluate(
+            () => window.fixtureCheckpointClientRequests,
+          ),
+        })),
+      )),
+    ]
     if (errors.length)
       console.error(
         'Checkpoint synthetic boundary evidence:',
         JSON.stringify({
           requests: [...requests.values()],
           documentTransitions,
+          clientRequests,
           errors,
         }),
       )
     assert.deepEqual(errors, [])
     report.deviceCheckpoints = {
       profiles: 3,
+      clientRequests,
       retained: 3,
       labels,
       placementError: error,

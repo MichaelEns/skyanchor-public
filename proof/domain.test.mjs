@@ -9,6 +9,7 @@ import {
   saveSnapshot,
   STORAGE_PREFIX,
   RETURN_PREFIX,
+  JUMP_RETURN_PREFIX,
   readReturnCheckpoint,
   saveReturnCheckpoint,
   ReadingCapacityError,
@@ -314,6 +315,50 @@ test('Return checkpoint is independent, account-scoped, migrates legacy snapshot
   )
   values.set(RETURN_PREFIX + 'a', '{bad')
   assert.throws(() => readReturnCheckpoint(storage, 'a'))
+})
+test('Jump recovery persists independently without replacing an earlier Return, another feed or account', () => {
+  const values = new Map()
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  }
+  const original = {
+    place: {version: 1, anchor: occurrenceKey(uri), offset: -82, neighbors: []},
+    feed: [],
+  }
+  const jump = {...original, place: {...original.place, offset: -123}}
+  saveReturnCheckpoint(storage, 'owner', original)
+  const before = values.get(RETURN_PREFIX + 'owner')
+  saveReturnCheckpoint(storage, 'owner', jump, 'following', JUMP_RETURN_PREFIX)
+  assert.deepEqual(
+    readReturnCheckpoint(storage, 'owner', 'following', JUMP_RETURN_PREFIX),
+    jump,
+  )
+  assert.equal(values.get(RETURN_PREFIX + 'owner'), before)
+  assert.equal(
+    readReturnCheckpoint(storage, 'other', 'following', JUMP_RETURN_PREFIX),
+    undefined,
+  )
+  assert.equal(
+    readReturnCheckpoint(
+      storage,
+      'owner',
+      'author|did:plc:aaaaaaaaaaaaaaaaaaaaaaaa|posts_with_replies',
+      JUMP_RETURN_PREFIX,
+    ),
+    undefined,
+  )
+  assert.throws(() =>
+    saveReturnCheckpoint(
+      storage,
+      'owner',
+      {...jump, feed: Array(91).fill({})},
+      'following',
+      JUMP_RETURN_PREFIX,
+    ),
+  )
+  values.delete(JUMP_RETURN_PREFIX + 'owner')
+  assert.deepEqual(readReturnCheckpoint(storage, 'owner'), original)
 })
 test('Cold durable storage is per DID, bounded, rejects malformed data and preserves offset plus neighbors', () => {
   const values = new Map()
