@@ -187,6 +187,13 @@ are not accepted or filtered. Request phase/completion and navigation-start
 receipts support attribution if it fails. `--startup-only` and
 `--startup-cached-adult-only` are focused browser selectors, not replacements
 for the complete release gate.
+The cached-known-region case also retains boot bundle/geolocation request
+start/finish/failure and bounded DOM/resource-phase attribution. One full run
+reached no intercepted geolocation request within its original five-second
+assertion; the precise cause was not observable in that receipt. The request
+assertion and overall twenty-second startup bound remain unchanged.
+`--startup-cached-geo-only` exposes that exact scenario on both engines without
+claiming a passing diagnostic run fixes the natural failure.
 The recovered-region case returns from Moderation through its actual Go back
 control (with the existing Home fallback) and verifies that the document remains
 unchanged. Its initial cold
