@@ -114,7 +114,7 @@ export async function verifyJumpUndo({
         )
       }, did)
       const protectedCloud = await cloud()
-      for (const behavior of ['instant', 'smooth']) {
+      for (const behavior of ['instant', 'smooth', 'elastic', 'resized']) {
         await scrollReading(page, 1800)
         await expect
           .poll(async () => {
@@ -128,13 +128,53 @@ export async function verifyJumpUndo({
           .toBe(true)
         await page.waitForTimeout(300)
         const before = await measure()
-        await page.evaluate(
-          behavior => window.scrollTo({top: 0, behavior}),
-          behavior,
-        )
+        if (behavior === 'elastic') {
+          await page.evaluate(() => {
+            scrollTo({top: 0, behavior: 'instant'})
+            const descriptor = Object.getOwnPropertyDescriptor(
+              window,
+              'scrollY',
+            )
+            Object.defineProperty(window, 'scrollY', {
+              configurable: true,
+              get: () => -40,
+            })
+            try {
+              dispatchEvent(new Event('scroll'))
+            } finally {
+              if (descriptor)
+                Object.defineProperty(window, 'scrollY', descriptor)
+              else delete window.scrollY
+            }
+            dispatchEvent(new Event('scroll'))
+          })
+        } else if (behavior === 'resized') {
+          await page.evaluate(() => {
+            const start = scrollY
+            window.fixtureJumpResized = false
+            const resize = () => {
+              if (scrollY <= 100 || scrollY >= start - 100) return
+              removeEventListener('scroll', resize)
+              window.fixtureJumpResized = true
+              dispatchEvent(new Event('resize'))
+            }
+            addEventListener('scroll', resize)
+            scrollTo({top: 0, behavior: 'smooth'})
+          })
+        } else {
+          await page.evaluate(
+            behavior => window.scrollTo({top: 0, behavior}),
+            behavior,
+          )
+        }
         await expect
           .poll(() => page.evaluate(() => scrollY))
           .toBeLessThanOrEqual(1)
+        if (behavior === 'resized')
+          assert.equal(
+            await page.evaluate(() => window.fixtureJumpResized),
+            true,
+          )
         const undo = page.getByTestId('skyanchor-undo-jump')
         await expect(undo).toBeVisible()
         const clearance = index
@@ -184,9 +224,12 @@ export async function verifyJumpUndo({
             .click()
           await expect(undo).toHaveCount(0)
           const panel = await readingPanel(page)
-          await panel
-            .getByRole('button', {name: 'Undo jump to top', exact: true})
-            .click()
+          const panelUndo = panel.getByRole('button', {
+            name: 'Undo jump to top',
+            exact: true,
+          })
+          await expect(panelUndo).toBeInViewport()
+          await panelUndo.click()
           await expect(page.getByTestId('skyanchor-toolbar')).toHaveCount(0)
         }
         if (behavior === 'instant') {

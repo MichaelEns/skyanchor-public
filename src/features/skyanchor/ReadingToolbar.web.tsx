@@ -16,6 +16,7 @@ import * as TextField from '#/components/forms/TextField'
 import {Bookmark_Stroke2_Corner0_Rounded as ReadingIcon} from '#/components/icons/Bookmark'
 import * as Select from '#/components/Select'
 import {Text} from '#/components/Typography'
+import {BUNDLE_IDENTIFIER} from '#/env'
 import {
   authenticateSyncAccount,
   SyncAuthenticationError,
@@ -31,11 +32,14 @@ import {
   validDeviceList,
 } from './checkpoints'
 import {
+  confirmSharedPlace,
+  hasPendingSharedReading,
   type ReadingFeed,
   type ReadingPlace,
   readingStorageKey,
   type ResumeOptions,
   sameReadingPlace,
+  SHARING_PREFIX,
   type SyncPlace,
   validSyncPlace,
 } from './domain'
@@ -414,10 +418,17 @@ export function ReadingToolbar({
       if (matches) lastCaptured.current = JSON.stringify(current.state)
       const pendingMovement =
         !!place &&
-        userMoved.current &&
-        sameReadingPlace(place, pendingPlace.current) &&
-        current.revision === revision.current &&
-        lastSaved.current === JSON.stringify(current.state)
+        ((userMoved.current &&
+          sameReadingPlace(place, pendingPlace.current) &&
+          current.revision === revision.current &&
+          lastSaved.current === JSON.stringify(current.state)) ||
+          hasPendingSharedReading(
+            localStorage,
+            account.did,
+            feed,
+            current,
+            place,
+          ))
       initialShare.current = current.revision === 0 && !current.state
       setUnsaved(!!place && !matches)
       if (historicLocal.current) {
@@ -441,6 +452,18 @@ export function ReadingToolbar({
             : l`There is no shared place to resume. Your local place is unchanged. Use Save my place or Keep mine only on the source browser whose current view you want to share.`,
         )
       } else {
+        if (matches && current.state)
+          confirmSharedPlace(
+            localStorage,
+            account.did,
+            feed,
+            current.revision,
+            current.state,
+          )
+        if (pendingMovement) {
+          userMoved.current = true
+          pendingPlace.current = place
+        }
         if (current.revision >= revision.current)
           acceptRevision(current.revision)
         lastSaved.current = JSON.stringify(current.state)
@@ -671,6 +694,13 @@ export function ReadingToolbar({
         throw new Error(l`Stale sync completion discarded.`)
       }
       acceptRevision(current.revision)
+      confirmSharedPlace(
+        localStorage,
+        account.did,
+        feed,
+        current.revision,
+        place,
+      )
       historicLocal.current = false
       localStorage.removeItem(historicKey)
       setRestoredLocal(false)
@@ -1014,6 +1044,7 @@ export function ReadingToolbar({
           : unsaved
             ? l`Not yet synced`
             : l`Connected`
+  const sharingPaused = !!csrf && (attention || restoredLocal || !!other)
 
   function startResume(checkpoint?: SavedCheckpoint) {
     if ((!other && !checkpoint) || busy || resumeController.current) return
@@ -1223,6 +1254,11 @@ export function ReadingToolbar({
             style={{minWidth: 44, minHeight: 44}}
             onPress={() => control.open()}>
             <ButtonIcon icon={ReadingIcon} />
+            {sharingPaused && (
+              <ButtonText>
+                <Trans>Not syncing</Trans>
+              </ButtonText>
+            )}
           </Button>
           {!!indicator && (
             <View
@@ -1368,6 +1404,48 @@ export function ReadingToolbar({
               <Text style={[a.text_xl, a.font_bold, {paddingRight: 32}]}>
                 <Trans>Reading place</Trans>
               </Text>
+              <Text testID="skyanchor-running-build">
+                <Trans>Running SkyAnchor build:</Trans>{' '}
+                {BUNDLE_IDENTIFIER.slice(0, 7)}
+              </Text>
+              {jumpPlace && onUndoJump && (
+                <Button
+                  label={l`Undo jump to top`}
+                  size="large"
+                  color="primary"
+                  disabled={busy}
+                  onPress={() => navigateFromPanel(onUndoJump)}>
+                  <ButtonText>
+                    <Trans>Undo jump to top</Trans>
+                  </ButtonText>
+                </Button>
+              )}
+              {sharingPaused && (
+                <View style={a.gap_sm} testID="skyanchor-sharing-paused">
+                  <Text role="alert">
+                    <Trans>
+                      Sharing is paused. Your current reading place is not
+                      confirmed saved to the cloud.
+                    </Trans>
+                  </Text>
+                  {!!sharedPlace?.updated && (
+                    <Text>
+                      <Trans>Last confirmed shared save:</Trans>{' '}
+                      {formatDateTime(i18n, sharedPlace.updated, {
+                        dateStyle: 'medium',
+                        timeStyle: 'medium',
+                      })}
+                    </Text>
+                  )}
+                  <Text>
+                    <Trans>
+                      Resume opens an existing save; it does not save this view.
+                      To share the place you want to keep, use Save my place or
+                      Keep mine on that place.
+                    </Trans>
+                  </Text>
+                </View>
+              )}
               {!!localSaveError && (
                 <View style={a.gap_sm} testID="skyanchor-local-save-error">
                   <Text role="alert">{localSaveError}</Text>
@@ -1786,18 +1864,6 @@ export function ReadingToolbar({
                     </ButtonText>
                   </Button>
                 )}
-                {jumpPlace && onUndoJump && (
-                  <Button
-                    label={l`Undo jump to top`}
-                    size="large"
-                    color="primary"
-                    disabled={busy}
-                    onPress={() => navigateFromPanel(onUndoJump)}>
-                    <ButtonText>
-                      <Trans>Undo jump to top</Trans>
-                    </ButtonText>
-                  </Button>
-                )}
                 {!csrf ? (
                   <Button
                     label={l`Connect private sync`}
@@ -1918,6 +1984,9 @@ export function ReadingToolbar({
                           body: JSON.stringify({revision: revision.current}),
                         })
                         acceptRevision(current.revision)
+                        localStorage.removeItem(
+                          readingStorageKey(SHARING_PREFIX, account.did, feed),
+                        )
                         const started = generation.current
                         const response = await syncSessionRequest(
                           {

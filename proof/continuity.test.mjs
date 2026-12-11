@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {test} from 'node:test'
+import ts from 'typescript'
+import {
+  confirmSharedPlace,
+  hasPendingSharedReading,
+  occurrenceKey,
+  recordReadingCapture,
+  SHARING_PREFIX,
+} from '../src/features/skyanchor/domain.ts'
+
+const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
+const shared = {
+  version: 1,
+  anchor: occurrenceKey(`at://${did}/app.bsky.feed.post/shared`),
+  offset: -30,
+  neighbors: [],
+}
+const reading = {...shared, offset: -90}
+function pendingStore() {
+  const rows = new Map()
+  const storage = {
+    getItem: key => rows.get(key) ?? null,
+    setItem: (key, value) => rows.set(key, value),
+  }
+  confirmSharedPlace(storage, did, 'following', 23, shared)
+  recordReadingCapture(storage, did, 'following', reading, true)
+  return storage
+}
+
+test('A durable pending capture remains bound to its exact acknowledged cloud state, account and feed', () => {
+  const storage = pendingStore()
+  const head = {revision: 23, state: shared}
+  assert.equal(
+    hasPendingSharedReading(storage, did, 'following', head, reading),
+    true,
+  )
+  for (const current of [
+    {...head, revision: 24},
+    {...head, state: {...shared, offset: -31}},
+    {...head, state: null},
+  ])
+    assert.equal(
+      hasPendingSharedReading(storage, did, 'following', current, reading),
+      false,
+    )
+  assert.equal(
+    hasPendingSharedReading(storage, 'another', 'following', head, reading),
+    false,
+  )
+  assert.equal(
+    hasPendingSharedReading(
+      storage,
+      did,
+      `author|${did}|posts_with_replies`,
+      head,
+      reading,
+    ),
+    false,
+  )
+  recordReadingCapture(
+    storage,
+    did,
+    'following',
+    {...reading, offset: -120},
+    false,
+  )
+  assert.equal(
+    hasPendingSharedReading(storage, did, 'following', head, reading),
+    false,
+  )
+})
+
+test('Acknowledging an in-flight save retains newer deliberate reading, while malformed pending state fails explicitly', () => {
+  const storage = pendingStore()
+  confirmSharedPlace(storage, did, 'following', 24, {...shared, offset: -50})
+  assert.equal(
+    hasPendingSharedReading(
+      storage,
+      did,
+      'following',
+      {revision: 24, state: {...shared, offset: -50}},
+      reading,
+    ),
+    true,
+  )
+  confirmSharedPlace(storage, did, 'following', 25, reading)
+  assert.equal(
+    hasPendingSharedReading(
+      storage,
+      did,
+      'following',
+      {revision: 25, state: reading},
+      reading,
+    ),
+    false,
+  )
+  storage.setItem(
+    SHARING_PREFIX + did,
+    '{"version":1,"revision":25,"shared":null}',
+  )
+  assert.throws(
+    () => recordReadingCapture(storage, did, 'following', reading, true),
+    /invalid/,
+  )
+})
+
+test('The actual foreground check resumes pending reading after process-memory loss, but never overrides newer or historical state', async () => {
+  const source = fs.readFileSync(
+    process.env.SKYANCHOR_TOOLBAR_SOURCE ??
+      'src/features/skyanchor/ReadingToolbar.web.tsx',
+    'utf8',
+  )
+  const ast = ts.createSourceFile(
+    'toolbar.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  let check
+  function visit(node) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === 'checkRemote')
+      check = node.getText(ast)
+    ts.forEachChild(node, visit)
+  }
+  visit(ast)
+  assert.ok(check)
+  for (const scenario of ['pending', 'newer', 'historic', 'passive']) {
+    const ref = current => ({current})
+    const storage = pendingStore()
+    if (scenario === 'passive')
+      recordReadingCapture(
+        storage,
+        did,
+        'following',
+        {...reading, offset: -140},
+        false,
+      )
+    const automatic = ref(false)
+    const remote = {
+      did,
+      revision: scenario === 'newer' ? 24 : 23,
+      state: shared,
+    }
+    const context = {
+      session: ref({csrf: 'synthetic-only'}),
+      enabled: true,
+      resumeController: ref(),
+      choiceEpoch: ref(0),
+      checkSequence: ref(0),
+      activeCheck: ref(0),
+      automatic,
+      writeSettled: ref(),
+      live: ref({enabled: true, snapshot: () => reading}),
+      request: async () => remote,
+      revision: ref(23),
+      observedRevision: ref(0),
+      lastCaptured: ref(''),
+      lastSaved: ref(''),
+      userMoved: ref(false),
+      pendingPlace: ref(),
+      initialShare: ref(false),
+      historicLocal: ref(scenario === 'historic'),
+      setChecking() {},
+      setSharedPlace() {},
+      setVerifiedAt() {},
+      setUnsaved() {},
+      setOther() {},
+      setAttention() {},
+      setStatus() {},
+      acceptRevision() {},
+      scheduleSave: ref(() => {}),
+      localStorage: storage,
+      account: {did},
+      feed: 'following',
+      sameReadingPlace: (a, b) =>
+        !!a &&
+        !!b &&
+        a.anchor === b.anchor &&
+        Math.abs(a.offset - b.offset) <= 1,
+      hasPendingSharedReading,
+      confirmSharedPlace,
+      l: strings => strings[0],
+    }
+    const operation = ts.transpileModule(check + '\ncheckRemote()', {
+      compilerOptions: {target: ts.ScriptTarget.ES2022},
+    }).outputText
+    await runInNewContext(operation, context)
+    assert.equal(automatic.current, scenario === 'pending', scenario)
+  }
+})

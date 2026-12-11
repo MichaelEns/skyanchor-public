@@ -154,10 +154,133 @@ export function chooseAnchor(place: ReadingPlace, keys: string[]) {
 export const STORAGE_PREFIX = 'skyanchor:following:v1:'
 export const RETURN_PREFIX = 'skyanchor:return:v1:'
 export const JUMP_RETURN_PREFIX = 'skyanchor:jump-return:v1:'
+export const SHARING_PREFIX = 'skyanchor:sharing:v1:'
 export const MAX_SNAPSHOT_BYTES = 1_048_576
 export const MAX_OCCURRENCES = 90
 
 export type ReadingSnapshot = {place: ReadingPlace; feed: unknown[]}
+
+type SharingCheckpoint = {
+  version: 1
+  revision: number
+  shared: ReadingPlace
+  pending?: ReadingPlace
+}
+
+function readSharingCheckpoint(
+  storage: {getItem(key: string): string | null},
+  did: string,
+  feed: ReadingFeed,
+): SharingCheckpoint | undefined {
+  const text = storage.getItem(readingStorageKey(SHARING_PREFIX, did, feed))
+  if (!text) return
+  if (new TextEncoder().encode(text).byteLength > 32_768)
+    throw new Error('Pending sharing checkpoint exceeds bound')
+  const value: unknown = JSON.parse(text)
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('version' in value) ||
+    value.version !== 1 ||
+    !('revision' in value) ||
+    typeof value.revision !== 'number' ||
+    !Number.isSafeInteger(value.revision) ||
+    value.revision <= 0 ||
+    !('shared' in value) ||
+    !validPlace(value.shared) ||
+    ('pending' in value && !validPlace(value.pending))
+  )
+    throw new Error('Pending sharing checkpoint is invalid')
+  return {
+    version: 1,
+    revision: value.revision,
+    shared: value.shared,
+    ...('pending' in value && validPlace(value.pending)
+      ? {pending: value.pending}
+      : {}),
+  }
+}
+
+function writeSharingCheckpoint(
+  storage: {setItem(key: string, value: string): void},
+  did: string,
+  feed: ReadingFeed,
+  checkpoint: SharingCheckpoint,
+) {
+  const text = JSON.stringify(checkpoint)
+  if (new TextEncoder().encode(text).byteLength > 32_768)
+    throw new Error('Pending sharing checkpoint exceeds bound')
+  storage.setItem(readingStorageKey(SHARING_PREFIX, did, feed), text)
+}
+
+export function confirmSharedPlace(
+  storage: {
+    getItem(key: string): string | null
+    setItem(key: string, value: string): void
+  },
+  did: string,
+  feed: ReadingFeed,
+  revision: number,
+  shared: ReadingPlace,
+) {
+  if (!Number.isSafeInteger(revision) || revision <= 0 || !validPlace(shared))
+    throw new Error('Invalid confirmed sharing checkpoint')
+  const previous = readSharingCheckpoint(storage, did, feed)
+  if (previous && previous.revision > revision)
+    throw new Error('Stale confirmed sharing checkpoint')
+  writeSharingCheckpoint(storage, did, feed, {
+    version: 1,
+    revision,
+    shared,
+    ...(previous?.pending && !sameReadingPlace(previous.pending, shared)
+      ? {pending: previous.pending}
+      : {}),
+  })
+}
+
+export function recordReadingCapture(
+  storage: {
+    getItem(key: string): string | null
+    setItem(key: string, value: string): void
+  },
+  did: string,
+  feed: ReadingFeed,
+  place: ReadingPlace,
+  intentional: boolean,
+) {
+  const checkpoint = readSharingCheckpoint(storage, did, feed)
+  if (!checkpoint) return
+  const pending = intentional
+    ? sameReadingPlace(place, checkpoint.shared)
+      ? undefined
+      : place
+    : sameReadingPlace(place, checkpoint.pending)
+      ? checkpoint.pending
+      : undefined
+  if (JSON.stringify(pending) === JSON.stringify(checkpoint.pending)) return
+  writeSharingCheckpoint(storage, did, feed, {
+    version: 1,
+    revision: checkpoint.revision,
+    shared: checkpoint.shared,
+    ...(pending ? {pending} : {}),
+  })
+}
+
+export function hasPendingSharedReading(
+  storage: {getItem(key: string): string | null},
+  did: string,
+  feed: ReadingFeed,
+  current: {revision: number; state: ReadingPlace | null},
+  place: ReadingPlace | undefined,
+) {
+  const checkpoint = readSharingCheckpoint(storage, did, feed)
+  return (
+    !!checkpoint?.pending &&
+    checkpoint.revision === current.revision &&
+    JSON.stringify(checkpoint.shared) === JSON.stringify(current.state) &&
+    sameReadingPlace(checkpoint.pending, place)
+  )
+}
 
 export function readSnapshot(
   storage: {getItem(key: string): string | null},

@@ -1,5 +1,31 @@
 # Verification
 
+The December reading-continuity regression executes the actual toolbar check
+after process-local intent has been lost. The released check leaves deliberate
+unsent reading paused even against its unchanged acknowledged cloud baseline.
+A bounded local journal now retains that evidence without treating a revision
+or last-writer ID alone as consent. Exact-state/revision drift, deletion,
+passive movement, historical pause, malformed metadata, account removal and
+an in-flight save with newer input remain explicit contrasts.
+`pnpm skyanchor:e2e --reading-continuity-only` also runs in the full gate:
+phone WebKit performs actual reading and a controlled failed PUT, exports its
+real synthetic storage, closes the entire context, and reopens without another
+scroll, Save or Keep mine. The exact pending place must reach real local D1
+with a newer revision. A second such restart after another browser's actual
+Keep mine must instead preserve every cloud byte and visibly say Not syncing,
+including after further reading. No real account data is used.
+
+Owning jump regressions cover negative elastic top overshoot, a viewport change
+during upward travel, and a top jump following a header-control touch without
+sharing intent. The viewport-change fixture has a real visible intermediate
+row before its resize, not an offscreen-only snapshot. Production jump proof
+adds controlled elastic scrollY sampling over actual top geometry and a real
+intermediate scroll/resize in both engines, while retaining exact pre-jump
+checkpoint/offset, independent Return, cloud/history/clock and no-write checks.
+Dismissed-notice recovery must be visible immediately inside the opened panel.
+These are equivalent sequences, not an identification of the physical tap or
+proof that an already-lost unsaved place can be reconstructed.
+
 `pnpm skyanchor:e2e --jump-undo-only` exercises instantaneous and animated
 browser-owned jumps to the top in Chromium and phone-sized WebKit. It records
 the actual pre-jump occurrence/offset, requires visible Undo, tests cold reopen

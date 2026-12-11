@@ -225,6 +225,7 @@ function readingFixture({
           readingEpoch: () => epoch,
           readSnapshot: () =>
             initialPlace ? {place: initialPlace} : undefined,
+          recordReadingCapture() {},
         }
       },
     },
@@ -394,6 +395,49 @@ test('Home-key jump recovery uses the current DOM before an older queued reading
   fixture.cleanup()
 })
 
+test('A top jump through negative elastic scroll retains its starting place', () => {
+  const fixture = readingFixture({scrollY: 4000})
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.scrollBy(-2400)
+  fixture.flush()
+  fixture.advance(16)
+  fixture.scrollBy(-1640)
+  fixture.flush()
+  fixture.scrollBy(40)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [before])
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.cleanup()
+})
+
+test('A viewport resize during a browser top jump cannot replace its original recovery point', () => {
+  const fixture = readingFixture({scrollY: 4000})
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.scrollBy(-3200)
+  fixture.move(37)
+  fixture.flush()
+  fixture.events.get('resize')()
+  fixture.advance(16)
+  fixture.scrollBy(-800)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [before])
+  fixture.cleanup()
+})
+
+test('A tap on a header control cannot authorize sharing an ensuing browser top jump', () => {
+  const fixture = readingFixture()
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.events.get('touchstart')({target: fixture.keyTarget(true)})
+  fixture.scrollBy(-1000)
+  fixture.flush()
+  fixture.events.get('touchend')()
+  assert.deepEqual(fixture.jumps, [before])
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.cleanup()
+})
 test('An explicit correction to the top must not create another jump checkpoint', async () => {
   const fixture = readingFixture()
   fixture.hook.capture()

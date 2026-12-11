@@ -34,6 +34,8 @@ files.push(
   path.join('proof', 'handoff.mjs'),
   path.join('proof', 'reading-panel.mjs'),
   path.join('proof', 'jump-undo.mjs'),
+  path.join('proof', 'continuity.test.mjs'),
+  path.join('proof', 'reading-continuity.mjs'),
   path.join('proof', 'auth-contrast.mjs'),
   path.join('proof', 'viewport.mjs'),
   path.join('proof', 'viewport.test.mjs'),

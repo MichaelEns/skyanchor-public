@@ -25,6 +25,13 @@ write before observing its revision. A differing shared place requires an
 explicit decision regardless of accepted revision or last-writer browser,
 unless deliberate movement is pending against the unchanged accepted baseline.
 Revision is a CAS base, not evidence that a restored local viewport matches.
+Acknowledged shared state and a later deliberate unsent capture are journaled
+locally per account/feed (32 KiB maximum). A cold process may continue that
+pending save only when a fresh check returns the exact same acknowledged state
+and revision, the visible occurrence/offset still matches the pending input,
+and no historical sharing pause applies. Another writer, deletion, passive
+movement or invalid metadata cannot authorize a write. No old revision-only
+record is upgraded into sharing consent. Storage errors remain explicit.
 Only actual occurrence/offset agreement permits the already-here caption.
 Agreement uses the same one-CSS-pixel precision as restore settlement, not a
 stricter fractional comparison that the browser's scrolling cannot satisfy.
@@ -110,6 +117,11 @@ post/moderation revalidation and exact bounded placement before consuming that
 checkpoint. It neither restores excluded content nor grants cloud-sharing
 intent. This protects the reproduced scroll sequence, not every possible
 browser gesture or a claim about a physical iPhone's precise trigger.
+Top-boundary elastic overshoot and viewport changes during a jump retain its
+original recovery point. Touches on interactive controls do not grant reading
+or cloud-sharing intent. Undo is the first action inside Reading place; a
+sharing decision/error or historical pause is also labeled Not syncing outside
+the panel, rather than relying only on a dot.
 Private sync requests/session exchange have 15-second network deadlines;
 the complete connect/renew operation has a 20-second deadline.
 Foreground web SDK token renewal (including regional accounts first signed in

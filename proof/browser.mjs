@@ -18,6 +18,7 @@ import {verifyPhoneSearch} from './phone-search.mjs'
 import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
 import {verifyJumpUndo} from './jump-undo.mjs'
+import {verifyReadingContinuity} from './reading-continuity.mjs'
 import {
   verifyAutomaticSource,
   verifyHandoff,
@@ -1474,6 +1475,18 @@ async function runBrowserProof() {
       report,
       entries,
       installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (process.argv.includes('--reading-continuity-only')) {
+    await verifyReadingContinuity({
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -2953,6 +2966,13 @@ async function runBrowserProof() {
   report.checks.push(
     'Logged-out Chromium app root registers PWA; manifest/icons, private API denied/no-store, zero caches, capture-failure refusal, waiting update prompt and explicit activation/reload passed. Exported SW carries the production input hash; the fixture appends a second revision to simulate a subsequent release without changing app inputs.',
   )
+  await verifyReadingContinuity({
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+  })
   await verifyYouTube({
     desktopBrowser,
     phoneBrowser,

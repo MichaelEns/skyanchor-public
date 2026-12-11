@@ -19,6 +19,9 @@ test('Account removal clears its jump recovery while preserving other accounts',
     'skyanchor:jump-return:v1:owner': 'following',
     [`skyanchor:jump-return:v1:owner:${profile}`]: 'profile',
     'skyanchor:jump-return:v1:other': 'keep',
+    'skyanchor:sharing:v1:owner': 'pending',
+    [`skyanchor:sharing:v1:owner:${profile}`]: 'pending-profile',
+    'skyanchor:sharing:v1:other': 'keep-pending',
   }
   Object.defineProperty(storage, 'removeItem', {
     value: key => delete storage[key],
@@ -30,7 +33,10 @@ test('Account removal clears its jump recovery while preserving other accounts',
   })
   try {
     sync.clearReadingAccount('owner', false)
-    assert.deepEqual(Object.keys(storage), ['skyanchor:jump-return:v1:other'])
+    assert.deepEqual(Object.keys(storage), [
+      'skyanchor:jump-return:v1:other',
+      'skyanchor:sharing:v1:other',
+    ])
     assert.equal(storage['skyanchor:jump-return:v1:other'], 'keep')
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
