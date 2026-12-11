@@ -94,7 +94,24 @@ export async function verifyReadingContinuity({
       })
     })
     await closeReadingPanel(source.page)
-    await scrollReading(source.page, 193)
+    await source.page.waitForTimeout(300)
+    await source.page.evaluate(() => {
+      const bottom =
+        document
+          .querySelector('[data-testid="mobileHomeHeader"]')
+          ?.getBoundingClientRect().bottom ?? 0
+      const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+        node => node.getBoundingClientRect().bottom > bottom + 1,
+      )
+      const link = row?.querySelector('a[href*="/post/"]')
+      if (!link)
+        throw new Error(
+          'Pending reading requires an actual visible feed-card link',
+        )
+      link.dispatchEvent(new Event('touchstart', {bubbles: true}))
+      scrollBy(0, 193)
+      link.dispatchEvent(new Event('touchend', {bubbles: true}))
+    })
     await expect
       .poll(async () => JSON.stringify(await local(source.page)))
       .not.toBe(before.state)

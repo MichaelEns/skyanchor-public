@@ -7,6 +7,11 @@ A bounded local journal now retains that evidence without treating a revision
 or last-writer ID alone as consent. Exact-state/revision drift, deletion,
 passive movement, historical pause, malformed metadata, account removal and
 an in-flight save with newer input remain explicit contrasts.
+Header-control touch exclusion is scoped outside the actual reading-feed root:
+feed cards are links, and swiping them must still authorize deliberate reading.
+The owning regression fails on the overly broad prospective exclusion, and the
+cold-context production fixture dispatches its touch on the actual visible
+rendered feed link around real viewport movement, not on `window`.
 `pnpm skyanchor:e2e --reading-continuity-only` also runs in the full gate:
 phone WebKit performs actual reading and a controlled failed PUT, exports its
 real synthetic storage, closes the entire context, and reopens without another

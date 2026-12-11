@@ -118,8 +118,9 @@ checkpoint. It neither restores excluded content nor grants cloud-sharing
 intent. This protects the reproduced scroll sequence, not every possible
 browser gesture or a claim about a physical iPhone's precise trigger.
 Top-boundary elastic overshoot and viewport changes during a jump retain its
-original recovery point. Touches on interactive controls do not grant reading
-or cloud-sharing intent. Undo is the first action inside Reading place; a
+original recovery point. Touches on interactive controls outside the active
+feed do not grant reading or cloud-sharing intent; a swipe starting on a
+feed-card link remains reading input. Undo is the first action inside Reading place; a
 sharing decision/error or historical pause is also labeled Not syncing outside
 the panel, rather than relying only on a dot.
 Private sync requests/session exchange have 15-second network deadlines;

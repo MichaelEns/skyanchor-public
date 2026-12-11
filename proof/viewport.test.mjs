@@ -58,7 +58,7 @@ function readingFixture({
           }
         : {
             querySelectorAll: () => (missing ? [] : [node]),
-            contains: target => target === node,
+            contains: target => target === node || target.insideFeed,
           }
     },
     fonts: {ready: {then() {}}},
@@ -106,9 +106,10 @@ function readingFixture({
   const exports = {}
   const noop = () => {}
   class FixtureElement {
-    constructor(interactive = false, editable = false) {
+    constructor(interactive = false, editable = false, insideFeed = false) {
       this.interactive = interactive
       this.isContentEditable = editable
+      this.insideFeed = insideFeed
     }
     closest() {
       return this.interactive ? this : null
@@ -262,8 +263,8 @@ function readingFixture({
     saved,
     dispatched,
     jumps,
-    keyTarget: (interactive, editable) =>
-      new FixtureElement(interactive, editable),
+    keyTarget: (interactive, editable, insideFeed) =>
+      new FixtureElement(interactive, editable, insideFeed),
     advance(milliseconds) {
       const end = now + milliseconds
       while (true) {
@@ -451,6 +452,19 @@ test('An explicit correction to the top must not create another jump checkpoint'
   fixture.cleanup()
 })
 
+test('A reading swipe starting on a feed-card link still owns its reading capture', () => {
+  const fixture = readingFixture()
+  fixture.move(50)
+  fixture.hook.capture()
+  fixture.events.get('touchstart')({
+    target: fixture.keyTarget(true, false, true),
+  })
+  fixture.scrollBy(40)
+  fixture.move(37)
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1).intentional, true)
+  fixture.cleanup()
+})
 test('Viewport resize drains the queued local reading capture before correcting the previous place', () => {
   for (const owned of [false, true]) {
     const fixture = readingFixture({initialPlace: targetPlace})

@@ -425,6 +425,7 @@ export function useReadingPlace({
     const onPanStart = (event?: TouchEvent) => {
       if (
         event?.target instanceof HTMLElement &&
+        !getRoot()?.contains(event.target) &&
         event.target.closest(
           'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
         )
