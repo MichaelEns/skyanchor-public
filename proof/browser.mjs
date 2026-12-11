@@ -1018,16 +1018,21 @@ let desktopBrowser,
   pwaContext,
   freshPhoneContext
 async function runBrowserProof() {
+  const browserChannel =
+    process.env.SKYANCHOR_BROWSER_CHANNEL ??
+    (process.platform === 'win32' ? 'msedge' : undefined)
   desktopBrowser = await chromium.launch({
-    ...(process.env.SKYANCHOR_BROWSER_CHANNEL
-      ? {channel: process.env.SKYANCHOR_BROWSER_CHANNEL}
-      : {}),
+    ...(browserChannel ? {channel: browserChannel} : {}),
     args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
   })
   report.desktopBrowser = {
-    channel: process.env.SKYANCHOR_BROWSER_CHANNEL ?? 'chromium',
+    channel: browserChannel ?? 'chromium',
     version: desktopBrowser.version(),
   }
+  assert.ok(
+    Number.parseInt(report.desktopBrowser.version, 10) >= 157,
+    'Chromium 157+ is required for upstream no-store streamed-response completion; select an installed fixed browser with SKYANCHOR_BROWSER_CHANNEL',
+  )
   phoneBrowser = await webkit.launch()
   desktop = await desktopBrowser.newContext({
     viewport: {width: 1280, height: 900},

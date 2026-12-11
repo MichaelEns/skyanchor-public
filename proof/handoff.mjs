@@ -1016,9 +1016,9 @@ export async function verifyScrollInput({
   const local = page =>
     page.evaluate(key => JSON.parse(localStorage.getItem(key))?.place, key)
   const browser = await chromium.launch({
-    ...(process.env.SKYANCHOR_BROWSER_CHANNEL
-      ? {channel: process.env.SKYANCHOR_BROWSER_CHANNEL}
-      : {}),
+    channel:
+      process.env.SKYANCHOR_BROWSER_CHANNEL ??
+      (process.platform === 'win32' ? 'msedge' : undefined),
     ignoreDefaultArgs: ['--hide-scrollbars'],
   })
   async function placement(page, row) {

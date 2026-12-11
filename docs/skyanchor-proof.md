@@ -467,6 +467,25 @@ This is fixture HTTP framing, not a production request change, abort whitelist
 or removal of driver body/error assertions. Transport and consumption receipts
 remain required for attribution; broader browser protocol behavior is not
 claimed fixed.
+A subsequent complete run still reproduced the completed-body driver failure,
+so framing alone did not resolve it. A separate local HTTPS contrast reproduced
+it without request interception or driver body parsing. Releasing or retaining
+the manual reader did not resolve it either. An exact-parser bounded-transform
+prototype also reproduced it and was discarded, not shipped as a workaround.
+The application parser, streaming byte bound and no-store privacy policy remain
+unchanged.
+
+The upstream reproduction and landed Chromium fix are linked from
+[microsoft/playwright#42742](https://github.com/microsoft/playwright/issues/42742)
+and [Chromium CL 8508456](https://chromium-review.googlesource.com/c/chromium/src/+/8508456).
+The pinned Playwright API's bundled Chromium 141 predates that fix. Windows
+production proofs now use the already installed Edge channel, with Chromium
+157 or newer required explicitly; missing or older browsers fail rather than
+silently falling back. `SKYANCHOR_BROWSER_CHANNEL` can select another installed
+fixed Chromium channel. The actual channel/version is recorded, and the same
+selection applies to the separate input-handoff browser. Pinned Node, pnpm,
+Playwright and WebKit, all existing deadlines and fatal driver body/abort
+assertions remain unchanged. No browser binary is downloaded by this selection.
 
 The original main-phone automatic-save scenario also waits for Resume's final
 cloud verification before beginning ordinary post-Resume reading. The restored
