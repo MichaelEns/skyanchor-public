@@ -118,6 +118,10 @@ function holdApi(method, {cookie, scenario} = {}) {
   return hold
 }
 const served = new Set()
+const checkpointTransport = []
+const checkpointSockets = new WeakMap()
+let checkpointSocketNumber = 0
+let checkpointRequestNumber = 0
 const server = https.createServer(
   {
     key: forge.pki.privateKeyToPem(pair.privateKey),
@@ -127,6 +131,33 @@ const server = https.createServer(
     try {
       const url = new URL(request.url, origin)
       if (url.pathname.startsWith('/api/skyanchor/')) {
+        let transport
+        if (url.pathname === '/api/skyanchor/place') {
+          if (!checkpointSockets.has(request.socket))
+            checkpointSockets.set(request.socket, ++checkpointSocketNumber)
+          transport = {
+            number: ++checkpointRequestNumber,
+            socket: checkpointSockets.get(request.socket),
+            started: Date.now(),
+            method: request.method,
+          }
+          checkpointTransport.push(transport)
+          if (checkpointTransport.length > 200) checkpointTransport.shift()
+          request.on('aborted', () => {
+            transport.requestAborted = Date.now()
+          })
+          response.on('finish', () => {
+            transport.finished = Date.now()
+          })
+          response.on('close', () => {
+            transport.closed = Date.now()
+            transport.writableFinished = response.writableFinished
+          })
+          response.on('error', error => {
+            transport.error = error.message
+            errors.push('Checkpoint transport error: ' + error.message)
+          })
+        }
         const chunks = []
         for await (const chunk of request) chunks.push(chunk)
         const body = Buffer.concat(chunks)
@@ -137,6 +168,12 @@ const server = https.createServer(
           ...(body.length ? {body} : {}),
         })
         const responseBytes = Buffer.from(await result.arrayBuffer())
+        if (transport) {
+          transport.workerCompleted = Date.now()
+          transport.status = result.status
+          transport.bodyBytes = responseBytes.length
+          transport.contentLength = result.headers.get('content-length')
+        }
         if (
           apiHold?.method === request.method &&
           url.pathname === '/api/skyanchor/place' &&
@@ -156,7 +193,14 @@ const server = https.createServer(
           await hold.done
           apiHolds.delete(hold)
         }
-        response.writeHead(result.status, Object.fromEntries(result.headers))
+        const responseHeaders = Object.fromEntries(result.headers)
+        if (responseBytes.length) {
+          delete responseHeaders['transfer-encoding']
+          responseHeaders['content-length'] = String(responseBytes.length)
+        }
+        if (transport)
+          transport.contentLength = responseHeaders['content-length'] ?? null
+        response.writeHead(result.status, responseHeaders)
         response.end(responseBytes)
         return
       }
@@ -964,6 +1008,7 @@ const report = {
   unexpected,
   errors,
   contexts: [],
+  checkpointTransport,
 }
 let desktopBrowser,
   phoneBrowser,

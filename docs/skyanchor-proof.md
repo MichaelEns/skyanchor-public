@@ -442,6 +442,23 @@ its later reload. Its exact natural cause is not represented as fixed. Client
 signal and body-completion traces now retain that pre-reload phase; the next
 complete focused run passed with no request/body errors. That focused pass is
 not a substitute for the new exact head's full local and hosted gates.
+A later local run also saw a successful PUT consumed by the application before
+the browser driver reported ERR_ABORTED and unavailable response-body data.
+There was no recorded client signal abort or contemporaneous document change;
+the exact cause is not independently established. The unchanged fatal request
+and parse assertions remain. Bounded synthetic proxy receipts now add numeric
+connection/request IDs, Worker completion, body byte count and HTTP
+finish/close/error times, without bodies, cookies or credential headers, to distinguish
+server transport completion from client and driver observations.
+The instrumented focused run reproduced the same error on a different GET:
+the proxy finished the full body and the app consumed it before driver failure.
+The synthetic proxy already buffers those Worker responses completely; it now
+emits their exact byte Content-Length instead of forwarding stream framing for
+buffered data. Worker status, other headers and body bytes remain unchanged.
+This is fixture HTTP framing, not a production request change, abort whitelist
+or removal of driver body/error assertions. Transport and consumption receipts
+remain required for attribution; broader browser protocol behavior is not
+claimed fixed.
 
 The original main-phone automatic-save scenario also waits for Resume's final
 cloud verification before beginning ordinary post-Resume reading. The restored

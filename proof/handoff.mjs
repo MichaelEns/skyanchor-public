@@ -198,6 +198,7 @@ export async function verifyDeviceCheckpoints({
   holdApi,
   entries,
 }) {
+  const transportStart = report.checkpointTransport.at(-1)?.number ?? 0
   const did = 'did:plc:mmmmmmmmmmmmmmmmmmmmmmmm'
   const originalAuthor = entries[0].post.author.did
   const scenarioTimeline = JSON.parse(
@@ -938,13 +939,30 @@ export async function verifyDeviceCheckpoints({
           requests: [...requests.values()],
           documentTransitions,
           clientRequests,
+          transport: report.checkpointTransport,
           errors,
         }),
       )
     assert.deepEqual(errors, [])
+    const transport = report.checkpointTransport.filter(
+      item => item.number > transportStart,
+    )
+    assert.ok(transport.length > 0)
+    assert.ok(
+      transport.every(
+        item =>
+          item.contentLength === String(item.bodyBytes) &&
+          item.finished &&
+          item.writableFinished &&
+          !item.requestAborted &&
+          !item.error,
+      ),
+      'Every checkpoint response has exact buffered framing and completes on the server',
+    )
     report.deviceCheckpoints = {
       profiles: 3,
       clientRequests,
+      transport,
       retained: 3,
       labels,
       placementError: error,
