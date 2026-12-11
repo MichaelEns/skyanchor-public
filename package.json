@@ -80,7 +80,7 @@
     "skyanchor:publication": "node ./scripts/skyanchor/publication.mjs",
     "skyanchor:maintenance:test": "node --test ./proof/upstream.test.mjs ./proof/publication.test.mjs",
     "skyanchor:prepare": "pnpm lexicons:generate && pnpm intl:compile-if-needed --ci",
-    "skyanchor:format:check": "prettier --check src/features/skyanchor scripts/skyanchor proof/*.mjs proof/*.cjs patches/zod-security.json patches/security-usage.json proof/next-dependency-plan.json public/skyanchor.html worker/index.ts worker/wrangler.jsonc .github/workflows/*.yml .github/dependabot.yml NOTICE.md README.md ASSUMPTIONS.md docs/skyanchor-*.md",
+    "skyanchor:format:check": "prettier --check src/features/skyanchor scripts/skyanchor proof/*.mjs proof/*.cjs patches/zod-security.json patches/cross-spawn-security.json patches/security-usage.json proof/next-dependency-plan.json public/skyanchor.html worker/index.ts worker/wrangler.jsonc .github/workflows/*.yml .github/dependabot.yml NOTICE.md README.md ASSUMPTIONS.md docs/skyanchor-*.md",
     "check-web-browser-support": "es-check checkBrowser \"dist/_expo/static/js/web/**/*.js\" --module --checkFeatures --browserslistEnv=production --ignore=Uint8ArrayFromBase64,Uint8ArrayToBase64,ArrayBufferTransferToFixedLength --noColor",
     "build-all": "pnpm intl:build && pnpm use-build-number-with-bump eas build --platform all",
     "build-ios": "pnpm use-build-number-with-bump eas build -p ios",

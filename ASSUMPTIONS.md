@@ -117,6 +117,12 @@ post/moderation revalidation and exact bounded placement before consuming that
 checkpoint. It neither restores excluded content nor grants cloud-sharing
 intent. This protects the reproduced scroll sequence, not every possible
 browser gesture or a claim about a physical iPhone's precise trigger.
+Following also offers an explicit Go to latest posts when the complete newer
+history cannot bridge within its existing bound. This obtains one fresh
+moderated window and requires exact placement, without pretending to have read
+the gap or publishing a receiving position. The actual departure is retained
+in independent Undo even when an older intentional Return already exists.
+Failed or empty latest responses preserve the old window and recovery keys.
 Top-boundary elastic overshoot and viewport changes during a jump retain its
 original recovery point. Touches on interactive controls outside the active
 feed do not grant reading or cloud-sharing intent; a swipe starting on a

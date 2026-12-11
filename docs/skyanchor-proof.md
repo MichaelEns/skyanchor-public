@@ -1,5 +1,35 @@
 # Verification
 
+The command-parser supplier remains cross-spawn 7.1.0 with a maintained patch,
+not a claimed vendor-fixed version. Its three changed runtime files are exact
+postimages of upstream fix `d0ead352a7380492cbb0f6548fa86f19448323c9`.
+The original cached archive is independently SRI-verified; all nine installed
+files, unchanged license/dependencies and every lock edge are verified. The
+owning Windows fixture fails on quoted commands before the patch and then
+preserves literal arguments, resolves child PATHEXT and refuses a combined
+program/argument string. Exact advisory identity, supplier integrity, lock patch,
+complete file set and hashes are mandatory; another finding is not exempted.
+
+The additional tar findings were checked against installed linkpath reservation,
+decompressor-data and post-EOF buffering code and both sole Crowdin downloader
+branches. Catch handlers and decompression ratios do not make those paths safe;
+the bound install/prepare/release commands never invoke that downloader.
+The Glob ignore-brace finding's described slashRoot composition is absent from
+the installed 13.x implementation. Older copies and every direct caller remain
+bound: local owned roots/configuration, not uploaded roots or selectors.
+The changed cancellation advisory metadata is retained as returned by the
+registry; it does not undo the independently verified 13.0.7 backport.
+
+css-what's installed 6.2.2/7.0.0 parser recursion and missing structural-delimiter
+escapes remain vulnerable for arbitrary hostile selectors. Full direct-consumer
+review covers css-select 5/6 and SVGO 4.1.0: the native CSS SVG helpers are unused
+by this app, and static-web runtime source inventories must exclude both
+css-what and css-select. SVGO's accepted hook input is reviewed repository
+artwork, not uploaded XML/CSS or a selector service. Native SVG CSS parsing and
+general SVGO use are not accepted as safe by this restricted static-web review.
+Exact all-copy/consumer source inventories, all three raw advisory identities,
+release operations and runtime exclusion remain bound and fail on drift.
+
 The December reading-continuity regression executes the actual toolbar check
 after process-local intent has been lost. The released check leaves deliberate
 unsent reading paused even against its unchanged acknowledged cloud baseline.
@@ -329,6 +359,16 @@ the preceding render when the assertion ran. The 401 must really occur and
 be consumed, renewal must complete, and subsequent automatic sharing must
 advance the actual D1 row; no expected error or revision check is removed.
 `--automatic-source-only` exposes that unchanged full-gate scenario directly.
+
+`pnpm skyanchor:e2e --following-latest-only` reuses the full latest-window proof
+on Following, in both engines and the default full gate. The unchanged product
+first fails because Go to latest posts is absent after an unbridgeable history
+gap. The new action uses only the fresh window, preserves cloud/history/write
+counts, skips the moderated first row, and settles within two pixels. Failed
+and empty requests roll back. After cold reopen, independent Undo restores the
+actual departure within two pixels without consuming an earlier Return.
+The original bridge bounds and no-moving ordinary Load new posts are unchanged;
+going latest is an explicit choice, not a silent fallback after a failed bridge.
 
 `pnpm skyanchor:e2e --profile-latest-only` covers explicit profile latest
 recovery on desktop Chromium and phone-sized WebKit, also included in the

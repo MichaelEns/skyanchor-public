@@ -1,0 +1,31 @@
+{
+  "package": "cross-spawn",
+  "version": "7.1.0",
+  "supplierIntegrity": "sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==",
+  "upstreamFix": "d0ead352a7380492cbb0f6548fa86f19448323c9",
+  "patch": "patches/cross-spawn@7.1.0.patch",
+  "patchSha256": "d04502bbf6b0bd7e03ad15601987f03ea8da46689acae04c18daa0fc1dd90038",
+  "advisory": {
+    "id": "GHSA-w3gc-668g-rf8f",
+    "supplierId": 1251581,
+    "cwe": "CWE-78",
+    "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
+    "package": "cross-spawn",
+    "severity": "high",
+    "title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path",
+    "vulnerable": ">=7.0.0 <7.1.1",
+    "patched": ">=7.1.1",
+    "versions": ["7.1.0"]
+  },
+  "files": {
+    "LICENSE": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1",
+    "README.md": "907f2b5bad5e9132dfbaae36a55d03261dca99091860f352f639a53ce7d5e504",
+    "index.js": "b8e01cb18ba87ee1b0e5eb2eb1ce6cbb25a2bdd229f9e08671f8a10ed7e3ad35",
+    "lib/enoent.js": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
+    "lib/parse.js": "2b0833e03b2cc98b70ed337e5fec7f6929d26fe717ff3f8499e3cf2380457135",
+    "lib/util/escape.js": "7009f31c0a9a8a40efd61445b79558de47da9dc8c30b405c02d8b49902d649f7",
+    "lib/util/readShebang.js": "db43f4cd694638b5bc9d2f5ce8d215d1a1a6780ceeffec6412327098b52bbee9",
+    "lib/util/resolveCommand.js": "34480358d5be44e7349b78ce7fcad57f85b3264408b5333acd4455297e12fdfe",
+    "package.json": "d52ca1a499ad77b112979897e31b7f225cffde5bba73eab925dddb8eecd33c30"
+  }
+}

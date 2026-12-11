@@ -59,6 +59,7 @@ files.push(
   path.join('proof', 'zod-transform.cjs'),
   path.join('proof', 'worker-bench.mjs'),
   path.join('patches', 'zod-security.json'),
+  path.join('patches', 'cross-spawn-security.json'),
   path.join('patches', 'security-usage.json'),
   path.join('public', 'skyanchor.html'),
   path.join('.github', 'workflows', 'skyanchor-candidate.yml'),

@@ -18,11 +18,24 @@ export async function verifyProfileLatest({
   origin,
   report,
   labeler,
+  followingFeed = false,
 }) {
   for (const [index, browser] of [desktopBrowser, phoneBrowser].entries()) {
-    const owner = 'did:plc:' + (index ? 'recent' : 'latest').repeat(4)
-    const identity = `author|${author}|posts_and_author_threads`
-    const key = 'skyanchor:following:v1:' + owner + ':' + identity
+    const owner =
+      'did:plc:' +
+      (followingFeed
+        ? index
+          ? 'newest'
+          : 'escape'
+        : index
+          ? 'recent'
+          : 'latest'
+      ).repeat(4)
+    const identity = followingFeed
+      ? 'following'
+      : `author|${author}|posts_and_author_threads`
+    const key =
+      'skyanchor:following:v1:' + owner + (followingFeed ? '' : ':' + identity)
     const returnKey = key.replace('skyanchor:following:', 'skyanchor:return:')
     const context = await browser.newContext({
       ...(index
@@ -63,10 +76,15 @@ export async function verifyProfileLatest({
     try {
       await mockUpstream(context, owner)
       await context.route(
-        '**/xrpc/app.bsky.feed.getAuthorFeed*',
+        followingFeed
+          ? '**/xrpc/app.bsky.feed.getTimeline*'
+          : '**/xrpc/app.bsky.feed.getAuthorFeed*',
         async route => {
           const url = new URL(route.request().url())
-          if (mode === 'original' || url.searchParams.get('actor') !== author)
+          if (
+            mode === 'original' ||
+            (!followingFeed && url.searchParams.get('actor') !== author)
+          )
             return route.fallback()
           freshReads++
           if (mode === 'failure')
@@ -134,7 +152,8 @@ export async function verifyProfileLatest({
         throw error
       }
       const followingKey = 'skyanchor:following:v1:' + owner
-      await current.goto(origin + '/profile/sharon-fixture.test')
+      if (!followingFeed)
+        await current.goto(origin + '/profile/sharon-fixture.test')
       const root = current
         .locator(`[data-skyanchor-feed="${identity}"]`)
         .filter({visible: true})
@@ -193,9 +212,14 @@ export async function verifyProfileLatest({
               node.dataset.skyanchorFeed === identity &&
               node.getClientRects().length,
           )
-          const bottom = document
-            .querySelector('[data-testid="profileFeedTabs"]')
-            .getBoundingClientRect().bottom
+          const bottom =
+            document
+              .querySelector(
+                identity === 'following'
+                  ? '[data-testid="mobileHomeHeader"]'
+                  : '[data-testid="profileFeedTabs"]',
+              )
+              ?.getBoundingClientRect().bottom ?? 0
           const row = [...root.querySelectorAll('[data-skyanchor-key]')].find(
             node => node.getBoundingClientRect().bottom > bottom + 1,
           )
@@ -248,6 +272,17 @@ export async function verifyProfileLatest({
         putsBefore,
         'Going latest does not publish or mark fetched posts read',
       )
+      if (followingFeed) {
+        const undoKey = key.replace(
+          'skyanchor:following:',
+          'skyanchor:jump-return:',
+        )
+        const jump = await current.evaluate(
+          key => JSON.parse(localStorage.getItem(key)),
+          undoKey,
+        )
+        assert.deepEqual(jump.snapshot.place, beforePlace)
+      }
       mode = 'original'
       await readingAction(current, 'Return to my place', identity)
       await expect
@@ -301,20 +336,41 @@ export async function verifyProfileLatest({
       assert.equal((await bytes()).back, keptReturn)
       assert.deepEqual(await cloud(), cloudBefore)
       assert.equal(privatePuts, putsBefore)
-      assert.equal(
-        await current.evaluate(key => localStorage.getItem(key), followingKey),
-        following,
-      )
+      if (followingFeed) {
+        mode = 'original'
+        await readingAction(current, 'Undo jump to top', identity)
+        await expect
+          .poll(async () => (await geometry()).key)
+          .toBe(originalGeometry.key)
+        assert.ok(
+          Math.abs((await geometry()).offset - originalGeometry.offset) <= 2,
+        )
+        assert.equal(
+          (await bytes()).back,
+          keptReturn,
+          'Undo does not consume an independent older Return',
+        )
+        assert.deepEqual(await cloud(), cloudBefore)
+        assert.equal(privatePuts, putsBefore)
+      }
+      if (identity !== 'following')
+        assert.equal(
+          await current.evaluate(
+            key => localStorage.getItem(key),
+            followingKey,
+          ),
+          following,
+        )
       const panel = await readingPanel(current, identity)
       await expect(panel).toContainText('newest displayable post')
       report.measurements.push({
-        name: `${index ? 'Phone WebKit' : 'Chromium'} profile latest context`,
+        name: `${index ? 'Phone WebKit' : 'Chromium'} ${identity === 'following' ? 'Following' : 'profile'} latest context`,
         offsetCSSPx: latest.offset,
         freshReads,
         noPrivateProgressWrites: true,
       })
       report.checks.push(
-        `${index ? 'Phone WebKit' : 'Chromium'} stale author bridge fails without moving; explicit latest uses a fresh moderated window, settles within 2px, preserves Return/cloud/history/Following and survives reload; failed/empty latest rolls back.`,
+        `${index ? 'Phone WebKit' : 'Chromium'} stale ${identity === 'following' ? 'Following' : 'author'} bridge fails without moving; explicit latest uses a fresh moderated window, settles within 2px, preserves Return/cloud/history${identity === 'following' ? '' : '/Following'} and survives reload; failed/empty latest rolls back.`,
       )
       await closeReadingPanel(current)
       await current.goto(origin + '/settings')

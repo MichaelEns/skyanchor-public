@@ -1320,7 +1320,10 @@ async function runBrowserProof() {
     report.passed = true
     return
   }
-  if (process.argv.includes('--profile-latest-only')) {
+  if (
+    process.argv.includes('--profile-latest-only') ||
+    process.argv.includes('--following-latest-only')
+  ) {
     await verifyProfileLatest({
       desktopBrowser,
       phoneBrowser,
@@ -1332,6 +1335,7 @@ async function runBrowserProof() {
       origin,
       report,
       labeler: api.moderation.did,
+      followingFeed: process.argv.includes('--following-latest-only'),
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1982,6 +1986,19 @@ async function runBrowserProof() {
       origin,
       report,
       labeler: api.moderation.did,
+    })
+    await verifyProfileLatest({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      author: didSharon,
+      original: authorFeeds.get(didSharon),
+      origin,
+      report,
+      labeler: api.moderation.did,
+      followingFeed: true,
     })
     await legacyReturnFixture(page, didA)
     await readingPanel(page)

@@ -1475,6 +1475,16 @@ export function ReadingToolbar({
                       replaced.
                     </Trans>
                   </Text>
+                  {feed === 'following' && (
+                    <Text>
+                      <Trans>
+                        You do not need to load the entire gap first. Your
+                        pre-jump place is also kept under Undo jump to top.
+                        Older history between the two windows is not marked
+                        read.
+                      </Trans>
+                    </Text>
+                  )}
                   <Button
                     label={l`Go to latest posts`}
                     size="large"
@@ -1502,7 +1512,10 @@ export function ReadingToolbar({
                           )
                         await onGoToLatest()
                         setResult({
-                          message: l`Latest posts opened locally. Shared progress and your Return are preserved.`,
+                          message:
+                            feed === 'following'
+                              ? l`Latest posts opened locally. Undo jump to top can restore your previous place. Shared progress and your Return are preserved.`
+                              : l`Latest posts opened locally. Shared progress and your Return are preserved.`,
                           error: false,
                         })
                       })

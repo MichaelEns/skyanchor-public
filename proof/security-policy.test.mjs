@@ -172,7 +172,7 @@ test('Runtime exposure and consumer, lock or release-boundary drift fail closed'
   )
 })
 
-for (const name of ['tar', 'terser']) {
+for (const name of ['tar', 'terser', 'css-what']) {
   test(`Reviewed ${name} tool boundary never authorizes runtime exposure or changed findings`, () => {
     const review = usagePolicy.reviews[name]
     for (const known of review.advisories) {

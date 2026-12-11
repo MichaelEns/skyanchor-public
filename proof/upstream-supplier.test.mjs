@@ -43,6 +43,58 @@ test('Windows batch spawning rejects unrepresentable newlines and preserves lite
   assert.deepEqual(JSON.parse(result.stdout), values)
 })
 
+test('Windows batch detection handles quoted commands and child PATHEXT without executing appended program tokens', t => {
+  if (process.platform !== 'win32') return
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-command-'))
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}))
+  const batch = path.join(root, 'literal.cmd')
+  const reader = path.join(root, 'reader.cjs')
+  fs.writeFileSync(
+    reader,
+    'process.stdout.write(JSON.stringify(process.argv.slice(2)))',
+  )
+  fs.writeFileSync(
+    batch,
+    `@echo off\r\n"${process.execPath}" "${reader}" %*\r\n`,
+  )
+  const spawn = require('cross-spawn')
+  const values = ['" & echo SKYANCHOR_UNEXPECTED & "', '%SKYANCHOR_SYNTHETIC%']
+  const env = {...process.env}
+  const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH')
+  env[pathKey] = root + path.delimiter + env[pathKey]
+  for (const key of Object.keys(env))
+    if (key.toUpperCase() === 'PATHEXT') delete env[key]
+  env.PATHEXT = '.COM;.EXE;.CMD'
+  env.SKYANCHOR_SYNTHETIC = 'must-not-expand'
+  for (const command of [
+    `"${batch}"`,
+    `${root}${path.sep}lit"er"al.cmd`,
+    'literal',
+  ]) {
+    const result = spawn.sync(command, values, {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 5000,
+      env,
+    })
+    assert.ifError(result.error)
+    assert.equal(
+      result.status,
+      0,
+      JSON.stringify({command, stderr: result.stderr, stdout: result.stdout}),
+    )
+    assert.deepEqual(JSON.parse(result.stdout), values)
+  }
+  const refused = spawn.sync(batch + ' appended', ['synthetic'], {
+    encoding: 'utf8',
+    timeout: 5000,
+  })
+  assert.notEqual(
+    refused.status,
+    0,
+    'A command is one program, not program plus arguments',
+  )
+})
 for (const [name, load] of [
   ['ws8', require],
   ['ws7', createRequire(path.resolve('node_modules', 'metro', 'package.json'))],

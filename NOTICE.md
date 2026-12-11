@@ -61,6 +61,13 @@ copied into the export. Corresponding unmodified supplier source is available
 in the [exact published source archive](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.5.tgz).
 SkyAnchor does not modify Mediabunny's supplied source files.
 
+The build-only cross-spawn 7.1.0 supplier retains its original MIT notice and
+identity. SkyAnchor backports the three runtime files from upstream commit
+`d0ead352a7380492cbb0f6548fa86f19448323c9`, retaining all other supplier files.
+Exact original-archive integrity, patch and installed-file hashes are recorded
+in `patches/cross-spawn-security.json`. This is not the published 7.1.1 package
+or a general waiver of supplier advisories.
+
 The static-web export does not distribute Expo Updates' native bzip2/bspatch
 source or binaries, or the development debugger frontend. Their original
 supplier packages retain their component-specific permissive notices; a native
