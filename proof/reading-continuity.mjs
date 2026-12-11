@@ -15,7 +15,7 @@ export async function verifyReadingContinuity({
   worker,
   report,
 }) {
-  const did = 'did:plc:llllllllllllllllllllllll'
+  const did = 'did:plc:pppppppppppppppppppppppp'
   const contexts = []
   const build = JSON.parse(fs.readFileSync('dist/skyanchor-build.json'))
   const errors = []

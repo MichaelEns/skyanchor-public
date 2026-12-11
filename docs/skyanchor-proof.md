@@ -14,6 +14,11 @@ scroll, Save or Keep mine. The exact pending place must reach real local D1
 with a newer revision. A second such restart after another browser's actual
 Keep mine must instead preserve every cloud byte and visibly say Not syncing,
 including after further reading. No real account data is used.
+The continuity scenario owns a distinct synthetic account: the full runner's
+earlier thread/Back scenario already saves under its original account. Reusing
+that account made the original empty-cloud setup assertion fail; that assertion
+is retained, and no existing scenario's cloud rows are cleared or accepted as
+the new setup.
 
 Owning jump regressions cover negative elastic top overshoot, a viewport change
 during upward travel, and a top jump following a header-control touch without
