@@ -429,6 +429,13 @@ silently treated as a successful tap or accepted profile selection.
 The cold-phone resume receipt also records exact saved occurrence/offset,
 row/header/footer rectangles and visual viewport/insets before and after reload.
 Its original 1,200 ms sample and two-pixel assertion remain unchanged.
+An observed 66-pixel first sample was followed by exact original geometry in
+the separately evaluated diagnostic snapshot, with unchanged saved offset,
+header, viewport and insets. One-boot bounded frame/scroll/resize/capture traces
+now accompany that same first sample; neither a later correct sample nor an
+extra wait substitutes for the original assertion. The precise transient cause
+is not claimed resolved. Instrumentation is removed after sampling and cannot
+persist into later reload scenarios.
 `--cold-phone-resume-only` retains the preceding setup and startup sequence
 for diagnosis; it does not replace the complete release gate.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after

@@ -1780,6 +1780,68 @@ async function runBrowserProof() {
       )
     const phoneBeforeSample = await phoneSample()
     const phoneBefore = await phoneTop()
+    await phonePage.evaluate(
+      ({anchor, did}) => {
+        sessionStorage.setItem(
+          'fixture-cold-reading-trace',
+          JSON.stringify({anchor, did}),
+        )
+      },
+      {anchor: phonePlace.anchor, did: didA},
+    )
+    await phonePage.addInitScript(() => {
+      const raw = sessionStorage.getItem('fixture-cold-reading-trace')
+      if (!raw) return
+      sessionStorage.removeItem('fixture-cold-reading-trace')
+      const {anchor, did} = JSON.parse(raw)
+      const samples = []
+      const started = performance.now()
+      let frame = 0
+      const sample = phase => {
+        const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+          node => node.dataset.skyanchorKey === anchor,
+        )
+        const header = document.querySelector(
+          '[data-testid="mobileHomeHeader"]',
+        )
+        samples.push({
+          phase,
+          at: performance.now(),
+          y: scrollY,
+          top: row?.getBoundingClientRect().top,
+          header: header?.getBoundingClientRect().bottom,
+        })
+        if (samples.length > 180) samples.shift()
+      }
+      const scroll = () => sample('scroll')
+      const resize = () => sample('resize')
+      const capture = event => {
+        if (event.detail.did === did)
+          samples.push({
+            phase: 'capture',
+            at: performance.now(),
+            offset: event.detail.place?.offset,
+            sameAnchor: event.detail.place?.anchor === anchor,
+            intentional: event.detail.intentional,
+          })
+      }
+      const tick = () => {
+        sample('frame')
+        if (performance.now() - started < 20_000)
+          frame = requestAnimationFrame(tick)
+      }
+      addEventListener('scroll', scroll)
+      addEventListener('resize', resize)
+      addEventListener('skyanchor-place', capture)
+      window.fixtureFinishColdTrace = () => {
+        cancelAnimationFrame(frame)
+        removeEventListener('scroll', scroll)
+        removeEventListener('resize', resize)
+        removeEventListener('skyanchor-place', capture)
+        return samples
+      }
+      frame = requestAnimationFrame(tick)
+    })
     await phonePage.reload()
     await phonePage.getByTestId('HomeScreen').waitFor()
     await phonePage.getByTestId('skyanchor-reading-button').waitFor()
@@ -1800,6 +1862,7 @@ async function runBrowserProof() {
       sourcePlace: phonePlace,
       beforeSample: phoneBeforeSample,
       afterSample: await phoneSample(),
+      trace: await phonePage.evaluate(() => window.fixtureFinishColdTrace()),
     })
     assert.ok(
       phoneDelta <= 2,
