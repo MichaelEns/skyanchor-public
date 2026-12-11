@@ -432,6 +432,7 @@ test('A tap on a header control cannot authorize sharing an ensuing browser top 
   const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
   fixture.events.get('touchstart')({target: fixture.keyTarget(true)})
   fixture.scrollBy(-1000)
+  fixture.move(37)
   fixture.flush()
   fixture.events.get('touchend')()
   assert.deepEqual(fixture.jumps, [before])
