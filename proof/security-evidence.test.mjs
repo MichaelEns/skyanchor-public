@@ -40,7 +40,17 @@ test('Command-parser backport rejects file drift and any changed advisory or ver
   )
   t.after(() => fs.rmSync(root, {recursive: true, force: true}))
   fs.cpSync(path.join('node_modules', 'cross-spawn'), root, {recursive: true})
+  const child = path.join(root, 'node_modules', 'fixture-resolution')
+  fs.mkdirSync(child, {recursive: true})
+  fs.writeFileSync(
+    path.join(child, 'package.json'),
+    '{"name":"fixture-resolution","version":"1.0.0"}',
+  )
   assert.equal(verifySpawnBackport(root), true)
+  const unexpected = path.join(root, 'unreviewed.js')
+  fs.writeFileSync(unexpected, 'module.exports = true\n')
+  assert.throws(() => verifySpawnBackport(root), /file-set drift/)
+  fs.unlinkSync(unexpected)
   const known = spawnPatch.advisory
   const advisory = {
     github_advisory_id: known.id,

@@ -9,6 +9,13 @@ owning Windows fixture fails on quoted commands before the patch and then
 preserves literal arguments, resolves child PATHEXT and refuses a combined
 program/argument string. Exact advisory identity, supplier integrity, lock patch,
 complete file set and hashes are mandatory; another finding is not exempted.
+Package-local `node_modules` is resolution data, not one of the supplier's nine
+archive files. As in the complete consumer-inventory helper, only that direct
+dependency subtree is excluded from this supplier-file comparison; its packages
+remain covered by normal installed-copy inventory and lock/audit checks.
+The first hosted run failed the new file-set check. A controlled nested
+resolution subtree reproduces that false failure locally; missing, additional
+or altered supplier files still fail with bounded file-name attribution.
 
 The additional tar findings were checked against installed linkpath reservation,
 decompressor-data and post-EOF buffering code and both sole Crowdin downloader
