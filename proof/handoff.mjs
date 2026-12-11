@@ -2786,18 +2786,35 @@ export async function verifyHandoff({
         assert.deepEqual(await cloud(), newer)
       }
       const beforePlacementCancel = await savedBytes(a)
-      await a.evaluate(() => {
-        window.fixtureResumeScroll = window.scrollBy
-        window.scrollBy = function (...args) {
-          window.scrollBy = window.fixtureResumeScroll
-          window.fixtureResumeScroll.apply(window, args)
-          window.dispatchEvent(new WheelEvent('wheel', {deltaY: 1}))
-        }
-      })
+      held = aControls.holdTimeline(30, 450)
       try {
         await readingAction(a, 'Resume other device')
+        await reached(held, a)
+        await a.evaluate(() => {
+          window.fixturePlacementCancel = {armedAt: performance.now(), calls: 0}
+          window.fixtureResumeScroll = window.scrollBy
+          window.scrollBy = function (...args) {
+            window.scrollBy = window.fixtureResumeScroll
+            window.fixtureResumeScroll.apply(window, args)
+            window.fixturePlacementCancel.calls++
+            window.fixturePlacementCancel.inputAt = performance.now()
+            window.dispatchEvent(new WheelEvent('wheel', {deltaY: 1}))
+          }
+        })
+        held.release()
         await expect(a.getByTestId('skyanchor-resume-result')).toContainText(
           'Resume cancelled',
+        )
+        report.placementCancellation = await a.evaluate(() => ({
+          ...window.fixturePlacementCancel,
+          cancelledAt: performance.now(),
+        }))
+        assert.equal(report.placementCancellation.calls, 1)
+        assert.ok(
+          report.placementCancellation.cancelledAt -
+            report.placementCancellation.inputAt <
+            5000,
+          'Exact-placement input must cancel within the original five seconds',
         )
         await a.evaluate(
           () =>
@@ -2812,8 +2829,10 @@ export async function verifyHandoff({
         )
         assert.deepEqual(await cloud(), newer)
       } finally {
+        held.release()
         await a.evaluate(() => {
-          window.scrollBy = window.fixtureResumeScroll
+          if (window.fixtureResumeScroll)
+            window.scrollBy = window.fixtureResumeScroll
         })
       }
     } finally {

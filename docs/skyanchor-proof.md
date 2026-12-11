@@ -136,6 +136,14 @@ settlement, and real wheel/touch input still cancels before saving. The producti
 frozen-offer proof injects a three-pixel layout scroll during that correction
 frame and retains the exact frozen position, newer cloud revision and subsequent
 explicit-cancellation assertions.
+The exact-placement cancellation case first reaches a held final history page
+within the existing fifteen-second request bound, then arms its one-shot
+scroll/input injection and releases that page. It retains the original
+five-second cancellation assertion and every saved-byte/cloud comparison,
+and requires exactly one injected input with measured cancellation latency.
+A full run previously started that assertion while still fetching page twelve
+of the deep history, before reaching exact placement. Retrieval time is not
+evidence that an input which has not yet been injected failed to cancel.
 
 Shared-place agreement now uses the same one-CSS-pixel tolerance as restore
 settlement. A half-pixel WebKit residual at the exact same occurrence cannot
