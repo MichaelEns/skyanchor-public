@@ -69,6 +69,14 @@ row before its resize, not an offscreen-only snapshot. Production jump proof
 adds controlled elastic scrollY sampling over actual top geometry and a real
 intermediate scroll/resize in both engines, while retaining exact pre-jump
 checkpoint/offset, independent Return, cloud/history/clock and no-write checks.
+The resize sequence performs actual start-to-500-pixel travel, delivers its
+scroll observation, resizes and reaches zero within one task. It verifies
+the intermediate and post-resize viewport, so no intervening native scrollend
+can turn this into two independent jumps. The former fixture depended on
+a native smooth-scroll intermediate event; hosted CI delivered none and
+correctly failed the fixture-exercised assertion. Native smooth Undo remains
+an independent required case; no animation duration or missing event is
+assumed to prove resize coverage.
 Dismissed-notice recovery must be visible immediately inside the opened panel.
 These are equivalent sequences, not an identification of the physical tap or
 proof that an already-lost unsaved place can be reconstructed.

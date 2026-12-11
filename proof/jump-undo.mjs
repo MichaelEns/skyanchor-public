@@ -151,15 +151,20 @@ export async function verifyJumpUndo({
         } else if (behavior === 'resized') {
           await page.evaluate(() => {
             const start = scrollY
-            window.fixtureJumpResized = false
-            const resize = () => {
-              if (scrollY <= 100 || scrollY >= start - 100) return
-              removeEventListener('scroll', resize)
-              window.fixtureJumpResized = true
-              dispatchEvent(new Event('resize'))
+            scrollTo({top: 500, behavior: 'instant'})
+            const intermediate = scrollY
+            if (intermediate <= 1 || intermediate >= start)
+              throw new Error(
+                'Resize fixture requires real intermediate upward travel',
+              )
+            dispatchEvent(new Event('scroll'))
+            dispatchEvent(new Event('resize'))
+            window.fixtureJumpResizeMeasurements = {
+              start,
+              intermediate,
+              afterResize: scrollY,
             }
-            addEventListener('scroll', resize)
-            scrollTo({top: 0, behavior: 'smooth'})
+            scrollTo({top: 0, behavior: 'instant'})
           })
         } else {
           await page.evaluate(
@@ -170,11 +175,16 @@ export async function verifyJumpUndo({
         await expect
           .poll(() => page.evaluate(() => scrollY))
           .toBeLessThanOrEqual(1)
-        if (behavior === 'resized')
-          assert.equal(
-            await page.evaluate(() => window.fixtureJumpResized),
-            true,
-          )
+        const resize =
+          behavior === 'resized'
+            ? await page.evaluate(() => window.fixtureJumpResizeMeasurements)
+            : undefined
+        if (behavior === 'resized') {
+          assert.ok(resize, 'Resize sequence must actually execute')
+          assert.ok(resize.start > innerHeightFor(index))
+          assert.equal(resize.intermediate, 500)
+          assert.equal(resize.afterResize, resize.intermediate)
+        }
         const undo = page.getByTestId('skyanchor-undo-jump')
         await expect(undo).toBeVisible()
         const clearance = index
@@ -199,7 +209,12 @@ export async function verifyJumpUndo({
             })
           : undefined
         report.jumpUndoMeasurements ??= []
-        report.jumpUndoMeasurements.push({browser: index, behavior, clearance})
+        report.jumpUndoMeasurements.push({
+          browser: index,
+          behavior,
+          clearance,
+          resize,
+        })
         if (index) {
           assert.ok(
             !clearance.horizontalOverlap || clearance.gap >= 14,
