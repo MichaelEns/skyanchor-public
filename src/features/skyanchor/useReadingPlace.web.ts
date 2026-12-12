@@ -15,6 +15,7 @@ import {
   type ReadingPlace,
   ReadingWindowError,
   readSnapshot,
+  recordReadingCapture,
 } from './domain'
 
 const departures = new Map<string, {place: ReadingPlace; epoch: number}>()
@@ -226,6 +227,7 @@ export function useReadingPlace({
       JSON.stringify(desired.current) !== JSON.stringify(place)
     try {
       latest.current.save(place)
+      if (did) recordReadingCapture(localStorage, did, feed, place, intentional)
       desired.current = place
       localSaveFailed.current = false
       setSaveError('')
@@ -348,26 +350,34 @@ export function useReadingPlace({
       lastScrollY.current = window.scrollY
       if (leaving.current) return
       if (window.scrollY === correctedScrollY.current) return
-      if (switching.current) {
-        if (!correcting.current) pendingTarget.current?.cancel()
-        return
-      }
+      // Explicit placement owns layout scrolls; its input handlers cancel it.
+      if (switching.current) return
       if (correcting.current) {
         cancelAnimationFrame(correctionFrame.current)
         correcting.current = false
       }
+      const start =
+        jumpStart.current ??
+        (window.scrollY < previousY && desired.current
+          ? {place: desired.current, y: previousY, at: Date.now()}
+          : undefined)
       if (
-        isElastic() ||
+        start &&
+        Date.now() - start.at <= 250 &&
+        window.scrollY <= READING_POSITION_TOLERANCE &&
+        start.y - Math.max(0, window.scrollY) >=
+          (window.visualViewport?.height ?? window.innerHeight)
+      ) {
+        jumpStart.current = undefined
+        latest.current.onJump?.(start.place)
+      }
+      if (isElastic()) return
+      if (
         window.scrollY > previousY ||
         (jumpStart.current && Date.now() - jumpStart.current.at > 250)
       )
         jumpStart.current = undefined
-      if (
-        !isElastic() &&
-        window.scrollY < previousY &&
-        !jumpStart.current &&
-        desired.current
-      )
+      if (window.scrollY < previousY && !jumpStart.current && desired.current)
         jumpStart.current = {
           place: desired.current,
           y: previousY,
@@ -376,14 +386,8 @@ export function useReadingPlace({
       const jump = jumpStart.current
       if (jump) {
         jump.at = Date.now()
-        if (
-          window.scrollY <= READING_POSITION_TOLERANCE &&
-          jump.y - window.scrollY >=
-            (window.visualViewport?.height ?? window.innerHeight)
-        ) {
+        if (window.scrollY <= READING_POSITION_TOLERANCE)
           jumpStart.current = undefined
-          latest.current.onJump?.(jump.place)
-        }
       }
       correctedScrollY.current = undefined
       capturePaused.current = false
@@ -416,7 +420,18 @@ export function useReadingPlace({
       if (profile) observer.observe(profile)
     }
     window.addEventListener('scroll', onScroll, {passive: true})
-    const onPanStart = () => {
+    const onPanStart = (event?: TouchEvent) => {
+      if (
+        event?.target instanceof HTMLElement &&
+        !getRoot()?.contains(event.target) &&
+        event.target.closest(
+          'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
+        )
+      ) {
+        clearScrollIntent()
+        rememberJumpStart()
+        return
+      }
       rememberJumpStart()
       departures.delete(entry)
       scrollContact.current = 'touch'
@@ -520,9 +535,12 @@ export function useReadingPlace({
       panningUntil.current = 0
     }
     const onResize = () => {
+      const jump = jumpStart.current
       cancelIntent()
       flushCapture()
       correct()
+      if (!correcting.current && jump && window.scrollY < jump.y)
+        jumpStart.current = jump
     }
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('pointerup', onPointerEnd, true)

@@ -4,6 +4,7 @@ import {
   invalidateReadingAccount,
   JUMP_RETURN_PREFIX,
   RETURN_PREFIX,
+  SHARING_PREFIX,
   STORAGE_PREFIX,
 } from './domain'
 
@@ -103,6 +104,7 @@ export function clearReadingAccount(did: string, revokeSession = true) {
   localStorage.removeItem(STORAGE_PREFIX + did)
   localStorage.removeItem(RETURN_PREFIX + did)
   localStorage.removeItem(JUMP_RETURN_PREFIX + did)
+  localStorage.removeItem(SHARING_PREFIX + did)
   localStorage.removeItem('skyanchor:sync-enabled:' + did)
   localStorage.removeItem('skyanchor:revision:' + did)
   localStorage.removeItem('skyanchor:historic-local:' + did)
@@ -112,6 +114,7 @@ export function clearReadingAccount(did: string, revokeSession = true) {
         STORAGE_PREFIX,
         RETURN_PREFIX,
         JUMP_RETURN_PREFIX,
+        SHARING_PREFIX,
         'skyanchor:revision:',
         'skyanchor:historic-local:',
       ].some(prefix => key.startsWith(prefix + did + ':author|'))

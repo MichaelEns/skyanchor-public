@@ -1038,9 +1038,7 @@ let PostFeed = ({
       })
       const message = controller.signal.aborted
         ? l`Loading cancelled. Your reading window is unchanged.`
-        : readingFeed !== 'following'
-          ? l`Could not connect all newer history within service or retrieval limits. Your window is unchanged. Retry Load new posts, or open Reading place and choose Go to latest posts.`
-          : l`Could not connect all newer history within service or retrieval limits. Your window is unchanged; retry Load new posts.`
+        : l`Could not connect all newer history within service or retrieval limits. Your window is unchanged. Retry Load new posts, or open Reading place and choose Go to latest posts.`
       setReadingError(message)
       Toast.show(message)
     } finally {
@@ -1060,13 +1058,12 @@ let PostFeed = ({
     if (
       !skyanchorEnabled ||
       !readingFeed ||
-      readingFeed === 'following' ||
       !currentAccount ||
       !readingScope.current.active ||
       readingScope.current.did !== currentAccount.did ||
       readingScope.current.feed !== readingFeed
     )
-      throw new Error(l`The profile reading window is not active.`)
+      throw new Error(l`The reading window is not active.`)
     if (newerRequest.current || resumeRequest.current)
       throw new Error(l`Finish or cancel the current reading operation first.`)
     const started = readingScope.current
@@ -1097,6 +1094,8 @@ let PostFeed = ({
     const storedBefore = localStorage.getItem(storedKey)
     const returnKey = readingStorageKey(RETURN_PREFIX, did, readingFeed)
     const returnBefore = localStorage.getItem(returnKey)
+    const jumpKey = readingStorageKey(JUMP_RETURN_PREFIX, did, readingFeed)
+    const jumpBefore = localStorage.getItem(jumpKey)
     let raw: {pages: FeedPageUnselected[]; pageParams: unknown[]} | undefined
     let integrated: typeof raw
     let local: ReadingPlace | undefined
@@ -1106,8 +1105,8 @@ let PostFeed = ({
       local = reading.snapshot()
       if (!raw || !local || !active())
         throw new Error(l`The current reading window is not ready.`)
-      const checkpoint =
-        returnBefore === null ? snapshotWindow(local, raw.pages) : undefined
+      const sourceCheckpoint = snapshotWindow(local, raw.pages)
+      const checkpoint = returnBefore === null ? sourceCheckpoint : undefined
       const api = readingFeedAPI(appviewClient, readingFeed)
       const response = await api.fetch({
         cursor: undefined,
@@ -1136,7 +1135,7 @@ let PostFeed = ({
         )
       }
       if (committedReading.current.data?.pages[0]?.api !== api)
-        throw new Error(l`The latest profile window did not finish rendering.`)
+        throw new Error(l`The latest reading window did not finish rendering.`)
       const keys = committedReading.current.feedItems.flatMap(row => {
         const key = getRowKey(row)
         return key ? [key] : []
@@ -1154,7 +1153,17 @@ let PostFeed = ({
       scrollElRef?.current?.scrollToOffset({offset: 0, animated: false})
       await reading.setTarget(place, true, controller.signal)
       if (!active() || queryClient.getQueryData(key) !== integrated)
-        throw new Error(l`The profile reading window changed during placement.`)
+        throw new Error(l`The reading window changed during placement.`)
+      if (readingFeed === 'following') {
+        saveReturnCheckpoint(
+          localStorage,
+          did,
+          sourceCheckpoint,
+          readingFeed,
+          JUMP_RETURN_PREFIX,
+        )
+        setJumpPlace(sourceCheckpoint.place)
+      }
       if (checkpoint) {
         saveReturnCheckpoint(localStorage, did, checkpoint, readingFeed)
         setCanReturn(true)
@@ -1172,6 +1181,18 @@ let PostFeed = ({
         reading.abandonTarget(() => queryClient.setQueryData(key, raw))
         if (storedBefore === null) localStorage.removeItem(storedKey)
         else localStorage.setItem(storedKey, storedBefore)
+        if (readingFeed === 'following') {
+          if (jumpBefore === null) localStorage.removeItem(jumpKey)
+          else localStorage.setItem(jumpKey, jumpBefore)
+          setJumpPlace(
+            readReturnCheckpoint(
+              localStorage,
+              did,
+              readingFeed,
+              JUMP_RETURN_PREFIX,
+            )?.place,
+          )
+        }
         if (local) {
           try {
             await reading.setTarget(local, true)
@@ -1182,7 +1203,7 @@ let PostFeed = ({
           }
         }
       }
-      logger.warn('SkyAnchor latest profile context was not opened', {
+      logger.warn('SkyAnchor latest reading context was not opened', {
         safeMessage: error,
       })
       throw new Error(
@@ -1900,7 +1921,7 @@ let PostFeed = ({
           localSaveError={reading.saveError}
           onRefresh={loadNewer}
           onLatest={loadNewer}
-          onGoToLatest={readingFeed !== 'following' ? goToLatest : undefined}
+          onGoToLatest={goToLatest}
           loading={newerStatus}
           onReturn={() => returnToPlace()}
           onUndoJump={() => returnToPlace(true)}

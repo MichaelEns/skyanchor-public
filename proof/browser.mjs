@@ -18,6 +18,7 @@ import {verifyPhoneSearch} from './phone-search.mjs'
 import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
 import {verifyJumpUndo} from './jump-undo.mjs'
+import {verifyReadingContinuity} from './reading-continuity.mjs'
 import {
   verifyAutomaticSource,
   verifyHandoff,
@@ -117,6 +118,10 @@ function holdApi(method, {cookie, scenario} = {}) {
   return hold
 }
 const served = new Set()
+const checkpointTransport = []
+const checkpointSockets = new WeakMap()
+let checkpointSocketNumber = 0
+let checkpointRequestNumber = 0
 const server = https.createServer(
   {
     key: forge.pki.privateKeyToPem(pair.privateKey),
@@ -126,6 +131,33 @@ const server = https.createServer(
     try {
       const url = new URL(request.url, origin)
       if (url.pathname.startsWith('/api/skyanchor/')) {
+        let transport
+        if (url.pathname === '/api/skyanchor/place') {
+          if (!checkpointSockets.has(request.socket))
+            checkpointSockets.set(request.socket, ++checkpointSocketNumber)
+          transport = {
+            number: ++checkpointRequestNumber,
+            socket: checkpointSockets.get(request.socket),
+            started: Date.now(),
+            method: request.method,
+          }
+          checkpointTransport.push(transport)
+          if (checkpointTransport.length > 200) checkpointTransport.shift()
+          request.on('aborted', () => {
+            transport.requestAborted = Date.now()
+          })
+          response.on('finish', () => {
+            transport.finished = Date.now()
+          })
+          response.on('close', () => {
+            transport.closed = Date.now()
+            transport.writableFinished = response.writableFinished
+          })
+          response.on('error', error => {
+            transport.error = error.message
+            errors.push('Checkpoint transport error: ' + error.message)
+          })
+        }
         const chunks = []
         for await (const chunk of request) chunks.push(chunk)
         const body = Buffer.concat(chunks)
@@ -136,6 +168,12 @@ const server = https.createServer(
           ...(body.length ? {body} : {}),
         })
         const responseBytes = Buffer.from(await result.arrayBuffer())
+        if (transport) {
+          transport.workerCompleted = Date.now()
+          transport.status = result.status
+          transport.bodyBytes = responseBytes.length
+          transport.contentLength = result.headers.get('content-length')
+        }
         if (
           apiHold?.method === request.method &&
           url.pathname === '/api/skyanchor/place' &&
@@ -155,7 +193,14 @@ const server = https.createServer(
           await hold.done
           apiHolds.delete(hold)
         }
-        response.writeHead(result.status, Object.fromEntries(result.headers))
+        const responseHeaders = Object.fromEntries(result.headers)
+        if (responseBytes.length) {
+          delete responseHeaders['transfer-encoding']
+          responseHeaders['content-length'] = String(responseBytes.length)
+        }
+        if (transport)
+          transport.contentLength = responseHeaders['content-length'] ?? null
+        response.writeHead(result.status, responseHeaders)
         response.end(responseBytes)
         return
       }
@@ -963,6 +1008,7 @@ const report = {
   unexpected,
   errors,
   contexts: [],
+  checkpointTransport,
 }
 let desktopBrowser,
   phoneBrowser,
@@ -972,16 +1018,21 @@ let desktopBrowser,
   pwaContext,
   freshPhoneContext
 async function runBrowserProof() {
+  const browserChannel =
+    process.env.SKYANCHOR_BROWSER_CHANNEL ??
+    (process.platform === 'win32' ? 'msedge' : undefined)
   desktopBrowser = await chromium.launch({
-    ...(process.env.SKYANCHOR_BROWSER_CHANNEL
-      ? {channel: process.env.SKYANCHOR_BROWSER_CHANNEL}
-      : {}),
+    ...(browserChannel ? {channel: browserChannel} : {}),
     args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
   })
   report.desktopBrowser = {
-    channel: process.env.SKYANCHOR_BROWSER_CHANNEL ?? 'chromium',
+    channel: browserChannel ?? 'chromium',
     version: desktopBrowser.version(),
   }
+  assert.ok(
+    Number.parseInt(report.desktopBrowser.version, 10) >= 157,
+    'Chromium 157+ is required for upstream no-store streamed-response completion; select an installed fixed browser with SKYANCHOR_BROWSER_CHANNEL',
+  )
   phoneBrowser = await webkit.launch()
   desktop = await desktopBrowser.newContext({
     viewport: {width: 1280, height: 900},
@@ -1319,7 +1370,10 @@ async function runBrowserProof() {
     report.passed = true
     return
   }
-  if (process.argv.includes('--profile-latest-only')) {
+  if (
+    process.argv.includes('--profile-latest-only') ||
+    process.argv.includes('--following-latest-only')
+  ) {
     await verifyProfileLatest({
       desktopBrowser,
       phoneBrowser,
@@ -1331,6 +1385,7 @@ async function runBrowserProof() {
       origin,
       report,
       labeler: api.moderation.did,
+      followingFeed: process.argv.includes('--following-latest-only'),
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1474,6 +1529,18 @@ async function runBrowserProof() {
       report,
       entries,
       installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (process.argv.includes('--reading-continuity-only')) {
+    await verifyReadingContinuity({
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1767,6 +1834,68 @@ async function runBrowserProof() {
       )
     const phoneBeforeSample = await phoneSample()
     const phoneBefore = await phoneTop()
+    await phonePage.evaluate(
+      ({anchor, did}) => {
+        sessionStorage.setItem(
+          'fixture-cold-reading-trace',
+          JSON.stringify({anchor, did}),
+        )
+      },
+      {anchor: phonePlace.anchor, did: didA},
+    )
+    await phonePage.addInitScript(() => {
+      const raw = sessionStorage.getItem('fixture-cold-reading-trace')
+      if (!raw) return
+      sessionStorage.removeItem('fixture-cold-reading-trace')
+      const {anchor, did} = JSON.parse(raw)
+      const samples = []
+      const started = performance.now()
+      let frame = 0
+      const sample = phase => {
+        const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+          node => node.dataset.skyanchorKey === anchor,
+        )
+        const header = document.querySelector(
+          '[data-testid="mobileHomeHeader"]',
+        )
+        samples.push({
+          phase,
+          at: performance.now(),
+          y: scrollY,
+          top: row?.getBoundingClientRect().top,
+          header: header?.getBoundingClientRect().bottom,
+        })
+        if (samples.length > 180) samples.shift()
+      }
+      const scroll = () => sample('scroll')
+      const resize = () => sample('resize')
+      const capture = event => {
+        if (event.detail.did === did)
+          samples.push({
+            phase: 'capture',
+            at: performance.now(),
+            offset: event.detail.place?.offset,
+            sameAnchor: event.detail.place?.anchor === anchor,
+            intentional: event.detail.intentional,
+          })
+      }
+      const tick = () => {
+        sample('frame')
+        if (performance.now() - started < 20_000)
+          frame = requestAnimationFrame(tick)
+      }
+      addEventListener('scroll', scroll)
+      addEventListener('resize', resize)
+      addEventListener('skyanchor-place', capture)
+      window.fixtureFinishColdTrace = () => {
+        cancelAnimationFrame(frame)
+        removeEventListener('scroll', scroll)
+        removeEventListener('resize', resize)
+        removeEventListener('skyanchor-place', capture)
+        return samples
+      }
+      frame = requestAnimationFrame(tick)
+    })
     await phonePage.reload()
     await phonePage.getByTestId('HomeScreen').waitFor()
     await phonePage.getByTestId('skyanchor-reading-button').waitFor()
@@ -1787,6 +1916,7 @@ async function runBrowserProof() {
       sourcePlace: phonePlace,
       beforeSample: phoneBeforeSample,
       afterSample: await phoneSample(),
+      trace: await phonePage.evaluate(() => window.fixtureFinishColdTrace()),
     })
     assert.ok(
       phoneDelta <= 2,
@@ -1906,6 +2036,19 @@ async function runBrowserProof() {
       origin,
       report,
       labeler: api.moderation.did,
+    })
+    await verifyProfileLatest({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      author: didSharon,
+      original: authorFeeds.get(didSharon),
+      origin,
+      report,
+      labeler: api.moderation.did,
+      followingFeed: true,
     })
     await legacyReturnFixture(page, didA)
     await readingPanel(page)
@@ -2953,6 +3096,13 @@ async function runBrowserProof() {
   report.checks.push(
     'Logged-out Chromium app root registers PWA; manifest/icons, private API denied/no-store, zero caches, capture-failure refusal, waiting update prompt and explicit activation/reload passed. Exported SW carries the production input hash; the fixture appends a second revision to simulate a subsequent release without changing app inputs.',
   )
+  await verifyReadingContinuity({
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+  })
   await verifyYouTube({
     desktopBrowser,
     phoneBrowser,

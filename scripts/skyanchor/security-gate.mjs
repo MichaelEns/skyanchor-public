@@ -13,6 +13,11 @@ import {
 } from './security-policy.mjs'
 import {parseAllDocuments} from 'yaml'
 import {
+  isReviewedSpawnAdvisory,
+  spawnPatch,
+  verifySpawnBackport,
+} from './spawn-backport.mjs'
+import {
   verifyBrowserArtifacts,
   verifyDependencySources,
 } from './bundle-evidence.mjs'
@@ -111,6 +116,7 @@ if (
 const inventory = dependencyEvidence([
   ...Object.keys(usagePolicy.reviews),
   'zod',
+  'cross-spawn',
 ])
 const context = {
   lock: textHash('pnpm-lock.yaml'),
@@ -163,6 +169,18 @@ for (const pkg of [
     packageState.set(pkg.directory, 'verified-backport')
   }
 }
+if (
+  lock.packages?.['cross-spawn@7.1.0']?.resolution?.integrity !==
+    spawnPatch.supplierIntegrity ||
+  lock.patchedDependencies?.['cross-spawn@7.1.0'] !== spawnPatch.patchSha256
+)
+  throw new Error('Command parser supplier or lock patch identity drift')
+const spawnCopies = inventory['cross-spawn'].copies.filter(
+  pkg => pkg.name === spawnPatch.package,
+)
+if (!spawnCopies.length)
+  throw new Error('Command parser supplier evidence is missing')
+for (const pkg of spawnCopies) verifySpawnBackport(pkg.directory)
 const advisories = Object.values(audit.advisories).map(advisory => ({
   id: advisory.github_advisory_id,
   package: advisory.module_name,
@@ -198,12 +216,20 @@ const advisories = Object.values(audit.advisories).map(advisory => ({
         )
         .every(pkg => packageState.get(pkg.directory) === 'verified-backport')
         ? 'Owning-parser backport verified by exact six-file hashes; supplier advisory retained, not a vendor-fixed version'
-        : assessBuildUsage(advisory, inventory[advisory.module_name], {
-            ...context,
-            bundled: [...evidence.browser, ...worker.packages].some(
-              pkg => pkg.name === advisory.module_name,
-            ),
-          }),
+        : isReviewedSpawnAdvisory(advisory) &&
+            finding.version === spawnPatch.version &&
+            !finding.browser &&
+            !finding.worker
+          ? 'Owning command-parser backport verified against every installed file and exact official postimages; raw advisory retained, not a vendor-fixed version'
+          : assessBuildUsage(advisory, inventory[advisory.module_name], {
+              ...context,
+              bundled: [...evidence.browser, ...worker.packages].some(
+                pkg =>
+                  pkg.name === advisory.module_name ||
+                  (advisory.module_name === 'css-what' &&
+                    pkg.name === 'css-select'),
+              ),
+            }),
   })),
 }))
 fs.writeFileSync(

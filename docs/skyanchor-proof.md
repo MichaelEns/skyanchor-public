@@ -1,5 +1,86 @@
 # Verification
 
+The command-parser supplier remains cross-spawn 7.1.0 with a maintained patch,
+not a claimed vendor-fixed version. Its three changed runtime files are exact
+postimages of upstream fix `d0ead352a7380492cbb0f6548fa86f19448323c9`.
+The original cached archive is independently SRI-verified; all nine installed
+files, unchanged license/dependencies and every lock edge are verified. The
+owning Windows fixture fails on quoted commands before the patch and then
+preserves literal arguments, resolves child PATHEXT and refuses a combined
+program/argument string. Exact advisory identity, supplier integrity, lock patch,
+complete file set and hashes are mandatory; another finding is not exempted.
+Package-local `node_modules` is resolution data, not one of the supplier's nine
+archive files. As in the complete consumer-inventory helper, only that direct
+dependency subtree is excluded from this supplier-file comparison; its packages
+remain covered by normal installed-copy inventory and lock/audit checks.
+The first hosted run failed the new file-set check. A controlled nested
+resolution subtree reproduces that false failure locally; missing, additional
+or altered supplier files still fail with bounded file-name attribution.
+
+The additional tar findings were checked against installed linkpath reservation,
+decompressor-data and post-EOF buffering code and both sole Crowdin downloader
+branches. Catch handlers and decompression ratios do not make those paths safe;
+the bound install/prepare/release commands never invoke that downloader.
+The Glob ignore-brace finding's described slashRoot composition is absent from
+the installed 13.x implementation. Older copies and every direct caller remain
+bound: local owned roots/configuration, not uploaded roots or selectors.
+The changed cancellation advisory metadata is retained as returned by the
+registry; it does not undo the independently verified 13.0.7 backport.
+
+css-what's installed 6.2.2/7.0.0 parser recursion and missing structural-delimiter
+escapes remain vulnerable for arbitrary hostile selectors. Full direct-consumer
+review covers css-select 5/6 and SVGO 4.1.0: the native CSS SVG helpers are unused
+by this app, and static-web runtime source inventories must exclude both
+css-what and css-select. SVGO's accepted hook input is reviewed repository
+artwork, not uploaded XML/CSS or a selector service. Native SVG CSS parsing and
+general SVGO use are not accepted as safe by this restricted static-web review.
+Exact all-copy/consumer source inventories, all three raw advisory identities,
+release operations and runtime exclusion remain bound and fail on drift.
+
+The December reading-continuity regression executes the actual toolbar check
+after process-local intent has been lost. The released check leaves deliberate
+unsent reading paused even against its unchanged acknowledged cloud baseline.
+A bounded local journal now retains that evidence without treating a revision
+or last-writer ID alone as consent. Exact-state/revision drift, deletion,
+passive movement, historical pause, malformed metadata, account removal and
+an in-flight save with newer input remain explicit contrasts.
+Header-control touch exclusion is scoped outside the actual reading-feed root:
+feed cards are links, and swiping them must still authorize deliberate reading.
+The owning regression fails on the overly broad prospective exclusion, and the
+cold-context production fixture dispatches its touch on the actual visible
+rendered feed link around real viewport movement, not on `window`.
+`pnpm skyanchor:e2e --reading-continuity-only` also runs in the full gate:
+phone WebKit performs actual reading and a controlled failed PUT, exports its
+real synthetic storage, closes the entire context, and reopens without another
+scroll, Save or Keep mine. The exact pending place must reach real local D1
+with a newer revision. A second such restart after another browser's actual
+Keep mine must instead preserve every cloud byte and visibly say Not syncing,
+including after further reading. No real account data is used.
+The continuity scenario owns a distinct synthetic account: the full runner's
+earlier thread/Back scenario already saves under its original account. Reusing
+that account made the original empty-cloud setup assertion fail; that assertion
+is retained, and no existing scenario's cloud rows are cleared or accepted as
+the new setup.
+
+Owning jump regressions cover negative elastic top overshoot, a viewport change
+during upward travel, and a top jump following a header-control touch without
+sharing intent. The viewport-change fixture has a real visible intermediate
+row before its resize, not an offscreen-only snapshot. Production jump proof
+adds controlled elastic scrollY sampling over actual top geometry and a real
+intermediate scroll/resize in both engines, while retaining exact pre-jump
+checkpoint/offset, independent Return, cloud/history/clock and no-write checks.
+The resize sequence performs actual start-to-500-pixel travel, delivers its
+scroll observation, resizes and reaches zero within one task. It verifies
+the intermediate and post-resize viewport, so no intervening native scrollend
+can turn this into two independent jumps. The former fixture depended on
+a native smooth-scroll intermediate event; hosted CI delivered none and
+correctly failed the fixture-exercised assertion. Native smooth Undo remains
+an independent required case; no animation duration or missing event is
+assumed to prove resize coverage.
+Dismissed-notice recovery must be visible immediately inside the opened panel.
+These are equivalent sequences, not an identification of the physical tap or
+proof that an already-lost unsaved place can be reconstructed.
+
 `pnpm skyanchor:e2e --jump-undo-only` exercises instantaneous and animated
 browser-owned jumps to the top in Chromium and phone-sized WebKit. It records
 the actual pre-jump occurrence/offset, requires visible Undo, tests cold reopen
@@ -25,6 +106,11 @@ retain its exact offset through item/Back and cold reopen, and load contiguous
 older rows beyond the cached tail with no receiving/passive-pagination PUT.
 Every exact cloud row, history row and clock value remains unchanged.
 This models aged history, not a physical iPhone or its precise failure sequence.
+Its source checkpoint is explicitly saved after Connect, rather than depending
+on incidental pre-connect intent surviving passive pagination and panel setup.
+A complete run reached Connected with no source save in that setup. The original
+five-second confirmation and exact source/cloud-state checks remain; the
+separate scroll-only automatic-source proofs still forbid a source Save helper.
 
 Profile isolation compares the complete source snapshot at each actual inactive
 boundary. Re-entering Posts can legitimately grow its bounded cache as older
@@ -49,12 +135,29 @@ scroll position can also cancel its pending completion frame and become the
 new local checkpoint; the correction's own scroll still cannot count as input.
 Owning tests cover that pre-frame Back race, cold departure, account/entry
 isolation and unchanged non-intentional sharing semantics.
-Explicit Resume/Return retain their correction-frame layout-scroll guard instead
-of mistaking those movements for cancellation. They still require exact bounded
-settlement, and real wheel/touch input still cancels before saving. The production
+Explicit Resume/Return own passive layout scrolls throughout bounded settlement,
+including the gap after a correction frame clears. Real wheel, touch, keyboard
+and scrollbar input still cancels before saving; ordinary Back continues to
+capture subsequent reading movement. A hosted Undo reached its exact position
+but retained the recovery record. A controlled three-pixel layout scroll after
+the second RAF reproduces that same failure on the old production bundle:
+position succeeds but the original five-second record-consumption assertion
+fails. The old hook cancelled its pending target once the correction-frame flag
+cleared, even without user input. The new owning and both-engine production
+cases require that late layout to settle and consume only the completed Undo,
+retaining the original 60-frame, three-stable-frame, one-pixel settlement and
+two-pixel visible return checks. The production
 frozen-offer proof injects a three-pixel layout scroll during that correction
 frame and retains the exact frozen position, newer cloud revision and subsequent
 explicit-cancellation assertions.
+The exact-placement cancellation case first reaches a held final history page
+within the existing fifteen-second request bound, then arms its one-shot
+scroll/input injection and releases that page. It retains the original
+five-second cancellation assertion and every saved-byte/cloud comparison,
+and requires exactly one injected input with measured cancellation latency.
+A full run previously started that assertion while still fetching page twelve
+of the deep history, before reaching exact placement. Retrieval time is not
+evidence that an input which has not yet been injected failed to cancel.
 
 Shared-place agreement now uses the same one-CSS-pixel tolerance as restore
 settlement. A half-pixel WebKit residual at the exact same occurrence cannot
@@ -114,6 +217,13 @@ are not accepted or filtered. Request phase/completion and navigation-start
 receipts support attribution if it fails. `--startup-only` and
 `--startup-cached-adult-only` are focused browser selectors, not replacements
 for the complete release gate.
+The cached-known-region case also retains boot bundle/geolocation request
+start/finish/failure and bounded DOM/resource-phase attribution. One full run
+reached no intercepted geolocation request within its original five-second
+assertion; the precise cause was not observable in that receipt. The request
+assertion and overall twenty-second startup bound remain unchanged.
+`--startup-cached-geo-only` exposes that exact scenario on both engines without
+claiming a passing diagnostic run fixes the natural failure.
 The recovered-region case returns from Moderation through its actual Go back
 control (with the existing Home fallback) and verifies that the document remains
 unchanged. Its initial cold
@@ -294,6 +404,16 @@ be consumed, renewal must complete, and subsequent automatic sharing must
 advance the actual D1 row; no expected error or revision check is removed.
 `--automatic-source-only` exposes that unchanged full-gate scenario directly.
 
+`pnpm skyanchor:e2e --following-latest-only` reuses the full latest-window proof
+on Following, in both engines and the default full gate. The unchanged product
+first fails because Go to latest posts is absent after an unbridgeable history
+gap. The new action uses only the fresh window, preserves cloud/history/write
+counts, skips the moderated first row, and settles within two pixels. Failed
+and empty requests roll back. After cold reopen, independent Undo restores the
+actual departure within two pixels without consuming an earlier Return.
+The original bridge bounds and no-moving ordinary Load new posts are unchanged;
+going latest is an explicit choice, not a silent fallback after a failed bridge.
+
 `pnpm skyanchor:e2e --profile-latest-only` covers explicit profile latest
 recovery on desktop Chromium and phone-sized WebKit, also included in the
 default browser gate. A synthetic author history with no overlap must first
@@ -344,6 +464,57 @@ its later reload. Its exact natural cause is not represented as fixed. Client
 signal and body-completion traces now retain that pre-reload phase; the next
 complete focused run passed with no request/body errors. That focused pass is
 not a substitute for the new exact head's full local and hosted gates.
+A later local run also saw a successful PUT consumed by the application before
+the browser driver reported ERR_ABORTED and unavailable response-body data.
+There was no recorded client signal abort or contemporaneous document change;
+the exact cause is not independently established. The unchanged fatal request
+and parse assertions remain. Bounded synthetic proxy receipts now add numeric
+connection/request IDs, Worker completion, body byte count and HTTP
+finish/close/error times, without bodies, cookies or credential headers, to distinguish
+server transport completion from client and driver observations.
+The instrumented focused run reproduced the same error on a different GET:
+the proxy finished the full body and the app consumed it before driver failure.
+The synthetic proxy already buffers those Worker responses completely; it now
+emits their exact byte Content-Length instead of forwarding stream framing for
+buffered data. Worker status, other headers and body bytes remain unchanged.
+This is fixture HTTP framing, not a production request change, abort whitelist
+or removal of driver body/error assertions. Transport and consumption receipts
+remain required for attribution; broader browser protocol behavior is not
+claimed fixed.
+A subsequent complete run still reproduced the completed-body driver failure,
+so framing alone did not resolve it. A separate local HTTPS contrast reproduced
+it without request interception or driver body parsing. Releasing or retaining
+the manual reader did not resolve it either. An exact-parser bounded-transform
+prototype also reproduced it and was discarded, not shipped as a workaround.
+The application parser, streaming byte bound and no-store privacy policy remain
+unchanged.
+
+The upstream reproduction and landed Chromium fix are linked from
+[microsoft/playwright#42742](https://github.com/microsoft/playwright/issues/42742)
+and [Chromium CL 8508456](https://chromium-review.googlesource.com/c/chromium/src/+/8508456).
+The pinned Playwright API's bundled Chromium 141 predates that fix. Windows
+production proofs now use the already installed Edge channel, with Chromium
+157 or newer required explicitly; missing or older browsers fail rather than
+silently falling back. `SKYANCHOR_BROWSER_CHANNEL` can select another installed
+fixed Chromium channel. The actual channel/version is recorded, and the same
+selection applies to the separate input-handoff browser. Pinned Node, pnpm,
+Playwright and WebKit, all existing deadlines and fatal driver body/abort
+assertions remain unchanged. No browser binary is downloaded by this selection.
+
+The next actual hosted run passed beyond startup but failed a Miniflare
+synchronous D1 proxy call with `fetch failed` / `other side closed`.
+[cloudflare/workers-sdk#16445](https://github.com/cloudflare/workers-sdk/issues/16445)
+describes the same stale keep-alive defect. A disposable local runtime reproduces
+the exact worker-thread stack: a two-second stall succeeds, while a queued
+request across a 6.5-second stall fails. The maintained two-line Miniflare patch
+disables connection reuse in both local proxy pools, with no automatic retry,
+and both stalls then succeed. The Windows supplier proof checks only the
+workerd child owned by its own test process and always resumes it in `finally`;
+it never suspends an existing application, another test's runtime or a service.
+Every lock document and all 70 supplier files are compared; only those options,
+patch metadata/edges and the exact reviewed parent-consumer hash change.
+This does not independently establish a particular natural CI scheduling stall,
+waive any failed hosted check or change production Worker/database behavior.
 
 The original main-phone automatic-save scenario also waits for Resume's final
 cloud verification before beginning ordinary post-Resume reading. The restored
@@ -398,6 +569,13 @@ silently treated as a successful tap or accepted profile selection.
 The cold-phone resume receipt also records exact saved occurrence/offset,
 row/header/footer rectangles and visual viewport/insets before and after reload.
 Its original 1,200 ms sample and two-pixel assertion remain unchanged.
+An observed 66-pixel first sample was followed by exact original geometry in
+the separately evaluated diagnostic snapshot, with unchanged saved offset,
+header, viewport and insets. One-boot bounded frame/scroll/resize/capture traces
+now accompany that same first sample; neither a later correct sample nor an
+extra wait substitutes for the original assertion. The precise transient cause
+is not claimed resolved. Instrumentation is removed after sampling and cannot
+persist into later reload scenarios.
 `--cold-phone-resume-only` retains the preceding setup and startup sequence
 for diagnosis; it does not replace the complete release gate.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after

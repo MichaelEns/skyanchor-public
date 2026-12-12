@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
-  "lockSha256": "38c8aeb6bbb71ced4cd64b07530ef1608c207c9a37566854e960bd078f8615e7",
-  "boundarySha256": "768abcc3d239256c70eff43257e029e486f1cba366fa0ffeec857359ffdb714e",
+  "lockSha256": "86869865aba6da0ef6290063e8cdacd6feddd4341ccce95adb3f2b862ea73b2b",
+  "boundarySha256": "1c0807933ddef7a4235eebb55cfebad4f085b5a1400ec5bd1846a2bdd214a892",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -52,6 +52,8 @@
     "scripts/skyanchor/zod-runtime-evidence.mjs",
     "scripts/skyanchor/zod-fixture.mjs",
     "patches/zod-security.json",
+    "patches/cross-spawn-security.json",
+    "scripts/skyanchor/spawn-backport.mjs",
     "worker/wrangler.jsonc",
     ".github/workflows/skyanchor-candidate.yml",
     ".github/workflows/skyanchor-upstream.yml",
@@ -79,8 +81,8 @@
       ]
     },
     "sharp": {
-      "inventorySha256": "7f819eecf9751d4fb8a7c23273ecdbfef49bf34106f804267d4fffdd2cd5214f",
-      "assessment": "The only vulnerable copy is miniflare 4.20251105.0/node_modules/sharp 0.33.5. Its dist/src/index.js IMAGES_PLUGIN getBindings/getNodeBindings/getServices return empty when options.images is absent; imagesLocalFetcher dynamically imports sharp only for that binding. proof/runtime.mjs enables modules/D1 and a fixed mocked outbound verifier, not images. Production wrangler.jsonc has assets/D1 only. Real Wrangler 4.158.0 uses its separate miniflare 5 copy with sharp 0.35.5; root asset generation also uses sharp 0.35.5. Static assets are offloaded, never decoded by the production Worker. Enabling Images or changing these exact source/config trees requires a new review or compatible upgrade.",
+      "inventorySha256": "34af3597970b53c25d8b5b9e3ea78d4b290211b6565e9aae141fc48ce46a0a9a",
+      "assessment": "The only vulnerable copy is miniflare 4.20251105.0/node_modules/sharp 0.33.5. Its dist/src/index.js IMAGES_PLUGIN getBindings/getNodeBindings/getServices return empty when options.images is absent; imagesLocalFetcher dynamically imports sharp only for that binding. The maintained Miniflare patch adds only pipelining:0 to the synchronous proxy and runtime dispatcher Pools, disabling stale connection reuse without retries; all70 supplier files were compared and its image paths, manifest, dependencies and license are unchanged. This is a fixture transport repair, not a sharp fix or vendor-fixed Miniflare version. proof/runtime.mjs enables modules/D1 and a fixed mocked outbound verifier, not images. Production wrangler.jsonc has assets/D1 only. Real Wrangler 4.158.0 uses its separate miniflare 5 copy with sharp 0.35.5; root asset generation also uses sharp 0.35.5. Static assets are offloaded, never decoded by the production Worker. Enabling Images or changing these exact source/config trees requires a new review or compatible upgrade.",
       "advisories": [
         {
           "id": "GHSA-f88m-g3jw-g9cj",
@@ -194,7 +196,7 @@
           "severity": "moderate",
           "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
           "vulnerable": ">=9.0.0 <13.0.7",
-          "patched": ">=13.0.7",
+          "patched": ">=14.0.0",
           "versions": ["10.5.0", "11.1.0", "9.3.5"]
         },
         {
@@ -208,6 +210,18 @@
           "vulnerable": ">=13.0.5 <=14.0.5",
           "patched": ">=14.0.6",
           "versions": ["13.0.7"]
+        },
+        {
+          "id": "GHSA-c6wh-w8c3-cv3g",
+          "supplierId": 1251594,
+          "cwe": "CWE-20, CWE-693",
+          "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+          "package": "glob",
+          "severity": "moderate",
+          "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+          "vulnerable": "<=14.0.5",
+          "patched": ">=14.0.6",
+          "versions": ["10.5.0", "11.1.0", "13.0.7", "7.2.3", "9.3.5"]
         }
       ]
     },
@@ -275,6 +289,48 @@
           "vulnerable": ">=5.0.0 <5.51.3",
           "patched": ">=5.51.3",
           "versions": ["5.47.1"]
+        }
+      ]
+    },
+    "css-what": {
+      "inventorySha256": "b968f0fbbc01e794d3a92ab214f42f57d067fcae05de54e073ac20be9ace9a86",
+      "assessment": "Both complete installed parser copies (6.2.2 under css-select 5.2.2 and 7.0.0), css-select 5.2.2/6.0.0 and SVGO 4.1.0 source trees were inventoried. Actual parseSelector pseudo recursion and stringify recursive token.data calls, and missing structural delimiters in both name-escape sets, were reviewed against all three primary advisories. These suppliers remain vulnerable for arbitrary hostile selectors, not patched or generally safe. The only other consumer of css-select 5 is react-native-svg's native CSS middleware: inlineStyles generates selectors from css-tree then applies them to XML, and SvgCss/SvgCssUri/SvgWithCss can accept external CSS; SyntaxError-only handling is NOT a recursion mitigation. This app imports none of those CSS helpers. Both css-what and css-select must remain absent from the actual static-web/Worker runtime inventory. SVGO lib/style.js includesAttrSelector and plugins/removeDeprecatedAttrs parse stylesheet selectors, and xast selection uses css-select 6; accepted hook input is reviewed checked-in artwork only, not uploaded SVG, remote styles or a public selector service. General native CSS rendering, the downloader, or unreviewed SVG optimization is outside this exact static-web release boundary. Full copies/consumer source trees, lock, hook tasks and release commands are bound; any runtime bundling, new advisory or source/config drift fails closed.",
+      "advisories": [
+        {
+          "id": "GHSA-4x64-245j-54h4",
+          "supplierId": 1252497,
+          "cwe": "CWE-116",
+          "url": "https://github.com/advisories/GHSA-4x64-245j-54h4",
+          "package": "css-what",
+          "severity": "moderate",
+          "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+          "vulnerable": ">=3.0.0 <8.1.0",
+          "patched": ">=8.1.0",
+          "versions": ["6.2.2", "7.0.0"]
+        },
+        {
+          "id": "GHSA-2xp8-p559-r942",
+          "supplierId": 1252498,
+          "cwe": "CWE-674",
+          "url": "https://github.com/advisories/GHSA-2xp8-p559-r942",
+          "package": "css-what",
+          "severity": "moderate",
+          "title": "css-what: Deeply nested selectors overflow the parser call stack",
+          "vulnerable": ">=2.0.0 <8.1.0",
+          "patched": ">=8.1.0",
+          "versions": ["6.2.2", "7.0.0"]
+        },
+        {
+          "id": "GHSA-9j36-46c5-8qff",
+          "supplierId": 1252499,
+          "cwe": "CWE-674",
+          "url": "https://github.com/advisories/GHSA-9j36-46c5-8qff",
+          "package": "css-what",
+          "severity": "moderate",
+          "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
+          "vulnerable": ">=3.0.0 <8.1.0",
+          "patched": ">=8.1.0",
+          "versions": ["6.2.2", "7.0.0"]
         }
       ]
     },
@@ -470,6 +526,42 @@
           "package": "tar",
           "severity": "high",
           "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-9239-v992-p74f",
+          "supplierId": 1251643,
+          "cwe": "CWE-770",
+          "url": "https://github.com/advisories/GHSA-9239-v992-p74f",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-5qxq-cgm8-6j7r",
+          "supplierId": 1251785,
+          "cwe": "CWE-400, CWE-407",
+          "url": "https://github.com/advisories/GHSA-5qxq-cgm8-6j7r",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-343g-5v7x-x325",
+          "supplierId": 1251786,
+          "cwe": "CWE-400, CWE-407",
+          "url": "https://github.com/advisories/GHSA-343g-5v7x-x325",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
           "versions": ["7.5.21"]

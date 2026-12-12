@@ -198,6 +198,7 @@ export async function verifyDeviceCheckpoints({
   holdApi,
   entries,
 }) {
+  const transportStart = report.checkpointTransport.at(-1)?.number ?? 0
   const did = 'did:plc:mmmmmmmmmmmmmmmmmmmmmmmm'
   const originalAuthor = entries[0].post.author.did
   const scenarioTimeline = JSON.parse(
@@ -938,13 +939,30 @@ export async function verifyDeviceCheckpoints({
           requests: [...requests.values()],
           documentTransitions,
           clientRequests,
+          transport: report.checkpointTransport,
           errors,
         }),
       )
     assert.deepEqual(errors, [])
+    const transport = report.checkpointTransport.filter(
+      item => item.number > transportStart,
+    )
+    assert.ok(transport.length > 0)
+    assert.ok(
+      transport.every(
+        item =>
+          item.contentLength === String(item.bodyBytes) &&
+          item.finished &&
+          item.writableFinished &&
+          !item.requestAborted &&
+          !item.error,
+      ),
+      'Every checkpoint response has exact buffered framing and completes on the server',
+    )
     report.deviceCheckpoints = {
       profiles: 3,
       clientRequests,
+      transport,
       retained: 3,
       labels,
       placementError: error,
@@ -998,9 +1016,9 @@ export async function verifyScrollInput({
   const local = page =>
     page.evaluate(key => JSON.parse(localStorage.getItem(key))?.place, key)
   const browser = await chromium.launch({
-    ...(process.env.SKYANCHOR_BROWSER_CHANNEL
-      ? {channel: process.env.SKYANCHOR_BROWSER_CHANNEL}
-      : {}),
+    channel:
+      process.env.SKYANCHOR_BROWSER_CHANNEL ??
+      (process.platform === 'win32' ? 'msedge' : undefined),
     ignoreDefaultArgs: ['--hide-scrollbars'],
   })
   async function placement(page, row) {
@@ -2768,18 +2786,35 @@ export async function verifyHandoff({
         assert.deepEqual(await cloud(), newer)
       }
       const beforePlacementCancel = await savedBytes(a)
-      await a.evaluate(() => {
-        window.fixtureResumeScroll = window.scrollBy
-        window.scrollBy = function (...args) {
-          window.scrollBy = window.fixtureResumeScroll
-          window.fixtureResumeScroll.apply(window, args)
-          window.dispatchEvent(new WheelEvent('wheel', {deltaY: 1}))
-        }
-      })
+      held = aControls.holdTimeline(30, 450)
       try {
         await readingAction(a, 'Resume other device')
+        await reached(held, a)
+        await a.evaluate(() => {
+          window.fixturePlacementCancel = {armedAt: performance.now(), calls: 0}
+          window.fixtureResumeScroll = window.scrollBy
+          window.scrollBy = function (...args) {
+            window.scrollBy = window.fixtureResumeScroll
+            window.fixtureResumeScroll.apply(window, args)
+            window.fixturePlacementCancel.calls++
+            window.fixturePlacementCancel.inputAt = performance.now()
+            window.dispatchEvent(new WheelEvent('wheel', {deltaY: 1}))
+          }
+        })
+        held.release()
         await expect(a.getByTestId('skyanchor-resume-result')).toContainText(
           'Resume cancelled',
+        )
+        report.placementCancellation = await a.evaluate(() => ({
+          ...window.fixturePlacementCancel,
+          cancelledAt: performance.now(),
+        }))
+        assert.equal(report.placementCancellation.calls, 1)
+        assert.ok(
+          report.placementCancellation.cancelledAt -
+            report.placementCancellation.inputAt <
+            5000,
+          'Exact-placement input must cancel within the original five seconds',
         )
         await a.evaluate(
           () =>
@@ -2794,8 +2829,10 @@ export async function verifyHandoff({
         )
         assert.deepEqual(await cloud(), newer)
       } finally {
+        held.release()
         await a.evaluate(() => {
-          window.scrollBy = window.fixtureResumeScroll
+          if (window.fixtureResumeScroll)
+            window.scrollBy = window.fixtureResumeScroll
         })
       }
     } finally {

@@ -19,6 +19,11 @@ import {
 } from '../scripts/skyanchor/zod-runtime-evidence.mjs'
 import {patchMetadata} from '../scripts/skyanchor/zod-fixture.mjs'
 import {
+  spawnPatch,
+  verifySpawnBackport,
+  isReviewedSpawnAdvisory,
+} from '../scripts/skyanchor/spawn-backport.mjs'
+import {
   pnpmInvocation,
   selectPnpmCandidate,
   spawnPnpm,
@@ -29,6 +34,47 @@ import {spawnSync} from 'node:child_process'
 import {verify, X509Certificate} from 'node:crypto'
 import {parse, parseAllDocuments, stringify} from 'yaml'
 
+test('Command-parser backport rejects file drift and any changed advisory or version', t => {
+  const root = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'skyanchor-command-evidence-'),
+  )
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}))
+  fs.cpSync(path.join('node_modules', 'cross-spawn'), root, {recursive: true})
+  const child = path.join(root, 'node_modules', 'fixture-resolution')
+  fs.mkdirSync(child, {recursive: true})
+  fs.writeFileSync(
+    path.join(child, 'package.json'),
+    '{"name":"fixture-resolution","version":"1.0.0"}',
+  )
+  assert.equal(verifySpawnBackport(root), true)
+  const unexpected = path.join(root, 'unreviewed.js')
+  fs.writeFileSync(unexpected, 'module.exports = true\n')
+  assert.throws(() => verifySpawnBackport(root), /file-set drift/)
+  fs.unlinkSync(unexpected)
+  const known = spawnPatch.advisory
+  const advisory = {
+    github_advisory_id: known.id,
+    id: known.supplierId,
+    cwe: known.cwe,
+    url: known.url,
+    module_name: known.package,
+    severity: known.severity,
+    title: known.title,
+    vulnerable_versions: known.vulnerable,
+    patched_versions: known.patched,
+    findings: [{version: '7.1.0'}],
+  }
+  assert.equal(isReviewedSpawnAdvisory(advisory), true)
+  for (const change of [
+    {github_advisory_id: 'GHSA-new'},
+    {severity: 'critical'},
+    {findings: [{version: '7.1.1'}]},
+    {patched_versions: '>=99'},
+  ])
+    assert.equal(isReviewedSpawnAdvisory({...advisory, ...change}), false)
+  fs.appendFileSync(path.join(root, 'lib', 'parse.js'), '\n// drift\n')
+  assert.throws(() => verifySpawnBackport(root), /backport mismatch/)
+})
 for (const policy of [
   'BSKY_RANKING_CONTEXT_ENABLED',
   'BSKY_FEED_FEEDBACK_ENABLED',

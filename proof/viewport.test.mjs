@@ -58,7 +58,7 @@ function readingFixture({
           }
         : {
             querySelectorAll: () => (missing ? [] : [node]),
-            contains: target => target === node,
+            contains: target => target === node || target.insideFeed,
           }
     },
     fonts: {ready: {then() {}}},
@@ -106,9 +106,10 @@ function readingFixture({
   const exports = {}
   const noop = () => {}
   class FixtureElement {
-    constructor(interactive = false, editable = false) {
+    constructor(interactive = false, editable = false, insideFeed = false) {
       this.interactive = interactive
       this.isContentEditable = editable
+      this.insideFeed = insideFeed
     }
     closest() {
       return this.interactive ? this : null
@@ -225,6 +226,7 @@ function readingFixture({
           readingEpoch: () => epoch,
           readSnapshot: () =>
             initialPlace ? {place: initialPlace} : undefined,
+          recordReadingCapture() {},
         }
       },
     },
@@ -261,8 +263,8 @@ function readingFixture({
     saved,
     dispatched,
     jumps,
-    keyTarget: (interactive, editable) =>
-      new FixtureElement(interactive, editable),
+    keyTarget: (interactive, editable, insideFeed) =>
+      new FixtureElement(interactive, editable, insideFeed),
     advance(milliseconds) {
       const end = now + milliseconds
       while (true) {
@@ -394,6 +396,50 @@ test('Home-key jump recovery uses the current DOM before an older queued reading
   fixture.cleanup()
 })
 
+test('A top jump through negative elastic scroll retains its starting place', () => {
+  const fixture = readingFixture({scrollY: 4000})
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.scrollBy(-2400)
+  fixture.flush()
+  fixture.advance(16)
+  fixture.scrollBy(-1640)
+  fixture.flush()
+  fixture.scrollBy(40)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [before])
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.cleanup()
+})
+
+test('A viewport resize during a browser top jump cannot replace its original recovery point', () => {
+  const fixture = readingFixture({scrollY: 4000})
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.scrollBy(-3200)
+  fixture.move(37)
+  fixture.flush()
+  fixture.events.get('resize')()
+  fixture.advance(16)
+  fixture.scrollBy(-800)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [before])
+  fixture.cleanup()
+})
+
+test('A tap on a header control cannot authorize sharing an ensuing browser top jump', () => {
+  const fixture = readingFixture()
+  fixture.move(50)
+  const before = JSON.parse(JSON.stringify(fixture.hook.capture()))
+  fixture.events.get('touchstart')({target: fixture.keyTarget(true)})
+  fixture.scrollBy(-1000)
+  fixture.move(37)
+  fixture.flush()
+  fixture.events.get('touchend')()
+  assert.deepEqual(fixture.jumps, [before])
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.cleanup()
+})
 test('An explicit correction to the top must not create another jump checkpoint', async () => {
   const fixture = readingFixture()
   fixture.hook.capture()
@@ -406,6 +452,19 @@ test('An explicit correction to the top must not create another jump checkpoint'
   fixture.cleanup()
 })
 
+test('A reading swipe starting on a feed-card link still owns its reading capture', () => {
+  const fixture = readingFixture()
+  fixture.move(50)
+  fixture.hook.capture()
+  fixture.events.get('touchstart')({
+    target: fixture.keyTarget(true, false, true),
+  })
+  fixture.scrollBy(40)
+  fixture.move(37)
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1).intentional, true)
+  fixture.cleanup()
+})
 test('Viewport resize drains the queued local reading capture before correcting the previous place', () => {
   for (const owned of [false, true]) {
     const fixture = readingFixture({initialPlace: targetPlace})
@@ -894,18 +953,33 @@ test('Explicit Resume settles a layout scroll within its correction frame instea
   assert.deepEqual(fixture.saved, [targetPlace])
 })
 
-test('Real reading input still cancels explicit Resume during its correction frame', async () => {
+test('Explicit Undo settles a late layout scroll after the correction frame without false cancellation', async () => {
+  const fixture = readingFixture()
+  const completion = fixture.hook.setTarget(targetPlace, true)
+  fixture.frames.shift()()
+  fixture.frames.shift()()
+  fixture.scrollBy(3)
+  fixture.flush()
+  await completion
+  assert.equal(fixture.rowTop, 143 + targetPlace.offset)
+  assert.deepEqual(fixture.saved, [targetPlace])
+})
+
+test('Real reading input cancels explicit Resume before and after its correction frame', async () => {
   for (const input of ['wheel', 'touchstart']) {
-    const fixture = readingFixture()
-    const rejected = assert.rejects(
-      fixture.hook.setTarget(targetPlace, true),
-      /cancelled/,
-    )
-    fixture.frames.shift()()
-    fixture.events.get(input)()
-    fixture.flush()
-    await rejected
-    assert.deepEqual(fixture.saved, [])
+    for (const correctionCompleted of [false, true]) {
+      const fixture = readingFixture()
+      const rejected = assert.rejects(
+        fixture.hook.setTarget(targetPlace, true),
+        /cancelled/,
+      )
+      fixture.frames.shift()()
+      if (correctionCompleted) fixture.frames.shift()()
+      fixture.events.get(input)()
+      fixture.flush()
+      await rejected
+      assert.deepEqual(fixture.saved, [])
+    }
   }
 })
 

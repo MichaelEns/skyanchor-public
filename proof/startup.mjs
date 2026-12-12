@@ -54,6 +54,11 @@ export async function verifyStartup({
       scenario !== 'geo-cached-adult'
     )
       continue
+    if (
+      process.argv.includes('--startup-cached-geo-only') &&
+      scenario !== 'cached-geo'
+    )
+      continue
     console.log(
       `Startup fixture: ${phone ? 'WebKit phone' : 'Chromium'} ${scenario}`,
     )
@@ -186,6 +191,7 @@ export async function verifyStartup({
     const pageErrors = []
     const unexpectedFailures = []
     const timelineRequests = new Map()
+    const bootRequests = new Map()
     const transitions = []
     let phase = 'boot'
     let current
@@ -266,6 +272,11 @@ export async function verifyStartup({
       current = await context.newPage()
       current.on('request', request => {
         const url = new URL(request.url())
+        if (
+          url.pathname === '/api/skyanchor/geolocation/geolocation' ||
+          /\/_expo\/static\/js\/web\/index-.*\.js$/.test(url.pathname)
+        )
+          bootRequests.set(request, {path: url.pathname, started: Date.now()})
         if (url.pathname !== '/xrpc/app.bsky.feed.getTimeline') return
         timelineRequests.set(request, {
           phase,
@@ -276,6 +287,8 @@ export async function verifyStartup({
         })
       })
       current.on('requestfinished', request => {
+        const boot = bootRequests.get(request)
+        if (boot) boot.finished = Date.now()
         const record = timelineRequests.get(request)
         if (record) record.finished = Date.now()
       })
@@ -289,6 +302,11 @@ export async function verifyStartup({
       })
       current.on('pageerror', error => pageErrors.push(error.message))
       current.on('requestfailed', request => {
+        const boot = bootRequests.get(request)
+        if (boot) {
+          boot.failed = Date.now()
+          boot.failure = request.failure()?.errorText
+        }
         const record = timelineRequests.get(request)
         if (record) {
           record.failed = Date.now()
@@ -686,6 +704,8 @@ export async function verifyStartup({
         exactPlaceWithinCSSPx: 2,
         expectedHeldRequestFailures: failures.length,
         timelineRequests: [...timelineRequests.values()],
+        bootRequests: [...bootRequests.values()],
+        reached,
         transitions,
       })
     } catch (error) {
@@ -697,6 +717,28 @@ export async function verifyStartup({
         transitions,
         unexpectedFailures,
         pageErrors,
+        bootRequests: [...bootRequests.values()],
+        reached,
+        bootState: await current.evaluate(() => ({
+          phase:
+            document.documentElement.dataset.skyanchorStartupPhase ?? 'scripts',
+          ready: document.readyState,
+          visibleRows: document.querySelectorAll('[data-skyanchor-key]').length,
+          hasCachedGeo: Object.keys(localStorage).some(key =>
+            /bsky_device\\geolocationServiceResponse$/.test(key),
+          ),
+          resources: performance
+            .getEntriesByType('resource')
+            .filter(entry =>
+              new URL(entry.name).pathname.includes('/_expo/static/js/web/'),
+            )
+            .slice(-12)
+            .map(entry => ({
+              path: new URL(entry.name).pathname,
+              startTime: entry.startTime,
+              duration: entry.duration,
+            })),
+        })),
       }
       throw error
     } finally {
