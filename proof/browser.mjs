@@ -1554,6 +1554,7 @@ async function runBrowserProof() {
       signIn,
       worker,
       report,
+      entries,
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -3127,6 +3128,7 @@ async function runBrowserProof() {
     signIn,
     worker,
     report,
+    entries,
   })
   await verifyYouTube({
     desktopBrowser,

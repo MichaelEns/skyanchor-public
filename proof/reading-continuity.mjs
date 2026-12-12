@@ -14,6 +14,7 @@ export async function verifyReadingContinuity({
   signIn,
   worker,
   report,
+  entries,
 }) {
   const did = 'did:plc:pppppppppppppppppppppppp'
   const contexts = []
@@ -42,7 +43,8 @@ export async function verifyReadingContinuity({
       ...(storageState ? {storageState} : {}),
     })
     contexts.push(context)
-    await mockUpstream(context, did)
+    const controls = await mockUpstream(context, did)
+    controls.setTimeline([...entries])
     const page = await context.newPage()
     page.on('pageerror', error => errors.push(error.message))
     page.on('response', response => {

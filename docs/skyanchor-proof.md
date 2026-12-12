@@ -43,6 +43,13 @@ after a local-only pause and three after full browser-context destruction and
 reopen. Every swipe must advance the real D1 revision to the actual visible
 occurrence/offset without another Save or Keep mine. Source confirmation alone
 is insufficient if it merely confirms an older local capture after a snap-back.
+Each context now owns an explicit unchanged timeline, including after cold
+reopen. An earlier full-suite moderation scenario marks post19 unavailable in
+the default mock; inheriting that scenario changed only a neighbor hint during
+revalidation and correctly failed the original full pending-state comparison.
+The continuous-reading fixture no longer inherits another account scenario's
+global deletion/moderation switches. Its exact full-state assertion remains,
+and the separate real moderation proofs remain unchanged.
 The released bundle fails the first controlled height-changing swipe; the
 released hook also loses sharing intent with an actually visible owning row.
 
