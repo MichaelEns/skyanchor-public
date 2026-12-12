@@ -724,8 +724,16 @@ An observed 66-pixel first sample was followed by exact original geometry in
 the separately evaluated diagnostic snapshot, with unchanged saved offset,
 header, viewport and insets. One-boot bounded frame/scroll/resize/capture traces
 now accompany that same first sample; neither a later correct sample nor an
-extra wait substitutes for the original assertion. The precise transient cause
-is not claimed resolved. Instrumentation is removed after sampling and cannot
+extra wait substitutes for the original assertion. The later attributed
+reproduction caught a 66-pixel child insertion inside the reading feed: the
+original 1,200 ms sample saw the shift before ResizeObserver
+delivered its correction. The reading hook now also observes child insertion
+within that feed and corrects against the existing exact anchor in the mutation
+microtask, without waiting for another rendering frame. Its original input,
+departure, elastic-scroll and account guards still apply. The owning contrast
+reproduces the 66-pixel failure and retains active-input and observer-cleanup
+checks; the original cold-resume 1,200 ms and two-pixel assertions remain.
+Bounded mutation and resize attribution is removed after sampling and cannot
 persist into later reload scenarios.
 `--cold-phone-resume-only` retains the preceding setup and startup sequence
 for diagnosis; it does not replace the complete release gate.

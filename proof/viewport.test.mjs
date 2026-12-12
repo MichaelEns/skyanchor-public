@@ -25,6 +25,7 @@ function readingFixture({
   const jumps = []
   const effects = []
   const layoutEffects = []
+  const mutations = []
   let effectIndex = 0
   let layoutIndex = 0
   let pendingEffects = []
@@ -166,6 +167,18 @@ function readingFixture({
       ResizeObserver: class {
         observe() {}
         disconnect() {}
+      },
+      MutationObserver: class {
+        constructor(callback) {
+          this.callback = callback
+        }
+        observe() {
+          mutations.push(this.callback)
+        }
+        disconnect() {
+          const index = mutations.indexOf(this.callback)
+          if (index !== -1) mutations.splice(index, 1)
+        }
       },
       CustomEvent: FixtureEvent,
       Node: Object,
@@ -314,6 +327,12 @@ function readingFixture({
     render() {
       missing = false
     },
+    mutate() {
+      mutations.forEach(callback => callback())
+    },
+    get mutationObservers() {
+      return mutations.length
+    },
     move(top) {
       rowTop = top
     },
@@ -368,6 +387,30 @@ function readingFixture({
 }
 
 const targetPlace = {version: 1, anchor: 'target', offset: -42, neighbors: []}
+
+test('Late content insertion preserves the restored occurrence before another rendering frame', () => {
+  const fixture = readingFixture({initialPlace: targetPlace})
+  fixture.flush()
+  const before = fixture.rowTop
+  fixture.move(before + 66)
+  fixture.mutate()
+  assert.equal(fixture.rowTop, before)
+  assert.deepEqual(fixture.saved, [])
+  assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.cleanup()
+  assert.equal(fixture.mutationObservers, 0)
+})
+
+test('Content mutation cannot correct over active reading input', () => {
+  const fixture = readingFixture({initialPlace: targetPlace})
+  fixture.flush()
+  fixture.events.get('wheel')()
+  fixture.move(fixture.rowTop + 66)
+  const before = fixture.rowTop
+  fixture.mutate()
+  assert.equal(fixture.rowTop, before)
+  fixture.cleanup()
+})
 
 test('A browser-owned jump to the top retains the exact pre-jump occurrence without sharing intent', () => {
   const fixture = readingFixture()

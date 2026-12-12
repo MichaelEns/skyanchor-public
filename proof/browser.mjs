@@ -1914,6 +1914,8 @@ async function runBrowserProof() {
       const samples = []
       const started = performance.now()
       let frame = 0
+      let observedRoot
+      const layout = new ResizeObserver(() => sample('resize-observer'))
       const sample = phase => {
         const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
           node => node.dataset.skyanchorKey === anchor,
@@ -1921,15 +1923,50 @@ async function runBrowserProof() {
         const header = document.querySelector(
           '[data-testid="mobileHomeHeader"]',
         )
+        const root = row?.closest('[data-skyanchor-feed]')
+        if (root && root !== observedRoot) {
+          layout.disconnect()
+          layout.observe(root)
+          observedRoot = root
+        }
         samples.push({
           phase,
           at: performance.now(),
           y: scrollY,
           top: row?.getBoundingClientRect().top,
           header: header?.getBoundingClientRect().bottom,
+          rootTop: root?.getBoundingClientRect().top,
+          rootHeight: root?.getBoundingClientRect().height,
+          rows: root?.querySelectorAll('[data-skyanchor-key]').length,
         })
         if (samples.length > 180) samples.shift()
       }
+      const mutations = new MutationObserver(records => {
+        sample('mutation')
+        samples.at(-1).changes = records.slice(0, 8).map(record => ({
+          type: record.type,
+          attribute: record.attributeName,
+          target:
+            record.target instanceof Element
+              ? {
+                  tag: record.target.tagName,
+                  testId: record.target.getAttribute('data-testid'),
+                  role: record.target.getAttribute('role'),
+                }
+              : {tag: record.target.nodeName},
+          added: [...record.addedNodes].slice(0, 3).map(node =>
+            node instanceof Element
+              ? {
+                  tag: node.tagName,
+                  testId: node.getAttribute('data-testid'),
+                  label: node.getAttribute('aria-label'),
+                  height: node.getBoundingClientRect().height,
+                }
+              : {tag: node.nodeName},
+          ),
+        }))
+      })
+      mutations.observe(document, {subtree: true, childList: true})
       const scroll = () => sample('scroll')
       const resize = () => sample('resize')
       const capture = event => {
@@ -1955,6 +1992,8 @@ async function runBrowserProof() {
         removeEventListener('scroll', scroll)
         removeEventListener('resize', resize)
         removeEventListener('skyanchor-place', capture)
+        layout.disconnect()
+        mutations.disconnect()
         return samples
       }
       frame = requestAnimationFrame(tick)

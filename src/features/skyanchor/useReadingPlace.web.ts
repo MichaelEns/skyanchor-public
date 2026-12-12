@@ -416,10 +416,13 @@ export function useReadingPlace({
       capture()
     }
     const observer = new ResizeObserver(correct)
+    const mutations = new MutationObserver(correct)
     getNodes().forEach(node => observer.observe(node))
     const root = getNodes()[0]?.closest('[data-skyanchor-feed]')
     if (root) {
       observer.observe(root)
+      // Async content can move the anchor before ResizeObserver is delivered.
+      mutations.observe(root, {childList: true, subtree: true})
       if (root.parentElement) observer.observe(root.parentElement)
       const profile = root.closest('[data-testid="profileScreen"]')
       if (profile) observer.observe(profile)
@@ -634,6 +637,7 @@ export function useReadingPlace({
     void document.fonts.ready.then(correct)
     return () => {
       observer.disconnect()
+      mutations.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('touchstart', onPanStart)
