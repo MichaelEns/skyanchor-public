@@ -1125,6 +1125,17 @@ export async function verifyNewContent({
       const initial = [...entries]
       controls.setTimeline(initial)
       const current = await context.newPage()
+      const activateReading = async name => {
+        await current.bringToFront()
+        await expect
+          .poll(() => current.evaluate(() => document.hasFocus()))
+          .toBe(true)
+        const panel = await readingPanel(current)
+        await expect(
+          panel.getByRole('button', {name, exact: true}),
+        ).toBeEnabled()
+        await readingAction(current, name)
+      }
       current.on('request', request => {
         const url = new URL(request.url())
         if (!url.pathname.startsWith('/api/skyanchor/')) return
@@ -1204,8 +1215,8 @@ export async function verifyNewContent({
       const idleBackground = await arrow.evaluate(
         node => getComputedStyle(node).backgroundColor,
       )
-      await readingAction(current, 'Connect private sync')
-      await readingAction(current, 'Save my place')
+      await activateReading('Connect private sync')
+      await activateReading('Save my place')
       await closeReadingPanel(current)
       await current.waitForTimeout(1000)
       const cloud = () =>
@@ -1575,7 +1586,7 @@ export async function verifyNewContent({
       controls.setTimeline(
         Array.from({length: 100}, (_, i) => ({post: post(2500 + i)})),
       )
-      await readingAction(current, 'Refresh')
+      await activateReading('Refresh')
       await readingPanel(current)
       await expect(current.getByTestId('skyanchor-fallback')).toContainText(
         'Could not connect all newer history',
@@ -1592,7 +1603,7 @@ export async function verifyNewContent({
         ),
       )
       held = controls.holdTimeline(30, 30)
-      await readingAction(current, 'Load new posts without moving your place')
+      await activateReading('Load new posts without moving your place')
       await held.reached
       await current.evaluate(() => window.dispatchEvent(new Event('wheel')))
       held.release()
@@ -1634,7 +1645,7 @@ export async function verifyNewContent({
           !url.searchParams.has('cursor')
         )
       })
-      await readingAction(current, 'Refresh')
+      await activateReading('Refresh')
       await (await bufferedRefresh).finished()
       await readingPanel(current)
       await expect(
@@ -1650,7 +1661,7 @@ export async function verifyNewContent({
         ...incoming,
         ...initial,
       ])
-      await readingAction(current, 'Load new posts without moving your place')
+      await activateReading('Load new posts without moving your place')
       await expect
         .poll(
           () =>
@@ -1683,6 +1694,14 @@ export async function verifyNewContent({
             now: Date.now(),
             ticks: performance.now(),
             visibility: document.visibilityState,
+            focused: document.hasFocus(),
+            activeElement: document.activeElement?.tagName,
+            scrollingElement: {
+              tag: document.scrollingElement?.tagName,
+              top: document.scrollingElement?.scrollTop,
+              height: document.scrollingElement?.scrollHeight,
+              viewport: document.scrollingElement?.clientHeight,
+            },
             y: scrollY,
             header: bottom,
             anchor: row?.dataset.skyanchorKey,
@@ -1720,14 +1739,19 @@ export async function verifyNewContent({
         addEventListener('scroll', () => trace('scroll'))
         for (const event of ['focus', 'blur', 'online', 'resize', 'scrollend'])
           addEventListener(event, () => trace(event))
-        addEventListener('keydown', event =>
+        addEventListener('keydown', event => {
+          const finalDefault = {prevented: event.defaultPrevented}
           trace('keydown', {
             key: event.key,
             target: event.target?.tagName,
             role: event.target?.getAttribute?.('role'),
             prevented: event.defaultPrevented,
-          }),
-        )
+            finalDefault,
+          })
+          queueMicrotask(() => {
+            finalDefault.prevented = event.defaultPrevented
+          })
+        })
         document.addEventListener('visibilitychange', () => trace('visibility'))
         addEventListener('skyanchor-place', event =>
           trace('capture', {detail: event.detail}),
@@ -1775,7 +1799,7 @@ export async function verifyNewContent({
         .toBe(topKey)
       assert.ok(Math.abs((await snapshot()).y) <= 2)
       await current.evaluate(() => window.fixtureTraceTop('before-refresh'))
-      await readingAction(current, 'Refresh')
+      await activateReading('Refresh')
       await current.evaluate(() =>
         window.fixtureTraceTop('after-refresh-click'),
       )
@@ -1804,7 +1828,7 @@ export async function verifyNewContent({
         await expect
           .poll(async () => (await snapshot()).place.anchor)
           .not.toBe(topKey)
-        await readingAction(current, 'Save my place')
+        await activateReading('Save my place')
         await expect
           .poll(async () => (await cloud()).state)
           .toBe(JSON.stringify((await snapshot()).place))
@@ -2046,17 +2070,35 @@ export async function verifyNewContent({
         cases: immediateRefreshCases,
         trace: await current.evaluate(() => window.fixtureTopTrace),
       })
+      await current.bringToFront()
       await current.evaluate(() => document.activeElement?.blur())
+      await expect
+        .poll(() => current.evaluate(() => document.hasFocus()))
+        .toBe(true)
+      const discoveryHomeBefore = await current.evaluate(() => {
+        window.fixtureTraceTop('before-discovery-home')
+        return {y: scrollY, focused: document.hasFocus()}
+      })
       await current.keyboard.press('Home')
       await expect
         .poll(() => current.evaluate(() => Math.abs(scrollY)))
         .toBeLessThanOrEqual(2)
+      const discoveryHomeAfter = await current.evaluate(() => {
+        window.fixtureTraceTop('after-discovery-home')
+        return {y: scrollY, focused: document.hasFocus()}
+      })
+      report.discoveryHomeInput ??= []
+      report.discoveryHomeInput.push({
+        engine: index === 0 ? 'desktop' : 'phone WebKit',
+        before: discoveryHomeBefore,
+        after: discoveryHomeAfter,
+      })
       const discoveryTopKey =
         post(-201).uri + '|repost:-|reply:-|context:' + post(-201).uri
       await expect
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(discoveryTopKey)
-      await readingAction(current, 'Save my place')
+      await activateReading('Save my place')
       await expect
         .poll(async () => (await cloud()).state)
         .toBe(JSON.stringify((await snapshot()).place))

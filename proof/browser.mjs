@@ -1578,6 +1578,25 @@ async function runBrowserProof() {
     return
   }
   if (process.argv.includes('--new-content-only')) {
+    if (process.argv.includes('--native-input-prefix')) {
+      await verifyScrollInput({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+      })
+      await verifyJumpUndo({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+        installViewportFixture,
+      })
+    }
     await verifyNewContent({
       desktopBrowser,
       phoneBrowser,

@@ -446,6 +446,17 @@ After pausing, setup waits for the clock to stop changing before dispatching
 touch input: the installed controller can still have an asynchronous real-time
 timer run in flight. Recorded gesture samples are retained in the report; no
 extra gesture time, relaxed threshold or adjusted measurement is substituted.
+The later discovery setup activates its browser page and confirms document
+focus before sending its single native Home key, matching the native-wheel
+fixture's input precondition. The original 2px result and per-frame/cloud
+assertions stay unchanged; neither scripted scrolling nor key retries can
+substitute for the native default action. The focused new-content runner can
+include its preceding native-input and jump/Undo cases to retain that ordering.
+Pointer actions in that fixture likewise establish foreground and enabled
+state before their single original click. Activating an inactive window can
+start legitimate shared-place revalidation and temporarily disable controls;
+an activation trace recorded pointer events during that disabled interval.
+The fixture does not retry the action or force-close its dialog.
 
 The native App Clip orientation fixtures use host-native filesystem paths so
 their exact plist-content assertions also execute on Windows; their orientation,
