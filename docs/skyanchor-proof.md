@@ -457,6 +457,13 @@ state before their single original click. Activating an inactive window can
 start legitimate shared-place revalidation and temporarily disable controls;
 an activation trace recorded pointer events during that disabled interval.
 The fixture does not retry the action or force-close its dialog.
+The ordinary post-Home Refresh setup also waits for that Home capture's actual
+newer same-writer D1 revision, exact state and confirmed-shared caption. Its
+750 ms automatic-save debounce can begin after an earlier enabled-button
+sample; a real failure recorded pointer events while that save disabled Refresh.
+No Save helper or action retry is added. The separate immediate-Home/held-RAF
+cases still exercise Refresh before the local capture and retain their original
+clock, per-frame, cloud and two-pixel assertions.
 
 The native App Clip orientation fixtures use host-native filesystem paths so
 their exact plist-content assertions also execute on Windows; their orientation,

@@ -1787,6 +1787,7 @@ export async function verifyNewContent({
         passiveCorrection.before.local,
       )
       assert.deepEqual(await cloudBytes(), beforePassiveTop)
+      const beforeTopRefreshSave = await cloud()
       await current.evaluate(() => document.activeElement?.blur())
       await current.keyboard.press('Home')
       await expect
@@ -1798,6 +1799,22 @@ export async function verifyNewContent({
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(topKey)
       assert.ok(Math.abs((await snapshot()).y) <= 2)
+      const topRefreshPlace = (await snapshot()).place
+      await expect
+        .poll(async () => {
+          const shared = await cloud()
+          return (
+            shared.revision > beforeTopRefreshSave.revision &&
+            shared.device === beforeTopRefreshSave.device &&
+            JSON.stringify(JSON.parse(shared.state)) ===
+              JSON.stringify(topRefreshPlace)
+          )
+        })
+        .toBe(true)
+      await readingPanel(current)
+      await expect(current.getByTestId('skyanchor-source-state')).toContainText(
+        'Current local place confirmed shared',
+      )
       await current.evaluate(() => window.fixtureTraceTop('before-refresh'))
       await activateReading('Refresh')
       await current.evaluate(() =>
@@ -1812,6 +1829,11 @@ export async function verifyNewContent({
       report.topRefreshTrace ??= []
       report.topRefreshTrace.push({
         engine: index === 0 ? 'desktop' : 'phone WebKit',
+        confirmedHomeSaveBeforeRefresh: {
+          beforeRevision: beforeTopRefreshSave.revision,
+          afterRevision: (await cloud()).revision,
+          place: topRefreshPlace,
+        },
         trace: await current.evaluate(() => {
           window.fixtureTraceTop('after-refresh-close')
           return window.fixtureTopTrace
