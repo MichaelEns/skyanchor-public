@@ -838,6 +838,30 @@ export function ReadingToolbar({
           (!!shared?.state || userMoved.current) &&
           lastCaptured.current !== lastSaved.current,
       )
+      if (
+        detail.intentional &&
+        detail.place &&
+        shared &&
+        live.current.csrf &&
+        !automatic.current &&
+        !activeCheck.current &&
+        !historicLocal.current &&
+        !resumeController.current
+      ) {
+        void live.current.run(async () => {
+          // A new reading gesture can retry only its exact acknowledged baseline.
+          if (
+            hasPendingSharedReading(
+              localStorage,
+              account.did,
+              feed,
+              shared,
+              detail.place,
+            )
+          )
+            await live.current.checkRemote()
+        })
+      }
       schedule()
     }
     const hidden = () => {

@@ -1,5 +1,31 @@
 # Verification
 
+Continuous phone reading includes three consecutive feed-link swipes with real
+same-width viewport-height changes after a single source Save, then three more
+after a local-only pause and three after full browser-context destruction and
+reopen. Every swipe must advance the real D1 revision to the actual visible
+occurrence/offset without another Save or Keep mine. Source confirmation alone
+is insufficient if it merely confirms an older local capture after a snap-back.
+The released bundle fails the first controlled height-changing swipe; the
+released hook also loses sharing intent with an actually visible owning row.
+
+An active touch gesture and its existing bounded momentum retain ownership
+through height-only viewport changes, such as mobile browser bars. Width
+changes, settled input, blur, cancellation and synthetic resize without a
+height change retain their cancellation behavior. Height changes do not renew
+the gesture's deadline. Touchend captures actual movement before a delayed
+native scroll notification can let layout correction undo it; taps and large
+browser-owned top jumps do not gain this sharing intent. A controlled event
+trace also reproduced the old snap-back when the final native scroll arrived
+480 ms after touchend. All nine production gestures require the measured
+151-pixel final movement and actual visible checkpoint to survive.
+A new deliberate capture may recheck a previously
+paused view only against its exact durable acknowledged baseline; the fresh
+cloud check must still agree before automatic sharing resumes. Newer writers,
+deletions, account/feed boundaries and explicit historical recovery remain
+protected. The original passive-movement/no-PUT and real newer-writer contrasts
+are retained; no Safari gesture is inferred from simulated WebKit acceptance.
+
 The command-parser supplier remains cross-spawn 7.1.0 with a maintained patch,
 not a claimed vendor-fixed version. Its three changed runtime files are exact
 postimages of upstream fix `d0ead352a7380492cbb0f6548fa86f19448323c9`.

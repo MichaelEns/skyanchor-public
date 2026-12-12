@@ -128,17 +128,135 @@ export async function verifyReadingContinuity({
       state: await source.context.storageState(),
     }
   }
+  async function continuedScrolling(source, previous) {
+    let confirmedPlace = previous
+    const samples = []
+    for (const height of [790, 844, 810]) {
+      await closeReadingPanel(source.page)
+      await source.page.evaluate(() => {
+        const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+          node => node.getBoundingClientRect().bottom > 200,
+        )
+        const link = row?.querySelector('a[href*="/post/"]')
+        if (!link)
+          throw new Error('Actual feed link required for touch reading')
+        window.fixtureReadingContact = link
+        link.dispatchEvent(new Event('touchstart', {bubbles: true}))
+        scrollBy(0, 43)
+      })
+      const before = await source.page.evaluate(() => ({
+        width: innerWidth,
+        height: innerHeight,
+        y: scrollY,
+      }))
+      await source.page.setViewportSize({width: 390, height})
+      await source.page.evaluate(async () => {
+        await new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        )
+        const before = scrollY
+        scrollBy(0, 151)
+        window.fixtureAutosaveMovement = {before, after: scrollY}
+        window.fixtureReadingContact.dispatchEvent(
+          new Event('touchend', {bubbles: true}),
+        )
+      })
+      const after = await source.page.evaluate(async () => {
+        await new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        )
+        const bottom =
+          document
+            .querySelector('[data-testid="mobileHomeHeader"]')
+            ?.getBoundingClientRect().bottom ?? 0
+        const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+          node => node.getBoundingClientRect().bottom > bottom + 1,
+        )
+        return {
+          width: innerWidth,
+          height: innerHeight,
+          y: scrollY,
+          anchor: row?.dataset.skyanchorKey,
+          offset: row?.getBoundingClientRect().top - bottom,
+          movement: window.fixtureAutosaveMovement,
+        }
+      })
+      report.continuousScrolling ??= {}
+      report.continuousScrolling.latestViewportCase = {before, after}
+      assert.equal(after.width, before.width)
+      assert.notEqual(after.height, before.height)
+      assert.ok(after.y > before.y)
+      assert.equal(after.movement.after - after.movement.before, 151)
+      assert.equal(after.y, after.movement.after)
+      samples.push({before, after})
+      report.continuousScrolling.inProgress = {
+        samples,
+        pendingConfirmation: true,
+      }
+      await expect.poll(() => source.page.evaluate(() => scrollY)).toBe(after.y)
+      const next = await confirmed(source.page, confirmedPlace.revision)
+      const actual = await source.page.evaluate(() => {
+        const bottom =
+          document
+            .querySelector('[data-testid="mobileHomeHeader"]')
+            ?.getBoundingClientRect().bottom ?? 0
+        const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+          node => node.getBoundingClientRect().bottom > bottom + 1,
+        )
+        return {
+          anchor: row?.dataset.skyanchorKey,
+          offset: row?.getBoundingClientRect().top - bottom,
+        }
+      })
+      assert.equal(actual.anchor, JSON.parse(next.state).anchor)
+      assert.ok(Math.abs(actual.offset - JSON.parse(next.state).offset) <= 1)
+      assert.equal(actual.anchor, after.anchor)
+      assert.ok(Math.abs(actual.offset - after.offset) <= 2)
+      assert.notEqual(next.state, confirmedPlace.state)
+      await readingPanel(source.page)
+      await expect(
+        source.page.getByTestId('skyanchor-sharing-paused'),
+      ).toHaveCount(0)
+      await expect(
+        source.page.getByTestId('skyanchor-source-state'),
+      ).toContainText('Current local place confirmed shared')
+      confirmedPlace = next
+    }
+    return {row: confirmedPlace, samples}
+  }
   try {
     assert.equal(await cloud(), null)
     const source = await fresh()
     await scrollReading(source.page, 1100)
     await readingAction(source.page, 'Connect private sync')
-    const first = await confirmed(source.page, 0)
+    let first = await confirmed(source.page, 0)
+    await readingAction(source.page, 'Save my place')
+    first = await confirmed(source.page, first.revision)
+    const continuous = await continuedScrolling(source, first)
+    first = continuous.row
+    report.continuousScrolling = {
+      samples: continuous.samples,
+      everyGestureConfirmedWithoutAnotherSave: true,
+    }
+    await closeReadingPanel(source.page)
+    await source.page.waitForTimeout(300)
+    await source.page.evaluate(() => scrollBy(0, 37))
+    await readingPanel(source.page)
+    await expect(
+      source.page.getByTestId('skyanchor-sharing-paused'),
+    ).toBeVisible()
+    assert.deepEqual(await cloud(), first)
+    const restarted = await continuedScrolling(source, first)
+    first = restarted.row
+    report.continuousScrolling.afterLocalOnlyPause = {
+      samples: restarted.samples,
+      resumedByReadingWithoutSaveOrKeepMine: true,
+    }
     await closeReadingPanel(source.page)
     const missed = await pending(source)
     await source.context.close()
     const reopened = await fresh(missed.state)
-    const recovered = await confirmed(reopened.page, first.revision)
+    let recovered = await confirmed(reopened.page, first.revision)
     assert.deepEqual(JSON.parse(recovered.state), missed.place)
     assert.equal(recovered.device, first.device)
     assert.ok(recovered.updated >= first.updated)
@@ -153,6 +271,13 @@ export async function verifyReadingContinuity({
       reopened.page.getByTestId('skyanchor-reading-button'),
     ).not.toContainText('Not syncing')
     await closeReadingPanel(reopened.page)
+    const coldReading = await continuedScrolling(reopened, recovered)
+    recovered = coldReading.row
+    report.continuousScrolling.afterColdReopen = {
+      samples: coldReading.samples,
+      everyGestureConfirmedWithoutSaveOrKeepMine: true,
+    }
+    delete report.continuousScrolling.inProgress
 
     const conflict = await pending(reopened)
     await reopened.context.close()
