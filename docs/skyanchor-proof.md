@@ -539,6 +539,15 @@ disables connection reuse in both local proxy pools, with no automatic retry,
 and both stalls then succeed. The Windows supplier proof checks only the
 workerd child owned by its own test process and always resumes it in `finally`;
 it never suspends an existing application, another test's runtime or a service.
+Both stall cases share one explicitly ready helper, compiling and resolving
+the owned child once before either measured request. Startup and phase
+milestones retain the original fifteen-second bounds and sixty-second test
+bound; each D1 request must measurably wait across the requested stall within
+250 ms of IPC delivery (the long case still exceeds the five-second deadline).
+An earlier complete run timed out during uninstrumented repeated helper
+bootstrap, before observing suspension, and was rejected rather than retried
+as acceptance. This arrangement removes duplicate bootstrap work without
+claiming a separately attributed cause for that scheduling delay.
 Every lock document and all 70 supplier files are compared; only those options,
 patch metadata/edges and the exact reviewed parent-consumer hash change.
 This does not independently establish a particular natural CI scheduling stall,

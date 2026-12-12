@@ -22,14 +22,15 @@ test(
     if (process.platform !== 'win32') return
     const worker = await workerRuntime()
     t.after(() => worker.dispose())
-    for (const milliseconds of [2000, 6500]) {
-      assert.deepEqual(await worker.db.prepare('SELECT 1 AS x').first(), {x: 1})
-      const script = `
+    const script = `
 $ErrorActionPreference = 'Stop'
+$stage = 'owned-child-lookup'
+[Console]::WriteLine($stage)
 $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = ${process.pid} AND Name = 'workerd.exe'")
 if ($children.Count -ne 1) { throw 'Exactly one owned workerd child required' }
 $target = $children[0]
 if ([IO.Path]::GetFileName($target.ExecutablePath) -ne 'workerd.exe') { throw 'Owned workerd path mismatch' }
+[Console]::WriteLine('native-helper-compile')
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -42,61 +43,96 @@ public static class SkyAnchorOwnedWorkerd {
 '@
 $handle = [SkyAnchorOwnedWorkerd]::OpenProcess(0x0800, $false, $target.ProcessId)
 if ($handle -eq [IntPtr]::Zero) { throw 'Cannot open owned fixture process for suspend/resume' }
-$suspended = $false
 try {
-  if ([SkyAnchorOwnedWorkerd]::NtSuspendProcess($handle) -ne 0) { throw 'Owned fixture suspension failed' }
-  $suspended = $true
-  [Console]::WriteLine('SUSPENDED')
+  [Console]::WriteLine('READY')
   [Console]::Out.Flush()
-  Start-Sleep -Milliseconds ${milliseconds}
-} finally {
-  try {
-    if ($suspended -and [SkyAnchorOwnedWorkerd]::NtResumeProcess($handle) -ne 0) { throw 'Owned fixture resume failed' }
-  } finally {
-    [void][SkyAnchorOwnedWorkerd]::CloseHandle($handle)
+  while ($null -ne ($line = [Console]::ReadLine())) {
+    if ($line -notin @('2000', '6500')) { throw 'Unexpected owned fixture stall' }
+    $suspended = $false
+    try {
+      if ([SkyAnchorOwnedWorkerd]::NtSuspendProcess($handle) -ne 0) { throw 'Owned fixture suspension failed' }
+      $suspended = $true
+      [Console]::WriteLine('SUSPENDED:' + $line)
+      [Console]::Out.Flush()
+      Start-Sleep -Milliseconds ([int]$line)
+    } finally {
+      if ($suspended -and [SkyAnchorOwnedWorkerd]::NtResumeProcess($handle) -ne 0) { throw 'Owned fixture resume failed' }
+    }
+    [Console]::WriteLine('RESUMED:' + $line)
+    [Console]::Out.Flush()
   }
+} finally {
+  [void][SkyAnchorOwnedWorkerd]::CloseHandle($handle)
 }
 `
-      const helper = spawn(
-        'pwsh.exe',
-        ['-NoProfile', '-NoLogo', '-NonInteractive', '-Command', script],
-        {stdio: ['ignore', 'pipe', 'pipe']},
+    const helper = spawn(
+      'pwsh.exe',
+      ['-NoProfile', '-NoLogo', '-NonInteractive', '-Command', script],
+      {stdio: ['pipe', 'pipe', 'pipe']},
+    )
+    let stderr = ''
+    const milestones = []
+    const waiting = new Map()
+    helper.stderr.on('data', data => {
+      stderr += data
+    })
+    const lines = readline.createInterface({input: helper.stdout})
+    lines.on('line', line => {
+      milestones.push(line)
+      waiting.get(line)?.()
+    })
+    const done = new Promise((resolve, reject) => {
+      helper.on('error', reject)
+      helper.on('exit', code =>
+        code === 0 ? resolve() : reject(new Error(stderr)),
       )
-      let stderr = ''
-      helper.stderr.on('data', data => {
-        stderr += data
-      })
-      const done = new Promise((resolve, reject) => {
-        helper.on('error', reject)
-        helper.on('exit', code =>
-          code === 0 ? resolve() : reject(new Error(stderr)),
+    })
+    const waitFor = milestone =>
+      new Promise((resolve, reject) => {
+        if (milestones.includes(milestone)) return resolve()
+        const timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                `Owned fixture did not reach ${milestone}: ${JSON.stringify(milestones)}`,
+              ),
+            ),
+          15000,
         )
-      })
-      const lines = readline.createInterface({input: helper.stdout})
-      try {
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(
-            () => reject(new Error('Owned fixture suspension did not start')),
-            15000,
-          )
-          lines.on('line', line => {
-            if (line === 'SUSPENDED') {
-              clearTimeout(timer)
-              resolve()
-            }
-          })
-          void done.catch(error => {
-            clearTimeout(timer)
-            reject(error)
-          })
+        waiting.set(milestone, () => {
+          clearTimeout(timer)
+          waiting.delete(milestone)
+          resolve()
         })
+        void done.catch(error => {
+          clearTimeout(timer)
+          waiting.delete(milestone)
+          reject(error)
+        })
+      })
+    try {
+      await waitFor('READY')
+      for (const milliseconds of [2000, 6500]) {
+        assert.deepEqual(await worker.db.prepare('SELECT 1 AS x').first(), {
+          x: 1,
+        })
+        const suspended = waitFor(`SUSPENDED:${milliseconds}`)
+        helper.stdin.write(String(milliseconds) + '\n')
+        await suspended
+        const started = Date.now()
         assert.deepEqual(await worker.db.prepare('SELECT 2 AS x').first(), {
           x: 2,
         })
-      } finally {
-        await done
-        lines.close()
+        assert.ok(
+          Date.now() - started >= milliseconds - 250,
+          'D1 request must actually wait across the owned runtime stall',
+        )
+        await waitFor(`RESUMED:${milliseconds}`)
       }
+    } finally {
+      helper.stdin.end()
+      await done
+      lines.close()
     }
   },
 )
