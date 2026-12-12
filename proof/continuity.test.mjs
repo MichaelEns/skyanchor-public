@@ -8,6 +8,7 @@ import {
   hasPendingSharedReading,
   occurrenceKey,
   recordReadingCapture,
+  sameReadingPlace,
   SHARING_PREFIX,
 } from '../src/features/skyanchor/domain.ts'
 
@@ -71,6 +72,96 @@ test('A durable pending capture remains bound to its exact acknowledged cloud st
     hasPendingSharedReading(storage, did, 'following', head, reading),
     false,
   )
+})
+
+test('New deliberate reading retries a local-only pause only through its acknowledged baseline and fresh remote check', async () => {
+  const source = fs.readFileSync(
+    process.env.SKYANCHOR_TOOLBAR_SOURCE ??
+      'src/features/skyanchor/ReadingToolbar.web.tsx',
+    'utf8',
+  )
+  const ast = ts.createSourceFile(
+    'toolbar.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  let handler
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'moved')
+      handler = 'const ' + node.getText(ast)
+    ts.forEachChild(node, visit)
+  }
+  visit(ast)
+  assert.ok(handler)
+  for (const scenario of [
+    'reading',
+    'passive',
+    'newer',
+    'historic',
+    'checking',
+    'receiver',
+  ]) {
+    const ref = current => ({current})
+    const storage = pendingStore()
+    const checks = []
+    const operations = []
+    const context = {
+      account: {did},
+      feed: 'following',
+      localStorage: storage,
+      sameReadingPlace,
+      hasPendingSharedReading,
+      lastCaptured: ref(''),
+      lastSaved: ref(JSON.stringify(shared)),
+      userMoved: ref(false),
+      pendingPlace: ref(),
+      initialShare: ref(false),
+      resumeController: ref(),
+      automatic: ref(false),
+      activeCheck: ref(scenario === 'checking' ? 1 : 0),
+      historicLocal: ref(scenario === 'historic'),
+      device: ref('synthetic-source'),
+      live: ref({
+        csrf: 'synthetic-only',
+        sharedPlace: {
+          revision: scenario === 'newer' ? 24 : 23,
+          state: shared,
+          device:
+            scenario === 'receiver'
+              ? 'synthetic-other-source'
+              : 'synthetic-source',
+        },
+        run: operation => operations.push(operation()),
+        checkRemote: async () => checks.push('fresh-cloud-check'),
+      }),
+      setOther() {},
+      setStatus() {},
+      setUnsaved() {},
+      schedule() {},
+      l: strings => strings[0],
+      event: {
+        detail: {
+          did,
+          feed: 'following',
+          place: reading,
+          intentional: scenario !== 'passive',
+        },
+      },
+    }
+    runInNewContext(
+      ts.transpileModule(handler + '\nmoved(event)', {
+        compilerOptions: {target: ts.ScriptTarget.ES2022},
+      }).outputText,
+      context,
+    )
+    await Promise.all(operations)
+    assert.deepEqual(
+      checks,
+      scenario === 'reading' ? ['fresh-cloud-check'] : [],
+    )
+  }
 })
 
 test('Acknowledging an in-flight save retains newer deliberate reading, while malformed pending state fails explicitly', () => {

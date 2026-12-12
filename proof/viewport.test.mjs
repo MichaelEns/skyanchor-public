@@ -321,6 +321,16 @@ function readingFixture({
       window.scrollBy({top})
       events.get('scroll')()
     },
+    scrollBeforeEvent(top) {
+      window.scrollBy({top})
+    },
+    resize(width, height) {
+      window.innerWidth = width
+      window.innerHeight = height
+      window.visualViewport.height = height
+      documentRoot.clientHeight = height
+      events.get('resize')()
+    },
     depart(inside = true) {
       events.get('skyanchor-before-navigation')(
         new FixtureEvent({target: inside ? node : {}}),
@@ -717,6 +727,76 @@ test('Touch momentum remains owned beyond three seconds, but quiescence and scro
   }
 })
 
+test('A same-width height resize during a touch scroll preserves deliberate reading through release and momentum', () => {
+  const fixture = readingFixture()
+  fixture.move(300)
+  fixture.events.get('touchstart')()
+  fixture.scrollBy(40)
+  fixture.resize(1280, 780)
+  fixture.scrollBy(60)
+  fixture.events.get('touchend')()
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  assert.equal(fixture.saved.at(-1)?.offset, 57)
+  fixture.advance(100)
+  fixture.resize(1280, 820)
+  fixture.scrollBy(30)
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  fixture.advance(251)
+  fixture.resize(1280, 844)
+  fixture.scrollBy(20)
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, false)
+  fixture.cleanup()
+})
+
+test('A viewport resize never grants touch intent or retains it across rotation and cancellation', () => {
+  for (const boundary of [
+    fixture => fixture.advance(251),
+    fixture => fixture.events.get('blur')(),
+    fixture => fixture.events.get('touchcancel')(),
+    fixture => fixture.events.get('wheel')(),
+    fixture => fixture.resize(844, 1280),
+  ]) {
+    const fixture = readingFixture()
+    fixture.events.get('touchstart')()
+    fixture.events.get('touchend')()
+    boundary(fixture)
+    fixture.resize(1280, 780)
+    fixture.move(45)
+    fixture.events.get('scroll')()
+    fixture.flush()
+    assert.ok(fixture.dispatched.every(event => !event.intentional))
+    fixture.cleanup()
+  }
+})
+
+test('Touchend saves actual movement before a delayed native scroll event, without granting a top-jump tap sharing intent', () => {
+  const fixture = readingFixture()
+  fixture.move(300)
+  fixture.events.get('touchstart')()
+  fixture.scrollBeforeEvent(60)
+  fixture.events.get('touchend')()
+  assert.equal(fixture.saved.at(-1)?.offset, 97)
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  fixture.advance(500)
+  fixture.events.get('resize')()
+  fixture.events.get('scroll')()
+  fixture.flush()
+  assert.equal(fixture.rowTop, 240)
+  assert.equal(fixture.saved.at(-1)?.offset, 97)
+  fixture.cleanup()
+
+  const jumped = readingFixture({initialPlace: targetPlace, scrollY: 2000})
+  jumped.flush()
+  jumped.events.get('touchstart')()
+  jumped.scrollBeforeEvent(-2000)
+  jumped.events.get('touchend')()
+  assert.ok(jumped.dispatched.every(event => !event.intentional))
+  jumped.cleanup()
+})
+
 test('Nested scrollend cannot terminate document momentum; lost contacts have a finite lifetime', () => {
   const fixture = readingFixture()
   fixture.events.get('touchstart')()
@@ -1098,7 +1178,12 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
     offsetTop: 0,
     scale: 1,
   })
-  const window = Object.assign(target(), {visualViewport: viewport})
+  const window = Object.assign(target(), {
+    visualViewport: viewport,
+    innerHeight: 844,
+    matchMedia: () => ({matches: false}),
+  })
+  const navigator = {standalone: false}
   const values = new Map()
   let footerMeasurement = 92
   let shellFooterHeight = 0
@@ -1158,6 +1243,7 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
       exports,
       window,
       document,
+      navigator,
       HTMLElement: class {},
       getComputedStyle: () => ({
         bottom: values.get('--skyanchor-viewport-bottom') ?? '0px',
@@ -1226,6 +1312,16 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   )
   exports.useWebViewport()
   assert.equal(values.get('--skyanchor-viewport-bottom'), '0px')
+  navigator.standalone = true
+  Object.assign(viewport, {height: 430, offsetTop: 25})
+  window.fire('pageshow')
+  assert.equal(
+    values.get('--skyanchor-viewport-bottom'),
+    '0px',
+    'An installed app has no browser chrome: a stale keyboard-sized visual viewport cannot strand its footer',
+  )
+  navigator.standalone = false
+  Object.assign(viewport, {height: 844, offsetTop: 0})
   assert.equal(shellFooterHeight, 92)
   assert.equal(timers.size, 6)
   document.documentElement.clientHeight = 780

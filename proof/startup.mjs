@@ -324,6 +324,9 @@ export async function verifyStartup({
       })
       current.on('response', response => {
         const url = new URL(response.url())
+        const boot = bootRequests.get(response.request())
+        if (boot)
+          boot.encoding = response.headers()['content-encoding'] ?? 'identity'
         if (!(
           response.status() < 400 ||
           (response.status() === 400 &&

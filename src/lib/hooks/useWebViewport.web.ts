@@ -23,8 +23,9 @@ export function viewportEdges(
   )
     throw new Error('Invalid visual viewport geometry')
   // Let pinch panning and the keyboard retain browser-owned layout behavior.
-  if (scale !== 1 || (editing && layoutHeight - height > 150))
-    return {top: 0, bottom: 0}
+  if (scale !== 1) return {top: 0, bottom: 0}
+  if (editing && layoutHeight - height > 150)
+    return {top: 0, bottom: fixedBottom - layoutHeight}
   let top = offsetTop
   if (boundary) {
     const {scrollY, maxScrollY} = boundary
@@ -56,6 +57,15 @@ export function useWebViewport() {
       )
       let edges
       try {
+        const standalone =
+          window.matchMedia('(display-mode: standalone)').matches ||
+          ('standalone' in navigator && navigator.standalone === true)
+        const layoutHeight = standalone ? window.innerHeight : root.clientHeight
+        const visualViewport = window.visualViewport
+        const shellViewport =
+          standalone && visualViewport?.scale === 1 && !editing
+            ? {height: layoutHeight, offsetTop: 0, scale: 1}
+            : visualViewport
         let fixedBottom = root.clientHeight
         if (footer?.getClientRects().length) {
           const style = getComputedStyle(footer)
@@ -70,8 +80,8 @@ export function useWebViewport() {
             translation
         }
         edges = viewportEdges(
-          root.clientHeight,
-          window.visualViewport ?? undefined,
+          layoutHeight,
+          shellViewport ?? undefined,
           editing,
           {
             scrollY: window.scrollY,

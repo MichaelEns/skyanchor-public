@@ -838,6 +838,31 @@ export function ReadingToolbar({
           (!!shared?.state || userMoved.current) &&
           lastCaptured.current !== lastSaved.current,
       )
+      if (
+        detail.intentional &&
+        detail.place &&
+        shared &&
+        shared.device === device.current &&
+        live.current.csrf &&
+        !automatic.current &&
+        !activeCheck.current &&
+        !historicLocal.current &&
+        !resumeController.current
+      ) {
+        void live.current.run(async () => {
+          // Retry this source's exact baseline, never a paused received view.
+          if (
+            hasPendingSharedReading(
+              localStorage,
+              account.did,
+              feed,
+              shared,
+              detail.place,
+            )
+          )
+            await live.current.checkRemote()
+        })
+      }
       schedule()
     }
     const hidden = () => {
@@ -1251,11 +1276,25 @@ export function ReadingToolbar({
             shape="square"
             color="secondary"
             variant="ghost"
-            style={{minWidth: 44, minHeight: 44}}
+            style={[
+              {minWidth: 44, minHeight: 44},
+              sharingPaused && {
+                width: 48,
+                paddingHorizontal: 2,
+                flexDirection: 'column',
+                gap: 0,
+              },
+            ]}
             onPress={() => control.open()}>
             <ButtonIcon icon={ReadingIcon} />
             {sharingPaused && (
-              <ButtonText>
+              <ButtonText
+                style={{
+                  fontSize: 10,
+                  lineHeight: 11,
+                  textAlign: 'center',
+                  flexShrink: 1,
+                }}>
                 <Trans>Not syncing</Trans>
               </ButtonText>
             )}

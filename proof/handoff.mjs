@@ -1136,7 +1136,10 @@ export async function verifyScrollInput({
      * Discrete JS steps have separate native scrollend events. Suppress only
      * those ends to exercise the bounded fallback of a continuous inertial run.
      */
-    const momentum = await phone.evaluate(async () => {
+    const clockStart = Date.now()
+    await phone.clock.install({time: clockStart})
+    await phone.clock.pauseAt(clockStart + 100)
+    await phone.evaluate(() => {
       const suppressEnd = event => event.stopImmediatePropagation()
       document.addEventListener('scrollend', suppressEnd, true)
       const samples = []
@@ -1151,21 +1154,46 @@ export async function verifyScrollInput({
       scrollBy(0, 25)
       dispatchEvent(new Event('touchend'))
       const released = performance.now()
-      try {
-        for (let step = 0; step < 38; step++) {
-          await new Promise(resolve => setTimeout(resolve, 80))
-          scrollBy(0, 14)
-        }
-        await new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        )
-        return {released, ended: performance.now(), samples, y: scrollY}
-      } finally {
+      window.fixtureMomentum = {released, samples}
+      window.fixtureMomentumScrolls = 0
+      window.fixtureMomentumCleanup = () => {
         window.removeEventListener('skyanchor-place', observe)
         document.removeEventListener('scrollend', suppressEnd, true)
       }
     })
+    let momentum
+    try {
+      for (let step = 0; step < 38; step++) {
+        await phone.clock.runFor(80)
+        await phone.evaluate(() => {
+          addEventListener('scroll', () => window.fixtureMomentumScrolls++, {
+            once: true,
+          })
+          scrollBy(0, 14)
+        })
+        await expect
+          .poll(() => phone.evaluate(() => window.fixtureMomentumScrolls))
+          .toBe(step + 1)
+      }
+      await phone.clock.runFor(40)
+      momentum = await phone.evaluate(() => ({
+        ...window.fixtureMomentum,
+        ended: performance.now(),
+        y: scrollY,
+      }))
+    } finally {
+      await phone.clock.resume()
+      await phone.evaluate(() => window.fixtureMomentumCleanup())
+    }
+    report.scrollInput = {momentum}
     assert.ok(momentum.ended - momentum.released >= 3000)
+    assert.ok(
+      momentum.samples.every(
+        (sample, i, samples) =>
+          sample.at - (samples[i - 1]?.at ?? momentum.released) <= 250,
+      ),
+      'Controlled momentum must remain inside the original quiescence bound',
+    )
     const late = momentum.samples.filter(
       sample => sample.at - momentum.released > 1500,
     )
@@ -1245,6 +1273,7 @@ export async function verifyScrollInput({
       },
       phone: {
         controlledTouchSequence: true,
+        controlledClockForContinuousMomentum: true,
         physicalInertia: false,
         fallbackWithoutScrollend: true,
         duration: momentum.ended - momentum.released,

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import {createHash, createPublicKey, randomBytes, randomUUID} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
 import {chromium, webkit, expect, devices} from '@playwright/test'
 import {CID} from 'multiformats/cid'
 import {api} from '@bsky/sdk'
@@ -118,6 +119,7 @@ function holdApi(method, {cookie, scenario} = {}) {
   return hold
 }
 const served = new Set()
+const compressedAssets = new Map()
 const checkpointTransport = []
 const checkpointSockets = new WeakMap()
 let checkpointSocketNumber = 0
@@ -221,7 +223,22 @@ const server = https.createServer(
         '.png': 'image/png',
         '.woff2': 'font/woff2',
       }
-      const bytes = fs.readFileSync(file)
+      const bytes =
+        url.pathname === '/sw.js' && serviceWorkerRevision
+          ? Buffer.concat([
+              fs.readFileSync(file),
+              Buffer.from(`\n/* Fixture update ${serviceWorkerRevision} */\n`),
+            ])
+          : fs.readFileSync(file)
+      const gzip =
+        /\bgzip\b/.test(request.headers['accept-encoding'] ?? '') &&
+        ['.html', '.js', '.css', '.json', '.svg', '.webmanifest'].includes(
+          path.extname(file),
+        )
+      const assetKey = `${file}:${serviceWorkerRevision}`
+      if (gzip && !compressedAssets.has(assetKey))
+        compressedAssets.set(assetKey, gzipSync(bytes))
+      const transmitted = gzip ? compressedAssets.get(assetKey) : bytes
       response.writeHead(200, {
         'content-type': mime[path.extname(file)] || 'application/octet-stream',
         'cache-control': 'no-store',
@@ -230,15 +247,11 @@ const server = https.createServer(
           .match(/Content-Security-Policy: (.+)/)[1],
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer',
+        'content-length': String(transmitted.length),
+        vary: 'Accept-Encoding',
+        ...(gzip ? {'content-encoding': 'gzip'} : {}),
       })
-      response.end(
-        url.pathname === '/sw.js' && serviceWorkerRevision
-          ? Buffer.concat([
-              bytes,
-              Buffer.from(`\n/* Fixture update ${serviceWorkerRevision} */\n`),
-            ])
-          : bytes,
-      )
+      response.end(transmitted)
     } catch (error) {
       console.error('Fixture server failed', error)
       if (!response.headersSent) response.writeHead(500)
@@ -1541,6 +1554,7 @@ async function runBrowserProof() {
       signIn,
       worker,
       report,
+      entries,
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1732,17 +1746,29 @@ async function runBrowserProof() {
   for (const [browser, seedPage, isPhone] of [
     [desktopBrowser, page, false],
     [phoneBrowser, phonePage, true],
-  ])
-    await verifyStartup({
-      browser,
-      phone: isPhone,
-      seedPage,
-      origin,
-      mockUpstream,
-      did: didA,
-      report,
-      worker,
+  ]) {
+    const startupBrowser = await browser.browserType().launch({
+      headless: true,
+      ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
+      ...(!isPhone
+        ? {args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`]}
+        : {}),
     })
+    try {
+      await verifyStartup({
+        browser: startupBrowser,
+        phone: isPhone,
+        seedPage,
+        origin,
+        mockUpstream,
+        did: didA,
+        report,
+        worker,
+      })
+    } finally {
+      await startupBrowser.close()
+    }
+  }
   if (
     process.argv.includes('--startup-only') ||
     process.argv.includes('--startup-cached-adult-only')
@@ -3102,6 +3128,7 @@ async function runBrowserProof() {
     signIn,
     worker,
     report,
+    entries,
   })
   await verifyYouTube({
     desktopBrowser,

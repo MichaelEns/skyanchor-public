@@ -1,5 +1,94 @@
 # Verification
 
+Installed-app reopen now has a persistent stale-visual-viewport contrast:
+`navigator.standalone` with a 430px visual height and full 844px window first
+strands the released footer 389px above the bottom. The owning hook and actual
+both-engine production cases reproduce it, including after the settling
+timers expire. Installed, unzoomed, non-editing shells now use the full window
+height: there is no browser chrome to compensate. Ordinary browser chrome,
+pinch behavior and genuine keyboard editing remain separate. Keyboard geometry
+still compensates an independently displaced fixed layer instead of blindly
+resetting its inset to zero. Reopen must not scroll or change any saved bytes;
+this is controlled geometry, not a claim to identify the phone's compositor.
+The visible paused label also stays within its 48px slot and 44px touch target.
+
+The local HTTPS asset fixture now negotiates gzip with exact byte lengths,
+matching the actual live CDN's executable response. It retains `no-store`,
+original decoded export bytes, ephemeral TLS trust and all original five-second
+request/twenty-second startup bounds. The former uncompressed fixture transferred
+the whole cold bundle before the locale and auth request; its rejected startup
+receipt remains retained, not retroactively accepted. Startup diagnostics record
+the actual encoding. All 28 Chromium/phone-WebKit startup scenarios and the
+original keyboard geometry case pass with the new shell and transport.
+An ensuing complete run failed the original Refresh panel-close assertion,
+with the panel still visible and a recent source Save confirmed. The natural
+missed-activation cause was not attributed or claimed repaired. The shared
+action helper now records at most eight native pointer/click labels and disabled
+states on failure, then removes all diagnostic listeners. No activation retry,
+forced close or changed assertion is used. The complete both-engine newer-history
+proof passes with that attribution enabled; full-candidate acceptance remains
+separate.
+Startup scenarios now have an owning browser process per engine, closed before
+the next engine, instead of inheriting the long-lived shell/welcome proof's
+process. They still use fresh contexts and the actual persisted seed from that
+proof. A later rejected first phone geolocation case had already downloaded
+the gzip bundle but had not begun module execution within five seconds; the
+exact host scheduling cause was not attributed. Process isolation retains the
+original cold-navigation request/UI bounds, every startup case and all preceding
+and subsequent proofs. It does not turn a failed run into acceptance.
+
+Continuous phone reading includes three consecutive feed-link swipes with real
+same-width viewport-height changes after a single source Save, then three more
+after a local-only pause and three after full browser-context destruction and
+reopen. Every swipe must advance the real D1 revision to the actual visible
+occurrence/offset without another Save or Keep mine. Source confirmation alone
+is insufficient if it merely confirms an older local capture after a snap-back.
+Each context now owns an explicit unchanged timeline, including after cold
+reopen. An earlier full-suite moderation scenario marks post19 unavailable in
+the default mock; inheriting that scenario changed only a neighbor hint during
+revalidation and correctly failed the original full pending-state comparison.
+The continuous-reading fixture no longer inherits another account scenario's
+global deletion/moderation switches. Its exact full-state assertion remains,
+and the separate real moderation proofs remain unchanged.
+The released bundle fails the first controlled height-changing swipe; the
+released hook also loses sharing intent with an actually visible owning row.
+
+An active touch gesture and its existing bounded momentum retain ownership
+through height-only viewport changes, such as mobile browser bars. Width
+changes, settled input, blur, cancellation and synthetic resize without a
+height change retain their cancellation behavior. Height changes do not renew
+the gesture's deadline. Touchend captures actual movement before a delayed
+native scroll notification can let layout correction undo it; taps and large
+browser-owned top jumps do not gain this sharing intent. A controlled event
+trace also reproduced the old snap-back when the final native scroll arrived
+480 ms after touchend. All nine production gestures require the measured
+151-pixel final movement and actual visible checkpoint to survive.
+A new deliberate capture may recheck a previously
+paused source view only against its exact durable acknowledged baseline from
+this writer; a passively moved received view retains its explicit decision.
+Writer identity alone never authorizes saving: the fresh
+cloud check must still agree before automatic sharing resumes. Newer writers,
+deletions, account/feed boundaries and explicit historical recovery remain
+protected. The original passive-movement/no-PUT and real newer-writer contrasts
+are retained; no Safari gesture is inferred from simulated WebKit acceptance.
+The existing held-RAF Back/resize fixture explicitly cancels its synthetic
+contact before releasing queued capture callbacks. Its former reverse order
+relied on resize implicitly cancelling touch ownership, contradicting the
+height-changing swipe behavior now required. All original protected-journal,
+cloud/no-PUT, immediate-departure and exact Back-position assertions remain;
+ordinary completed swipes are covered separately without cancellation.
+The continuous synthetic momentum case drives its original 80 ms steps with
+Playwright's controlled clock and additionally rejects gaps over the original
+250 ms ownership bound. Each step waits for its real native scroll event
+before time advances; advancing time alone can coalesce undelivered scrolls
+and is not accepted. An observed local run had a real
+490 ms scheduling gap: the original hook correctly expired ownership, so that
+was not continuous momentum and was not accepted as a product failure.
+The original late-sample intentional assertions, three-second duration,
+quiescence/passive no-PUT contrasts and native desktop scrollbar proof remain.
+Only that controlled phone sequence pauses the clock; it resumes before
+subsequent confirmation, passive movement and handoff assertions.
+
 The command-parser supplier remains cross-spawn 7.1.0 with a maintained patch,
 not a claimed vendor-fixed version. Its three changed runtime files are exact
 postimages of upstream fix `d0ead352a7380492cbb0f6548fa86f19448323c9`.
@@ -511,6 +600,15 @@ disables connection reuse in both local proxy pools, with no automatic retry,
 and both stalls then succeed. The Windows supplier proof checks only the
 workerd child owned by its own test process and always resumes it in `finally`;
 it never suspends an existing application, another test's runtime or a service.
+Both stall cases share one explicitly ready helper, compiling and resolving
+the owned child once before either measured request. Startup and phase
+milestones retain the original fifteen-second bounds and sixty-second test
+bound; each D1 request must measurably wait across the requested stall within
+250 ms of IPC delivery (the long case still exceeds the five-second deadline).
+An earlier complete run timed out during uninstrumented repeated helper
+bootstrap, before observing suspension, and was rejected rather than retried
+as acceptance. This arrangement removes duplicate bootstrap work without
+claiming a separately attributed cause for that scheduling delay.
 Every lock document and all 70 supplier files are compared; only those options,
 patch metadata/edges and the exact reviewed parent-consumer hash change.
 This does not independently establish a particular natural CI scheduling stall,

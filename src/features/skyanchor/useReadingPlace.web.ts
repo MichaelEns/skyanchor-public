@@ -53,6 +53,8 @@ export function useReadingPlace({
   const panningUntil = useRef(0)
   const userScrollUntil = useRef(0)
   const scrollContact = useRef<'touch' | number | undefined>(undefined)
+  const touchScrolling = useRef(false)
+  const touchStartY = useRef(0)
   const intentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   )
@@ -77,6 +79,7 @@ export function useReadingPlace({
     clearTimeout(intentTimer.current)
     userScrollUntil.current = 0
     scrollContact.current = undefined
+    touchScrolling.current = false
     jumpStart.current = undefined
     if (!Number.isFinite(panningUntil.current)) panningUntil.current = 0
   }
@@ -338,6 +341,8 @@ export function useReadingPlace({
   useEffect(() => {
     if (!enabled || !did) return
     let frame = 0
+    let viewportWidth = window.innerWidth
+    let viewportHeight = window.innerHeight
     lastScrollY.current = window.scrollY
     const rememberJumpStart = () => {
       const place = snapshot()
@@ -435,6 +440,8 @@ export function useReadingPlace({
       rememberJumpStart()
       departures.delete(entry)
       scrollContact.current = 'touch'
+      touchScrolling.current = true
+      touchStartY.current = window.scrollY
       continueScrollIntent()
       leaving.current = false
       pendingTarget.current?.cancel()
@@ -442,12 +449,19 @@ export function useReadingPlace({
     }
     const onPanEnd = () => {
       if (scrollContact.current !== 'touch') return
+      const topJump =
+        window.scrollY <= READING_POSITION_TOLERANCE &&
+        touchStartY.current - Math.max(0, window.scrollY) >=
+          (window.visualViewport?.height ?? window.innerHeight)
+      // The final native scroll event can arrive after touchend and layout.
+      if (window.scrollY !== touchStartY.current && !topJump) capture(true)
       scrollContact.current = undefined
       continueScrollIntent()
       pendingTarget.current?.cancel()
       panningUntil.current = Date.now() + 150
     }
     const onWheel = () => {
+      touchScrolling.current = false
       if (Date.now() >= userScrollUntil.current) rememberJumpStart()
       departures.delete(entry)
       continueScrollIntent()
@@ -535,6 +549,14 @@ export function useReadingPlace({
       panningUntil.current = 0
     }
     const onResize = () => {
+      const heightChangedDuringTouch =
+        touchScrolling.current &&
+        window.innerWidth === viewportWidth &&
+        window.innerHeight !== viewportHeight
+      viewportWidth = window.innerWidth
+      viewportHeight = window.innerHeight
+      // Mobile browser bars can resize the viewport during the same swipe.
+      if (heightChangedDuringTouch) return
       const jump = jumpStart.current
       cancelIntent()
       flushCapture()
