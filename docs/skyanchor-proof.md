@@ -20,6 +20,14 @@ the whole cold bundle before the locale and auth request; its rejected startup
 receipt remains retained, not retroactively accepted. Startup diagnostics record
 the actual encoding. All 28 Chromium/phone-WebKit startup scenarios and the
 original keyboard geometry case pass with the new shell and transport.
+An ensuing complete run failed the original Refresh panel-close assertion,
+with the panel still visible and a recent source Save confirmed. The natural
+missed-activation cause was not attributed or claimed repaired. The shared
+action helper now records at most eight native pointer/click labels and disabled
+states on failure, then removes all diagnostic listeners. No activation retry,
+forced close or changed assertion is used. The complete both-engine newer-history
+proof passes with that attribution enabled; full-candidate acceptance remains
+separate.
 
 Continuous phone reading includes three consecutive feed-link swipes with real
 same-width viewport-height changes after a single source Save, then three more

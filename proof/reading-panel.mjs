@@ -38,17 +38,46 @@ export async function closeReadingPanel(page) {
 
 export async function readingAction(page, name, feed) {
   const panel = await readingPanel(page, feed)
-  await panel.getByRole('button', {name, exact: true}).click()
-  if (
-    [
-      'Refresh',
-      'Load new posts without moving your place',
-      'Return to my place',
-      'Resume other device',
-      'Go to latest posts',
-    ].includes(name)
-  )
-    await expect(page.getByTestId('skyanchor-toolbar')).toHaveCount(0)
+  await page.evaluate(() => {
+    window.fixtureReadingActionTrace = []
+    window.fixtureReadingActionObserver = event => {
+      const target = event.target.closest?.('[role="button"],button')
+      if (target && window.fixtureReadingActionTrace.length < 8)
+        window.fixtureReadingActionTrace.push({
+          type: event.type,
+          label: target.getAttribute('aria-label'),
+          text: target.textContent?.slice(0, 100),
+          disabled: target.getAttribute('aria-disabled'),
+        })
+    }
+    for (const type of ['pointerdown', 'pointerup', 'click'])
+      addEventListener(type, window.fixtureReadingActionObserver, true)
+  })
+  try {
+    await panel.getByRole('button', {name, exact: true}).click()
+    if (
+      [
+        'Refresh',
+        'Load new posts without moving your place',
+        'Return to my place',
+        'Resume other device',
+        'Go to latest posts',
+      ].includes(name)
+    )
+      await expect(page.getByTestId('skyanchor-toolbar')).toHaveCount(0)
+  } catch (error) {
+    const trace = await page.evaluate(() => window.fixtureReadingActionTrace)
+    console.error(
+      'Reading action activation trace:',
+      JSON.stringify({name, trace}),
+    )
+    throw error
+  } finally {
+    await page.evaluate(() => {
+      for (const type of ['pointerdown', 'pointerup', 'click'])
+        removeEventListener(type, window.fixtureReadingActionObserver, true)
+    })
+  }
 }
 
 export async function legacyReturnFixture(page, did, feed = 'following') {
