@@ -953,18 +953,33 @@ test('Explicit Resume settles a layout scroll within its correction frame instea
   assert.deepEqual(fixture.saved, [targetPlace])
 })
 
-test('Real reading input still cancels explicit Resume during its correction frame', async () => {
+test('Explicit Undo settles a late layout scroll after the correction frame without false cancellation', async () => {
+  const fixture = readingFixture()
+  const completion = fixture.hook.setTarget(targetPlace, true)
+  fixture.frames.shift()()
+  fixture.frames.shift()()
+  fixture.scrollBy(3)
+  fixture.flush()
+  await completion
+  assert.equal(fixture.rowTop, 143 + targetPlace.offset)
+  assert.deepEqual(fixture.saved, [targetPlace])
+})
+
+test('Real reading input cancels explicit Resume before and after its correction frame', async () => {
   for (const input of ['wheel', 'touchstart']) {
-    const fixture = readingFixture()
-    const rejected = assert.rejects(
-      fixture.hook.setTarget(targetPlace, true),
-      /cancelled/,
-    )
-    fixture.frames.shift()()
-    fixture.events.get(input)()
-    fixture.flush()
-    await rejected
-    assert.deepEqual(fixture.saved, [])
+    for (const correctionCompleted of [false, true]) {
+      const fixture = readingFixture()
+      const rejected = assert.rejects(
+        fixture.hook.setTarget(targetPlace, true),
+        /cancelled/,
+      )
+      fixture.frames.shift()()
+      if (correctionCompleted) fixture.frames.shift()()
+      fixture.events.get(input)()
+      fixture.flush()
+      await rejected
+      assert.deepEqual(fixture.saved, [])
+    }
   }
 })
 

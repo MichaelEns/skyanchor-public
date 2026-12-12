@@ -135,9 +135,18 @@ scroll position can also cancel its pending completion frame and become the
 new local checkpoint; the correction's own scroll still cannot count as input.
 Owning tests cover that pre-frame Back race, cold departure, account/entry
 isolation and unchanged non-intentional sharing semantics.
-Explicit Resume/Return retain their correction-frame layout-scroll guard instead
-of mistaking those movements for cancellation. They still require exact bounded
-settlement, and real wheel/touch input still cancels before saving. The production
+Explicit Resume/Return own passive layout scrolls throughout bounded settlement,
+including the gap after a correction frame clears. Real wheel, touch, keyboard
+and scrollbar input still cancels before saving; ordinary Back continues to
+capture subsequent reading movement. A hosted Undo reached its exact position
+but retained the recovery record. A controlled three-pixel layout scroll after
+the second RAF reproduces that same failure on the old production bundle:
+position succeeds but the original five-second record-consumption assertion
+fails. The old hook cancelled its pending target once the correction-frame flag
+cleared, even without user input. The new owning and both-engine production
+cases require that late layout to settle and consume only the completed Undo,
+retaining the original 60-frame, three-stable-frame, one-pixel settlement and
+two-pixel visible return checks. The production
 frozen-offer proof injects a three-pixel layout scroll during that correction
 frame and retains the exact frozen position, newer cloud revision and subsequent
 explicit-cancellation assertions.

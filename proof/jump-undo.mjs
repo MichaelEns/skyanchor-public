@@ -71,6 +71,7 @@ export async function verifyJumpUndo({
             place: snapshot?.place,
             previousReturn: localStorage.getItem('skyanchor:return:v1:' + did),
             jump: localStorage.getItem('skyanchor:jump-return:v1:' + did),
+            lateUndoLayout: window.fixtureUndoLateLayout,
           }
         }, did)
       const cloud = async () => ({
@@ -244,6 +245,51 @@ export async function verifyJumpUndo({
             exact: true,
           })
           await expect(panelUndo).toBeInViewport()
+          if (behavior === 'resized')
+            await page.evaluate(
+              ({place, did}) => {
+                const started = Date.now()
+                window.fixtureUndoLateLayout = undefined
+                const observe = () => {
+                  if (Date.now() - started > 5000) {
+                    window.fixtureUndoLateLayout = {timedOut: true}
+                    return
+                  }
+                  const bottom =
+                    document
+                      .querySelector('[data-testid="mobileHomeHeader"]')
+                      ?.getBoundingClientRect().bottom ?? 0
+                  const row = [
+                    ...document.querySelectorAll('[data-skyanchor-key]'),
+                  ].find(node => node.dataset.skyanchorKey === place.anchor)
+                  if (
+                    row &&
+                    Math.abs(
+                      row.getBoundingClientRect().top - bottom - place.offset,
+                    ) <= 2
+                  ) {
+                    requestAnimationFrame(() => {
+                      const before = scrollY
+                      const checkpointPresent =
+                        localStorage.getItem(
+                          'skyanchor:jump-return:v1:' + did,
+                        ) !== null
+                      scrollBy(0, 3)
+                      dispatchEvent(new Event('scroll'))
+                      window.fixtureUndoLateLayout = {
+                        before,
+                        after: scrollY,
+                        checkpointPresent,
+                      }
+                    })
+                    return
+                  }
+                  requestAnimationFrame(observe)
+                }
+                requestAnimationFrame(observe)
+              },
+              {place: before.place, did},
+            )
           await panelUndo.click()
           await expect(page.getByTestId('skyanchor-toolbar')).toHaveCount(0)
         }
@@ -256,10 +302,23 @@ export async function verifyJumpUndo({
             const restored = await measure()
             return (
               restored.key === before.key &&
-              Math.abs(restored.offset - before.offset) <= 2
+              Math.abs(restored.offset - before.offset) <= 2 &&
+              (behavior !== 'resized' ||
+                (restored.lateUndoLayout?.after -
+                  restored.lateUndoLayout?.before ===
+                  3 &&
+                  restored.lateUndoLayout?.checkpointPresent))
             )
           })
           .toBe(true)
+        if (behavior === 'resized') {
+          const lateLayout = await page.evaluate(
+            () => window.fixtureUndoLateLayout,
+          )
+          assert.ok(lateLayout, 'Late Undo layout sequence must execute')
+          assert.equal(lateLayout.after - lateLayout.before, 3)
+          report.jumpUndoMeasurements.at(-1).lateUndoLayout = lateLayout
+        }
         await expect.poll(async () => (await measure()).jump).toBeNull()
         const restored = await measure()
         assert.equal(restored.previousReturn, before.previousReturn)

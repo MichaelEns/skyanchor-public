@@ -350,10 +350,8 @@ export function useReadingPlace({
       lastScrollY.current = window.scrollY
       if (leaving.current) return
       if (window.scrollY === correctedScrollY.current) return
-      if (switching.current) {
-        if (!correcting.current) pendingTarget.current?.cancel()
-        return
-      }
+      // Explicit placement owns layout scrolls; its input handlers cancel it.
+      if (switching.current) return
       if (correcting.current) {
         cancelAnimationFrame(correctionFrame.current)
         correcting.current = false
