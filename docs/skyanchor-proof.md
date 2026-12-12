@@ -33,6 +33,17 @@ relied on resize implicitly cancelling touch ownership, contradicting the
 height-changing swipe behavior now required. All original protected-journal,
 cloud/no-PUT, immediate-departure and exact Back-position assertions remain;
 ordinary completed swipes are covered separately without cancellation.
+The continuous synthetic momentum case drives its original 80 ms steps with
+Playwright's controlled clock and additionally rejects gaps over the original
+250 ms ownership bound. Each step waits for its real native scroll event
+before time advances; advancing time alone can coalesce undelivered scrolls
+and is not accepted. An observed local run had a real
+490 ms scheduling gap: the original hook correctly expired ownership, so that
+was not continuous momentum and was not accepted as a product failure.
+The original late-sample intentional assertions, three-second duration,
+quiescence/passive no-PUT contrasts and native desktop scrollbar proof remain.
+Only that controlled phone sequence pauses the clock; it resumes before
+subsequent confirmation, passive movement and handoff assertions.
 
 The command-parser supplier remains cross-spawn 7.1.0 with a maintained patch,
 not a claimed vendor-fixed version. Its three changed runtime files are exact
