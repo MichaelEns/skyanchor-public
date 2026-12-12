@@ -20,7 +20,9 @@ trace also reproduced the old snap-back when the final native scroll arrived
 480 ms after touchend. All nine production gestures require the measured
 151-pixel final movement and actual visible checkpoint to survive.
 A new deliberate capture may recheck a previously
-paused view only against its exact durable acknowledged baseline; the fresh
+paused source view only against its exact durable acknowledged baseline from
+this writer; a passively moved received view retains its explicit decision.
+Writer identity alone never authorizes saving: the fresh
 cloud check must still agree before automatic sharing resumes. Newer writers,
 deletions, account/feed boundaries and explicit historical recovery remain
 protected. The original passive-movement/no-PUT and real newer-writer contrasts

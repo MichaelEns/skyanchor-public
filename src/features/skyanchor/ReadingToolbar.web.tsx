@@ -842,6 +842,7 @@ export function ReadingToolbar({
         detail.intentional &&
         detail.place &&
         shared &&
+        shared.device === device.current &&
         live.current.csrf &&
         !automatic.current &&
         !activeCheck.current &&
@@ -849,7 +850,7 @@ export function ReadingToolbar({
         !resumeController.current
       ) {
         void live.current.run(async () => {
-          // A new reading gesture can retry only its exact acknowledged baseline.
+          // Retry this source's exact baseline, never a paused received view.
           if (
             hasPendingSharedReading(
               localStorage,

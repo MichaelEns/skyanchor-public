@@ -101,6 +101,7 @@ test('New deliberate reading retries a local-only pause only through its acknowl
     'newer',
     'historic',
     'checking',
+    'receiver',
   ]) {
     const ref = current => ({current})
     const storage = pendingStore()
@@ -121,11 +122,16 @@ test('New deliberate reading retries a local-only pause only through its acknowl
       automatic: ref(false),
       activeCheck: ref(scenario === 'checking' ? 1 : 0),
       historicLocal: ref(scenario === 'historic'),
+      device: ref('synthetic-source'),
       live: ref({
         csrf: 'synthetic-only',
         sharedPlace: {
           revision: scenario === 'newer' ? 24 : 23,
           state: shared,
+          device:
+            scenario === 'receiver'
+              ? 'synthetic-other-source'
+              : 'synthetic-source',
         },
         run: operation => operations.push(operation()),
         checkRemote: async () => checks.push('fresh-cloud-check'),
