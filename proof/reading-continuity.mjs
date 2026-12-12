@@ -301,6 +301,11 @@ export async function verifyReadingContinuity({
     await expect(
       blocked.page.getByTestId('skyanchor-reading-button'),
     ).toContainText('Not syncing')
+    const pausedButton = await blocked.page
+      .getByTestId('skyanchor-reading-button')
+      .boundingBox()
+    assert.ok(pausedButton.width >= 44 && pausedButton.height >= 44)
+    assert.ok(pausedButton.x >= 0 && pausedButton.x + pausedButton.width <= 391)
     await scrollReading(blocked.page, 83)
     await blocked.page.waitForTimeout(1200)
     assert.deepEqual(

@@ -320,10 +320,15 @@ export async function verifyViewport({page, report, profile = false}) {
       .evaluate(node => ({
         bottom: node.getBoundingClientRect().bottom,
         layoutHeight: document.documentElement.clientHeight,
+        innerHeight,
+        bottomStyle: getComputedStyle(node).bottom,
+        transform: getComputedStyle(node).transform,
+        editing: document.activeElement?.isContentEditable,
       }))
+    report.keyboardGeometry = keyboardGeometry
     assert.ok(
       Math.abs(keyboardGeometry.bottom - keyboardGeometry.layoutHeight) <= 2,
-      'Keyboard must not lift navigation over the composer',
+      `Keyboard must not lift navigation over the composer: ${JSON.stringify(keyboardGeometry)}`,
     )
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click()
     await expect(dialog).toHaveCount(0)

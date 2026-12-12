@@ -1178,7 +1178,12 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
     offsetTop: 0,
     scale: 1,
   })
-  const window = Object.assign(target(), {visualViewport: viewport})
+  const window = Object.assign(target(), {
+    visualViewport: viewport,
+    innerHeight: 844,
+    matchMedia: () => ({matches: false}),
+  })
+  const navigator = {standalone: false}
   const values = new Map()
   let footerMeasurement = 92
   let shellFooterHeight = 0
@@ -1238,6 +1243,7 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
       exports,
       window,
       document,
+      navigator,
       HTMLElement: class {},
       getComputedStyle: () => ({
         bottom: values.get('--skyanchor-viewport-bottom') ?? '0px',
@@ -1306,6 +1312,16 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   )
   exports.useWebViewport()
   assert.equal(values.get('--skyanchor-viewport-bottom'), '0px')
+  navigator.standalone = true
+  Object.assign(viewport, {height: 430, offsetTop: 25})
+  window.fire('pageshow')
+  assert.equal(
+    values.get('--skyanchor-viewport-bottom'),
+    '0px',
+    'An installed app has no browser chrome: a stale keyboard-sized visual viewport cannot strand its footer',
+  )
+  navigator.standalone = false
+  Object.assign(viewport, {height: 844, offsetTop: 0})
   assert.equal(shellFooterHeight, 92)
   assert.equal(timers.size, 6)
   document.documentElement.clientHeight = 780

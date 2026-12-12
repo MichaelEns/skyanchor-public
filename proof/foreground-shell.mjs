@@ -37,6 +37,66 @@ export async function verifyForegroundShell({
       await expect(compose).toBeVisible()
       await expect(arrow).toBeVisible()
       await page.waitForTimeout(1800)
+      const standaloneBefore = await page.evaluate(() => ({
+        y: scrollY,
+        places: Object.fromEntries(
+          Object.entries(localStorage).filter(([key]) =>
+            /^skyanchor:(following|return|revision|historic-local|sharing)/.test(
+              key,
+            ),
+          ),
+        ),
+      }))
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'standalone', {
+          configurable: true,
+          value: true,
+        })
+        window.fixtureViewport({height: 430, offsetTop: 25, scale: 1})
+        dispatchEvent(new Event('pageshow'))
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await expect
+        .poll(() =>
+          footer.evaluate(node =>
+            Math.abs(node.getBoundingClientRect().bottom - innerHeight),
+          ),
+        )
+        .toBeLessThanOrEqual(2)
+      await page.waitForTimeout(1700)
+      assert.ok(
+        await footer.evaluate(
+          node =>
+            Math.abs(node.getBoundingClientRect().bottom - innerHeight) <= 2,
+        ),
+      )
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          y: scrollY,
+          places: Object.fromEntries(
+            Object.entries(localStorage).filter(([key]) =>
+              /^skyanchor:(following|return|revision|historic-local|sharing)/.test(
+                key,
+              ),
+            ),
+          ),
+        })),
+        standaloneBefore,
+      )
+      report.measurements.push({
+        browser: browserName,
+        name: 'Installed-app reopen ignores persistently stale keyboard-sized visual viewport',
+        footerBottom: await footer.evaluate(
+          node => node.getBoundingClientRect().bottom,
+        ),
+        layoutViewport: await page.evaluate(() => innerHeight),
+        staleVisualHeight: 430,
+      })
+      await page.evaluate(() => {
+        delete navigator.standalone
+        window.fixtureViewport(undefined)
+        dispatchEvent(new Event('pageshow'))
+      })
       const saved = () =>
         page.evaluate(() => ({
           y: scrollY,

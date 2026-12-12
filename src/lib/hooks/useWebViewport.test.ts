@@ -19,6 +19,15 @@ it('leaves keyboard and pinch panning browser-owned and falls back without the A
     viewportEdges(844, {height: 400, offsetTop: 80, scale: 2}, false),
   ).toEqual({top: 0, bottom: 0})
   expect(viewportEdges(844, undefined, false)).toEqual({top: 0, bottom: 0})
+  expect(
+    viewportEdges(
+      844,
+      {height: 400, offsetTop: 80, scale: 1},
+      true,
+      undefined,
+      600,
+    ),
+  ).toEqual({top: 0, bottom: -244})
 })
 
 it('rejects invalid metrics instead of emitting NaN or invalid shell positions', () => {

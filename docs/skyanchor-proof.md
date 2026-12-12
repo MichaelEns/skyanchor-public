@@ -1,5 +1,26 @@
 # Verification
 
+Installed-app reopen now has a persistent stale-visual-viewport contrast:
+`navigator.standalone` with a 430px visual height and full 844px window first
+strands the released footer 389px above the bottom. The owning hook and actual
+both-engine production cases reproduce it, including after the settling
+timers expire. Installed, unzoomed, non-editing shells now use the full window
+height: there is no browser chrome to compensate. Ordinary browser chrome,
+pinch behavior and genuine keyboard editing remain separate. Keyboard geometry
+still compensates an independently displaced fixed layer instead of blindly
+resetting its inset to zero. Reopen must not scroll or change any saved bytes;
+this is controlled geometry, not a claim to identify the phone's compositor.
+The visible paused label also stays within its 48px slot and 44px touch target.
+
+The local HTTPS asset fixture now negotiates gzip with exact byte lengths,
+matching the actual live CDN's executable response. It retains `no-store`,
+original decoded export bytes, ephemeral TLS trust and all original five-second
+request/twenty-second startup bounds. The former uncompressed fixture transferred
+the whole cold bundle before the locale and auth request; its rejected startup
+receipt remains retained, not retroactively accepted. Startup diagnostics record
+the actual encoding. All 28 Chromium/phone-WebKit startup scenarios and the
+original keyboard geometry case pass with the new shell and transport.
+
 Continuous phone reading includes three consecutive feed-link swipes with real
 same-width viewport-height changes after a single source Save, then three more
 after a local-only pause and three after full browser-context destruction and
