@@ -255,7 +255,6 @@ patchedDependencies:
   metro-runtime@0.87.1: 4a386cd6f62275a31620c3b0cb489d818359125e5c94f6144933de2dea7e4d98
   metro@0.87.1: 15eec39e654a1ba09b4d6e582cda194f1331621f0f2b7e55db9a3a0364a9ebc3
   miniflare@4.20251105.0: 012b67e9e8f63eb36b13c83403889c0db31a171b3c6a85670ecdc2a2a10e8f77
-  react-native-keyboard-controller@1.22.7: eb62a70fc70ba8d2b18260d24cbb675f862088f29ff5796f7b02d72ea813eee9
   react-native-nano-icons@1.0.1: 266457e86a516b83c44c4622ad93b034c5694595b7b51bed1e225b9cc22b02d0
   react-native-pager-view@9.0.11: 41db87b051f5bad7b513f0b65af5eeb02a843349e0d02fa11e8be28d1b9a74fd
   react-native-reanimated@4.7.1: 557541b187597797db03adf716a768717a574dbdff8b221683f4b3f7bd912185
@@ -332,8 +331,8 @@ importers:
         specifier: 2.7.3
         version: 2.7.3(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@bsky.app/sift':
-        specifier: ^0.4.2
-        version: 0.4.2(expo@58.0.23)(react-native-safe-area-context@5.11.0(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        specifier: ^0.4.3
+        version: 0.4.3(expo@58.0.23)(react-native-safe-area-context@5.11.0(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@bsky.app/tapper':
         specifier: ^0.8.0
         version: 0.8.0(expo@58.0.23)(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(tlds@1.261.0)
@@ -344,8 +343,8 @@ importers:
         specifier: 0.3.3
         version: 0.3.3(expo@58.0.23)(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@bsky/sdk':
-        specifier: 1.5.0
-        version: 1.5.0(@atproto/lex@0.3.8)
+        specifier: 1.7.0
+        version: 1.7.0(@atproto/lex@0.3.8)
       '@emoji-mart/data':
         specifier: ^1.2.1
         version: 1.2.1
@@ -716,8 +715,8 @@ importers:
         specifier: ~3.3.0
         version: 3.3.0(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-keyboard-controller:
-        specifier: 1.22.7
-        version: 1.22.7(patch_hash=eb62a70fc70ba8d2b18260d24cbb675f862088f29ff5796f7b02d72ea813eee9)(c2f9b58cea7c8cc734edeb22e5068de9)
+        specifier: 1.25.0
+        version: 1.25.0(c2f9b58cea7c8cc734edeb22e5068de9)
       react-native-mmkv:
         specifier: ^3.3.3
         version: 3.3.3(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
@@ -1899,8 +1898,8 @@ packages:
       react: '*'
       react-native: '>=0.81.5'
 
-  '@bsky.app/sift@0.4.2':
-    resolution: {integrity: sha512-sfUlzQ8JUtE4BlAvDlsT2XUZzXVMnC39nK18OFCPfw0DLWnUGsNGNOlWzrtSEeuseRcLayLTJdJDvYimJ7fScQ==}
+  '@bsky.app/sift@0.4.3':
+    resolution: {integrity: sha512-LR4O5sw8Ho4UeE24PBjXxKVC489PeWClltjjW1fLreojofVwCoxt36Eh6+rfIdgzGEGnmurKrnujlxs9jnHpSQ==}
     peerDependencies:
       expo: '*'
       react: '*'
@@ -1929,8 +1928,8 @@ packages:
       react: '*'
       react-native: '*'
 
-  '@bsky/sdk@1.5.0':
-    resolution: {integrity: sha512-Al2FINxjBckRAxxDbQCsXTTcrW37xE9YEgQ6kK1dNDvqjtKh5IrmD8EVO55ACf3Ds+hKMIZlDPeBx1lKRwp9ig==}
+  '@bsky/sdk@1.7.0':
+    resolution: {integrity: sha512-Y/2t3sHOPkXEhCRv1f0uQ4b5Fu1hf8BMbCeEKg4fqHrbUMrwEkr8lqdkEMvGyxbUed8af9auyv45PDIWg1gNjA==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@atproto/lex': ^0.3.0
@@ -8950,8 +8949,8 @@ packages:
       react: '*'
       react-native: '*'
 
-  react-native-keyboard-controller@1.22.7:
-    resolution: {integrity: sha512-IBR9z6Nl/iDLRfiv1zN9QQroOXAwYMugeAjVDb+CFbRBNC8fayXlHTBbshVcWc4j95Itsv+1/FgwfxKnIn1Vmg==}
+  react-native-keyboard-controller@1.25.0:
+    resolution: {integrity: sha512-ZMBtxsYG9zR/yj3JTyHXPzhxd3keVNFJ6xSlBJl/JW1wXDKQxwiv5vrLhl6NcFzTsphvwD3h0bhCioG1IlIbOg==}
     peerDependencies:
       react: '*'
       react-native: '*'
@@ -11572,7 +11571,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
 
-  '@bsky.app/sift@0.4.2(expo@58.0.23)(react-native-safe-area-context@5.11.0(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@bsky.app/sift@0.4.3(expo@58.0.23)(react-native-safe-area-context@5.11.0(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(react-native@0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
       expo: 58.0.23(patch_hash=928cb4167c53b38ce825fa72af267d9faa046b83e189c8cbee672a7d45c2f089)(ade5747d80b6c83b50f98432e2582544)
       react: 19.3.0
@@ -11599,7 +11598,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
 
-  '@bsky/sdk@1.5.0(@atproto/lex@0.3.8)':
+  '@bsky/sdk@1.7.0(@atproto/lex@0.3.8)':
     dependencies:
       '@atproto-labs/handle-resolver': 0.4.8
       '@atproto/lex': 0.3.8
@@ -19356,7 +19355,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
 
-  react-native-keyboard-controller@1.22.7(patch_hash=eb62a70fc70ba8d2b18260d24cbb675f862088f29ff5796f7b02d72ea813eee9)(c2f9b58cea7c8cc734edeb22e5068de9):
+  react-native-keyboard-controller@1.25.0(c2f9b58cea7c8cc734edeb22e5068de9):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(patch_hash=b1a18955b27862ae3706eb3f667097d2bda6b874c012b63c595e54712ed3d0e6)(@babel/core@7.29.6(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.6(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)

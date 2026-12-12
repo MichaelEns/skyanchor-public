@@ -110,3 +110,108 @@ test('native referral telemetry does not access a browser even when enabled', ()
   assert.equal(result.exports.src, '')
   assert.equal(result.exports.url, '')
 })
+
+async function nativeLandingFixture(enabled) {
+  const accesses = []
+  const effects = []
+  const exports = {}
+  let complete
+  const completed = new Promise(resolve => (complete = resolve))
+  const starterPackUri = 'at://did:plc:synthetic/app.bsky.graph.starterpack/1'
+  const output = ts.transpileModule(
+    fs.readFileSync(
+      process.env.SKYANCHOR_LANDING_ENTRY_SOURCE ??
+        'src/components/hooks/useLandingEntry.native.ts',
+      'utf8',
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText
+  const dependencies = {
+    react: {
+      useState: () => [false, ready => ready && complete()],
+      useEffect: callback => effects.push(callback),
+      useEffectEvent: callback => callback,
+    },
+    'expo-linking': {getLinkingURL: () => null},
+    '@bsky.app/expo-bluesky-swiss-army': {
+      Referrer: {
+        getGooglePlayReferrerInfoAsync: async () => ({
+          installReferrer:
+            'utm_source=web_qr&utm_content=%2Fprofile%2Falice.test',
+        }),
+      },
+    },
+    '#/lib/parseLinkingUrl': {},
+    '#/lib/strings/starter-pack': {
+      createStarterPackLinkFromAndroidReferrer: () => starterPackUri,
+    },
+    '#/lib/strings/url-helpers': {},
+    '#/state/preferences/used-starter-packs': {
+      useHasCheckedForStarterPack: () => false,
+    },
+    '#/state/shell/landing': {
+      useSetActiveStarterPack: () => value =>
+        accesses.push({starterPack: value}),
+      useSetActiveLanding: () => () => {},
+    },
+    '#/analytics': {
+      useAnalyticsBase: () => ({
+        metric: (...args) => accesses.push({metric: args}),
+      }),
+    },
+    '#/env': {
+      IS_ANDROID: true,
+      METRICS_API_HOST: enabled ? 'https://metrics.example.invalid' : '',
+    },
+    '#/features/appQrCard/urls': {
+      getAppQrInstallType: () => {
+        accesses.push('parse-attribution')
+        return 'profile'
+      },
+    },
+    '#/storage': {
+      device: {
+        get: () => {
+          accesses.push('read-attribution')
+          return false
+        },
+        set: (...args) => accesses.push({write: args}),
+      },
+    },
+  }
+  runInNewContext(output, {
+    exports,
+    require(name) {
+      assert.ok(Object.hasOwn(dependencies, name), name)
+      return dependencies[name]
+    },
+    setTimeout: () => 1,
+    clearTimeout() {},
+  })
+  exports.useLandingEntry()
+  const cleanup = effects[0]()
+  await completed
+  cleanup()
+  return JSON.parse(JSON.stringify({accesses, starterPackUri}))
+}
+
+test('disabled native acquisition metrics never read or persist QR attribution and keep starter-pack navigation', async () => {
+  const {accesses, starterPackUri} = await nativeLandingFixture(false)
+  assert.deepEqual(accesses, [{starterPack: {uri: starterPackUri}}])
+})
+
+test('enabled native acquisition metrics retain one-time QR installation attribution', async () => {
+  const {accesses, starterPackUri} = await nativeLandingFixture(true)
+  assert.deepEqual(accesses, [
+    'parse-attribution',
+    'read-attribution',
+    {write: [['appQrCardInstallLogged'], true]},
+    {metric: ['appQrCard:install', {context: 'profile'}]},
+    {starterPack: {uri: starterPackUri}},
+  ])
+})

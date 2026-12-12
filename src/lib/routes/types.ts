@@ -35,7 +35,11 @@ export type CommonNavigatorParams = {
   AtmosphereActivityList: {uris: string}
   Lists: undefined
   Moderation: undefined
-  ModerationInbox: {tab?: ModerationInboxTab}
+  ModerationInbox: {
+    tab?: ModerationInboxTab
+    /** Open the account status dialog once. */
+    status?: 'open'
+  }
   ModerationInboxSettings: undefined
   ModerationInboxReportDetails: {moderationService: string; id: string}
   ModerationInboxNoticeDetails: {moderationService: string; subject: string}
@@ -67,6 +71,7 @@ export type CommonNavigatorParams = {
     opThreadPostIndex?: number
     opThreadPostCount?: number
   }
+  PostEditHistory: {name: string; rkey: string}
   CustomFeed: {
     name: string
     rkey: string

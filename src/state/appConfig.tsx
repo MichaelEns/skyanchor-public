@@ -1,7 +1,8 @@
-import {createContext, useContext} from 'react'
+import {createContext, useContext, useEffect} from 'react'
 import {QueryClient, useQuery} from '@tanstack/react-query'
 
 import {logger} from '#/logger'
+import {STALE} from '#/state/queries'
 import {APP_CONFIG_URL} from '#/env'
 
 const qc = new QueryClient()
@@ -40,22 +41,27 @@ async function fetchAppConfig(): Promise<AppConfigResponse | null> {
       })()
     }
     return await fetchAppConfigPromise
-  } catch (e) {
+  } finally {
     fetchAppConfigPromise = undefined
-    throw e
   }
 }
 
 const Context = createContext<AppConfigResponse>(DEFAULT_APP_CONFIG_RESPONSE)
 
 export function Provider({children}: React.PropsWithChildren<{}>) {
+  useEffect(() => {
+    qc.mount()
+    return () => qc.unmount()
+  }, [])
+
   const {data} = useQuery<AppConfigResponse | null>(
     {
-      staleTime: Infinity,
+      staleTime: STALE.MINUTES.FIVE,
       queryKey: appConfigQueryKey,
       refetchInterval: query => {
-        // refetch regularly if fetch failed, otherwise never refetch
-        return query.state.status === 'error' ? 60e3 : Infinity
+        return query.state.status === 'error'
+          ? STALE.MINUTES.ONE
+          : STALE.MINUTES.FIVE
       },
       async queryFn() {
         return fetchAppConfig()

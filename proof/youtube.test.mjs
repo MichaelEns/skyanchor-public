@@ -3,9 +3,12 @@ import {test} from 'node:test'
 import path from 'node:path'
 import {build} from 'esbuild'
 
-async function parser(web) {
+async function parser(web, safari = false) {
   const built = await build({
-    entryPoints: [path.join('src', 'lib', 'strings', 'embed-player.ts')],
+    entryPoints: [
+      process.env.SKYANCHOR_EMBED_SOURCE ??
+        path.join('src', 'lib', 'strings', 'embed-player.ts'),
+    ],
     bundle: true,
     format: 'esm',
     write: false,
@@ -25,7 +28,7 @@ async function parser(web) {
           builder.onLoad({filter: /.*/, namespace: 'fixture'}, args => ({
             contents:
               args.path === '#/env'
-                ? `export const IS_WEB = ${web}`
+                ? `export const IS_WEB = ${web}; export const IS_WEB_SAFARI = ${safari}`
                 : 'export const Dimensions = {get: () => ({width: 1280, height: 900})}',
           }))
         },
@@ -127,4 +130,47 @@ test('Native YouTube wrapper and other providers retain their existing sources',
       native.parseEmbedPlayerFromUrl(url),
     )
   }
+})
+
+test('Safari GIFs prefer the looping MP4 while other browsers and native keep their media routes', async () => {
+  const uri = new URL(
+    'https://media.tenor.com/syntheticAAAAC/loop.gif?hh=300&ww=400',
+  )
+  const chromium = await parser(true)
+  const safari = await parser(true, true)
+  const native = await parser(false)
+  const mp4 = 'https://t.gifs.bsky.app/syntheticAAAP1/loop.mp4'
+  const webm = 'https://t.gifs.bsky.app/syntheticAAAP3/loop.webm'
+  assert.deepEqual(safari.parseTenorGif(uri).playerSources, [
+    {src: mp4, type: 'video/mp4'},
+    {src: webm, type: 'video/webm'},
+  ])
+  assert.deepEqual(chromium.parseTenorGif(uri).playerSources, [
+    {src: webm, type: 'video/webm'},
+    {src: mp4, type: 'video/mp4'},
+  ])
+  assert.equal(safari.parseTenorGif(uri).playerUri, mp4)
+  assert.equal(
+    native.parseTenorGif(uri).playerUri,
+    'https://t.gifs.bsky.app/syntheticAAAAM/loop.gif',
+  )
+  assert.equal(native.parseTenorGif(uri).playerSources, undefined)
+})
+
+test('Vimeo unlisted links retain only a hexadecimal privacy hash', async () => {
+  const {parseEmbedPlayerFromUrl: parse} = await parser(true)
+  for (const uri of [
+    'https://vimeo.com/123456/aBc012',
+    'https://vimeo.com/123456?h=aBc012',
+  ]) {
+    const player = new URL(parse(uri).playerUri)
+    assert.equal(player.origin, 'https://player.vimeo.com')
+    assert.equal(player.searchParams.get('h'), 'aBc012')
+    assert.equal(player.searchParams.get('autoplay'), '1')
+  }
+  const rejectedHash = new URL(
+    parse('https://vimeo.com/123456?h=abc%26extra%3Dprivate').playerUri,
+  )
+  assert.equal(rejectedHash.searchParams.has('h'), false)
+  assert.equal(rejectedHash.searchParams.has('extra'), false)
 })

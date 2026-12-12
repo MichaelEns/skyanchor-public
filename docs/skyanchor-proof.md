@@ -405,6 +405,30 @@ Local-file probing must make no network request, including when a selected Blob
 contains an HLS playlist with an external segment URL. Original supplier notices
 and full declarations are bound to installed bytes; the MPL source archive is
 identified explicitly rather than treating Mediabunny as MIT.
+The 1.139.1 review covers all 289 upstream path deltas, both complete supplier
+lock documents, all six old/new official dependency archives, and every installed
+file of Sift 0.4.3, the SDK 1.7.0 and keyboard-controller 1.25.0. The latter
+includes the previous UI-thread keyboard synchronization patch. Every recursive
+lock edge remains equal after those three version substitutions and that exact
+patch removal; all ten restricted dependency/consumer inventories remain equal.
+All 53 complete catalogs are parsed without introducing an ICU or placeholder
+error. This is not a linguistic-accuracy or whole-codec audit.
+
+Owning source contrasts reproduce autocomplete Home/End interception in old
+Sift, Safari's former WebM preference, dropped Vimeo unlisted-video hashes, and
+native QR attribution being persisted with telemetry disabled. The same cases
+pass with the integration. Native install attribution and QR-open metrics now
+honor the existing disabled metrics host; the acquisition card stays hidden.
+Starter-pack and group-invite navigation remain separate. Supplied enabled
+recommendation-header assertions retain an explicit test-only policy override,
+alongside the fork-disabled publication-query proof requiring no geolocation
+read or ranking headers. Source-override baseline proofs cannot establish the
+clean exact-candidate release receipt.
+The new tag-copy action also waits for the clipboard result: a refusal or
+rejection displays an error instead of immediately claiming success. Its
+owning callback proof reproduces both old failures before checking completion,
+false results and rejection handling.
+
 The native App Clip orientation fixtures use host-native filesystem paths so
 their exact plist-content assertions also execute on Windows; their orientation,
 multitasking and scene requirements are unchanged.

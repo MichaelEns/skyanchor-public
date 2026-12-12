@@ -7,6 +7,17 @@ import {createHash} from 'node:crypto'
 
 if (process.env.SKYANCHOR_ZOD_CANDIDATE)
   throw new Error('Candidate Zod tests cannot establish an installed release')
+if (
+  [
+    'SKYANCHOR_SIFT_SOURCE',
+    'SKYANCHOR_EMBED_SOURCE',
+    'SKYANCHOR_LANDING_ENTRY_SOURCE',
+    'SKYANCHOR_TAG_COPY_SOURCE',
+  ].some(name => process.env[name])
+)
+  throw new Error(
+    'Candidate source overrides cannot establish an installed release',
+  )
 const clean = spawnSync(
   'git',
   ['status', '--porcelain', '--untracked-files=normal'],
