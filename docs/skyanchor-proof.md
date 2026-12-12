@@ -435,6 +435,17 @@ pointer-hit proof opens the real reading dialog at both 844px and 664px visible
 heights and requires it to cover navigation. Closing must restore navigation
 hit targets without changing the route or reading snapshots. The original
 Keep mine click and all of its timeout/actionability assertions stay intact.
+The continuous-momentum fixture installs its clock before app navigation, so
+application timers and `performance.now()` share one epoch. Installing it into
+an already-running page produced a measured backward jump from 106ms to 32ms.
+The original minimum three-second gesture, maximum 250ms capture gap, late
+intentional captures, real native scroll delivery, trusted scrollbar drag and
+no-PUT receiving assertions remain unchanged. A new monotonic-clock assertion
+also rejects backward samples instead of accepting an invalid timeline.
+After pausing, setup waits for the clock to stop changing before dispatching
+touch input: the installed controller can still have an asynchronous real-time
+timer run in flight. Recorded gesture samples are retained in the report; no
+extra gesture time, relaxed threshold or adjusted measurement is substituted.
 
 The native App Clip orientation fixtures use host-native filesystem paths so
 their exact plist-content assertions also execute on Windows; their orientation,
