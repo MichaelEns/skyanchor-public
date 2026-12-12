@@ -200,8 +200,8 @@ async function holdReadingCapture(page) {
 
 async function releaseReadingCapture(page) {
   await page.evaluate(() => {
-    window.fixtureReadingRace.release()
     dispatchEvent(new Event('touchcancel'))
+    window.fixtureReadingRace.release()
   })
 }
 

@@ -27,6 +27,12 @@ cloud check must still agree before automatic sharing resumes. Newer writers,
 deletions, account/feed boundaries and explicit historical recovery remain
 protected. The original passive-movement/no-PUT and real newer-writer contrasts
 are retained; no Safari gesture is inferred from simulated WebKit acceptance.
+The existing held-RAF Back/resize fixture explicitly cancels its synthetic
+contact before releasing queued capture callbacks. Its former reverse order
+relied on resize implicitly cancelling touch ownership, contradicting the
+height-changing swipe behavior now required. All original protected-journal,
+cloud/no-PUT, immediate-departure and exact Back-position assertions remain;
+ordinary completed swipes are covered separately without cancellation.
 
 The command-parser supplier remains cross-spawn 7.1.0 with a maintained patch,
 not a claimed vendor-fixed version. Its three changed runtime files are exact
