@@ -1745,17 +1745,29 @@ async function runBrowserProof() {
   for (const [browser, seedPage, isPhone] of [
     [desktopBrowser, page, false],
     [phoneBrowser, phonePage, true],
-  ])
-    await verifyStartup({
-      browser,
-      phone: isPhone,
-      seedPage,
-      origin,
-      mockUpstream,
-      did: didA,
-      report,
-      worker,
+  ]) {
+    const startupBrowser = await browser.browserType().launch({
+      headless: true,
+      ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
+      ...(!isPhone
+        ? {args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`]}
+        : {}),
     })
+    try {
+      await verifyStartup({
+        browser: startupBrowser,
+        phone: isPhone,
+        seedPage,
+        origin,
+        mockUpstream,
+        did: didA,
+        report,
+        worker,
+      })
+    } finally {
+      await startupBrowser.close()
+    }
+  }
   if (
     process.argv.includes('--startup-only') ||
     process.argv.includes('--startup-cached-adult-only')

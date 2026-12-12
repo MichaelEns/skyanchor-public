@@ -28,6 +28,14 @@ states on failure, then removes all diagnostic listeners. No activation retry,
 forced close or changed assertion is used. The complete both-engine newer-history
 proof passes with that attribution enabled; full-candidate acceptance remains
 separate.
+Startup scenarios now have an owning browser process per engine, closed before
+the next engine, instead of inheriting the long-lived shell/welcome proof's
+process. They still use fresh contexts and the actual persisted seed from that
+proof. A later rejected first phone geolocation case had already downloaded
+the gzip bundle but had not begun module execution within five seconds; the
+exact host scheduling cause was not attributed. Process isolation retains the
+original cold-navigation request/UI bounds, every startup case and all preceding
+and subsequent proofs. It does not turn a failed run into acceptance.
 
 Continuous phone reading includes three consecutive feed-link swipes with real
 same-width viewport-height changes after a single source Save, then three more
