@@ -487,6 +487,21 @@ selection applies to the separate input-handoff browser. Pinned Node, pnpm,
 Playwright and WebKit, all existing deadlines and fatal driver body/abort
 assertions remain unchanged. No browser binary is downloaded by this selection.
 
+The next actual hosted run passed beyond startup but failed a Miniflare
+synchronous D1 proxy call with `fetch failed` / `other side closed`.
+[cloudflare/workers-sdk#16445](https://github.com/cloudflare/workers-sdk/issues/16445)
+describes the same stale keep-alive defect. A disposable local runtime reproduces
+the exact worker-thread stack: a two-second stall succeeds, while a queued
+request across a 6.5-second stall fails. The maintained two-line Miniflare patch
+disables connection reuse in both local proxy pools, with no automatic retry,
+and both stalls then succeed. The Windows supplier proof checks only the
+workerd child owned by its own test process and always resumes it in `finally`;
+it never suspends an existing application, another test's runtime or a service.
+Every lock document and all 70 supplier files are compared; only those options,
+patch metadata/edges and the exact reviewed parent-consumer hash change.
+This does not independently establish a particular natural CI scheduling stall,
+waive any failed hosted check or change production Worker/database behavior.
+
 The original main-phone automatic-save scenario also waits for Resume's final
 cloud verification before beginning ordinary post-Resume reading. The restored
 result is published before that request completes; two RAFs are not a network

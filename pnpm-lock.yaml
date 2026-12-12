@@ -254,6 +254,7 @@ patchedDependencies:
   expo@58.0.23: 928cb4167c53b38ce825fa72af267d9faa046b83e189c8cbee672a7d45c2f089
   metro-runtime@0.87.1: 4a386cd6f62275a31620c3b0cb489d818359125e5c94f6144933de2dea7e4d98
   metro@0.87.1: 15eec39e654a1ba09b4d6e582cda194f1331621f0f2b7e55db9a3a0364a9ebc3
+  miniflare@4.20251105.0: 012b67e9e8f63eb36b13c83403889c0db31a171b3c6a85670ecdc2a2a10e8f77
   react-native-keyboard-controller@1.22.7: eb62a70fc70ba8d2b18260d24cbb675f862088f29ff5796f7b02d72ea813eee9
   react-native-nano-icons@1.0.1: 266457e86a516b83c44c4622ad93b034c5694595b7b51bed1e225b9cc22b02d0
   react-native-pager-view@9.0.11: 41db87b051f5bad7b513f0b65af5eeb02a843349e0d02fa11e8be28d1b9a74fd
@@ -921,7 +922,7 @@ importers:
         version: 0.468.0
       miniflare:
         specifier: 4.20251105.0
-        version: 4.20251105.0
+        version: 4.20251105.0(patch_hash=012b67e9e8f63eb36b13c83403889c0db31a171b3c6a85670ecdc2a2a10e8f77)
       node:
         specifier: runtime:^24.22.1
         version: runtime:24.22.1
@@ -18588,7 +18589,7 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  miniflare@4.20251105.0:
+  miniflare@4.20251105.0(patch_hash=012b67e9e8f63eb36b13c83403889c0db31a171b3c6a85670ecdc2a2a10e8f77):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       acorn: 8.14.0

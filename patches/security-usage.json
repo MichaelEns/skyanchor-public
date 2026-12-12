@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
-  "lockSha256": "3d3b7da21889caf4537b861be61997db57640f5945bd7462737c11c3be7f6638",
-  "boundarySha256": "39b4de3570937c4a2a4bec99c6c1e322fa9899d7fe7402ed6869d1275cca5f22",
+  "lockSha256": "86869865aba6da0ef6290063e8cdacd6feddd4341ccce95adb3f2b862ea73b2b",
+  "boundarySha256": "36ed0ecb7ad8f4251e98062d68be8eeb80d0ee2f54a67d0d2232c65a08ca953f",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -81,8 +81,8 @@
       ]
     },
     "sharp": {
-      "inventorySha256": "7f819eecf9751d4fb8a7c23273ecdbfef49bf34106f804267d4fffdd2cd5214f",
-      "assessment": "The only vulnerable copy is miniflare 4.20251105.0/node_modules/sharp 0.33.5. Its dist/src/index.js IMAGES_PLUGIN getBindings/getNodeBindings/getServices return empty when options.images is absent; imagesLocalFetcher dynamically imports sharp only for that binding. proof/runtime.mjs enables modules/D1 and a fixed mocked outbound verifier, not images. Production wrangler.jsonc has assets/D1 only. Real Wrangler 4.158.0 uses its separate miniflare 5 copy with sharp 0.35.5; root asset generation also uses sharp 0.35.5. Static assets are offloaded, never decoded by the production Worker. Enabling Images or changing these exact source/config trees requires a new review or compatible upgrade.",
+      "inventorySha256": "34af3597970b53c25d8b5b9e3ea78d4b290211b6565e9aae141fc48ce46a0a9a",
+      "assessment": "The only vulnerable copy is miniflare 4.20251105.0/node_modules/sharp 0.33.5. Its dist/src/index.js IMAGES_PLUGIN getBindings/getNodeBindings/getServices return empty when options.images is absent; imagesLocalFetcher dynamically imports sharp only for that binding. The maintained Miniflare patch adds only pipelining:0 to the synchronous proxy and runtime dispatcher Pools, disabling stale connection reuse without retries; all70 supplier files were compared and its image paths, manifest, dependencies and license are unchanged. This is a fixture transport repair, not a sharp fix or vendor-fixed Miniflare version. proof/runtime.mjs enables modules/D1 and a fixed mocked outbound verifier, not images. Production wrangler.jsonc has assets/D1 only. Real Wrangler 4.158.0 uses its separate miniflare 5 copy with sharp 0.35.5; root asset generation also uses sharp 0.35.5. Static assets are offloaded, never decoded by the production Worker. Enabling Images or changing these exact source/config trees requires a new review or compatible upgrade.",
       "advisories": [
         {
           "id": "GHSA-f88m-g3jw-g9cj",

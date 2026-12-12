@@ -1,16 +1,105 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {createRequire} from 'node:module'
+import {spawn} from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
+import readline from 'node:readline'
 import {Duplex} from 'node:stream'
 import {test} from 'node:test'
 import {setTimeout as delay} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
 import {glob, globStream, globStreamSync, globSync} from 'glob'
 import ts from 'typescript'
+import {workerRuntime} from './runtime.mjs'
 
 const require = createRequire(import.meta.url)
+
+test(
+  'Miniflare D1 proxy preserves a request queued across the owned runtime keep-alive deadline',
+  {timeout: 60000},
+  async t => {
+    if (process.platform !== 'win32') return
+    const worker = await workerRuntime()
+    t.after(() => worker.dispose())
+    for (const milliseconds of [2000, 6500]) {
+      assert.deepEqual(await worker.db.prepare('SELECT 1 AS x').first(), {x: 1})
+      const script = `
+$ErrorActionPreference = 'Stop'
+$children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = ${process.pid} AND Name = 'workerd.exe'")
+if ($children.Count -ne 1) { throw 'Exactly one owned workerd child required' }
+$target = $children[0]
+if ([IO.Path]::GetFileName($target.ExecutablePath) -ne 'workerd.exe') { throw 'Owned workerd path mismatch' }
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class SkyAnchorOwnedWorkerd {
+  [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+  [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);
+  [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);
+  [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
+}
+'@
+$handle = [SkyAnchorOwnedWorkerd]::OpenProcess(0x0800, $false, $target.ProcessId)
+if ($handle -eq [IntPtr]::Zero) { throw 'Cannot open owned fixture process for suspend/resume' }
+$suspended = $false
+try {
+  if ([SkyAnchorOwnedWorkerd]::NtSuspendProcess($handle) -ne 0) { throw 'Owned fixture suspension failed' }
+  $suspended = $true
+  [Console]::WriteLine('SUSPENDED')
+  [Console]::Out.Flush()
+  Start-Sleep -Milliseconds ${milliseconds}
+} finally {
+  try {
+    if ($suspended -and [SkyAnchorOwnedWorkerd]::NtResumeProcess($handle) -ne 0) { throw 'Owned fixture resume failed' }
+  } finally {
+    [void][SkyAnchorOwnedWorkerd]::CloseHandle($handle)
+  }
+}
+`
+      const helper = spawn(
+        'pwsh.exe',
+        ['-NoProfile', '-NoLogo', '-NonInteractive', '-Command', script],
+        {stdio: ['ignore', 'pipe', 'pipe']},
+      )
+      let stderr = ''
+      helper.stderr.on('data', data => {
+        stderr += data
+      })
+      const done = new Promise((resolve, reject) => {
+        helper.on('error', reject)
+        helper.on('exit', code =>
+          code === 0 ? resolve() : reject(new Error(stderr)),
+        )
+      })
+      const lines = readline.createInterface({input: helper.stdout})
+      try {
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(new Error('Owned fixture suspension did not start')),
+            15000,
+          )
+          lines.on('line', line => {
+            if (line === 'SUSPENDED') {
+              clearTimeout(timer)
+              resolve()
+            }
+          })
+          void done.catch(error => {
+            clearTimeout(timer)
+            reject(error)
+          })
+        })
+        assert.deepEqual(await worker.db.prepare('SELECT 2 AS x').first(), {
+          x: 2,
+        })
+      } finally {
+        await done
+        lines.close()
+      }
+    }
+  },
+)
 
 test('Windows batch spawning rejects unrepresentable newlines and preserves literal forwarded arguments', t => {
   if (process.platform !== 'win32') return
