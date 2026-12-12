@@ -106,6 +106,11 @@ retain its exact offset through item/Back and cold reopen, and load contiguous
 older rows beyond the cached tail with no receiving/passive-pagination PUT.
 Every exact cloud row, history row and clock value remains unchanged.
 This models aged history, not a physical iPhone or its precise failure sequence.
+Its source checkpoint is explicitly saved after Connect, rather than depending
+on incidental pre-connect intent surviving passive pagination and panel setup.
+A complete run reached Connected with no source save in that setup. The original
+five-second confirmation and exact source/cloud-state checks remain; the
+separate scroll-only automatic-source proofs still forbid a source Save helper.
 
 Profile isolation compares the complete source snapshot at each actual inactive
 boundary. Re-entering Posts can legitimately grow its bounded cache as older

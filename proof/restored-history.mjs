@@ -170,6 +170,7 @@ export async function verifyRestoredHistory({
         .toBe(true)
       const saved = await local(source)
       await readingAction(source, 'Connect private sync')
+      await readingAction(source, 'Save my place')
       await expect(await readingPanel(source)).toContainText(
         'Current local place confirmed shared',
       )
