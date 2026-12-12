@@ -428,6 +428,13 @@ The new tag-copy action also waits for the clipboard result: a refusal or
 rejection displays an error instead of immediately claiming success. Its
 owning callback proof reproduces both old failures before checking completion,
 false results and rejection handling.
+The raised upstream mobile navigation remains above feed content, but web
+dialogs must place their outer Pressable above it too: a high-z-index fixed
+child cannot escape the Pressable's lower stacking context. The production
+pointer-hit proof opens the real reading dialog at both 844px and 664px visible
+heights and requires it to cover navigation. Closing must restore navigation
+hit targets without changing the route or reading snapshots. The original
+Keep mine click and all of its timeout/actionability assertions stay intact.
 
 The native App Clip orientation fixtures use host-native filesystem paths so
 their exact plist-content assertions also execute on Windows; their orientation,

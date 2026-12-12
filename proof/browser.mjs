@@ -37,6 +37,7 @@ import {
   readingAction,
   closeReadingPanel,
   verifyReadingPanel,
+  verifyDialogStacking,
   verifyNewContent,
   legacyReturnFixture,
   scrollReading,
@@ -1525,6 +1526,22 @@ async function runBrowserProof() {
   }
   await signIn(page, 'fixture@example.test', 'open')
   await signIn(phonePage, 'reader.test')
+  if (process.argv.includes('--dialog-stacking-only')) {
+    await phonePage.evaluate(() =>
+      window.fixtureViewport({
+        height: 664,
+        width: innerWidth,
+        offsetTop: 0,
+        offsetLeft: 0,
+        scale: 1,
+      }),
+    )
+    await verifyDialogStacking(phonePage, report)
+    assert.deepEqual(unexpected, [])
+    assert.deepEqual(errors, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--viewport-only')) {
     await verifyViewport({page: phonePage, report})
     assert.deepEqual(unexpected, [])
@@ -1743,6 +1760,7 @@ async function runBrowserProof() {
   )
   await verifyReadingPanel(page, report)
   await verifyReadingPanel(phonePage, report)
+  await verifyDialogStacking(phonePage, report)
   for (const [browser, seedPage, isPhone] of [
     [desktopBrowser, page, false],
     [phoneBrowser, phonePage, true],

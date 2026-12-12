@@ -180,6 +180,95 @@ export async function verifyReadingPanel(page, report, feed = 'following') {
   )
 }
 
+export async function verifyDialogStacking(page, report) {
+  const nav = page.getByTestId('mobileBottomBar')
+  const viewport = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        ['height', 'width', 'offsetTop', 'offsetLeft', 'scale'].map(key => [
+          key,
+          window.visualViewport[key],
+        ]),
+      ),
+    )
+  const previousViewport = await viewport()
+  const snapshot = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        Object.entries(localStorage).filter(([key]) =>
+          /^skyanchor:(following|return):v1:/.test(key),
+        ),
+      ),
+    )
+  const hit = async () => {
+    const bounds = await nav.boundingBox()
+    assert.ok(bounds && bounds.height > 0)
+    return page.evaluate(
+      ({x, y}) => {
+        const element = document.elementFromPoint(x, y)
+        return {
+          tag: element?.tagName,
+          navbar: !!element?.closest('[data-testid="mobileBottomBar"]'),
+        }
+      },
+      {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+      },
+    )
+  }
+  try {
+    for (const height of [844, 664]) {
+      await closeReadingPanel(page)
+      await page.evaluate(height => {
+        window.fixtureViewport({
+          height,
+          width: innerWidth,
+          offsetTop: 0,
+          offsetLeft: 0,
+          scale: 1,
+        })
+      }, height)
+      await page.waitForTimeout(300)
+      assert.equal((await hit()).navbar, true)
+      const before = await snapshot()
+      const url = page.url()
+      await readingPanel(page)
+      try {
+        const covered = await hit()
+        report.dialogStacking ??= []
+        report.dialogStacking.push({height, covered})
+        await page.screenshot({path: `proof-dialog-stacking-${height}.png`})
+        assert.equal(
+          covered.navbar,
+          false,
+          'An open production dialog must own pointer input over the mobile navigation bar',
+        )
+      } finally {
+        await closeReadingPanel(page)
+      }
+      assert.equal((await hit()).navbar, true)
+      assert.equal(page.url(), url)
+      assert.deepEqual(await snapshot(), before)
+    }
+  } finally {
+    await closeReadingPanel(page)
+    await page.evaluate(
+      values => window.fixtureViewport(values),
+      previousViewport,
+    )
+  }
+  const restoredViewport = await viewport()
+  assert.deepEqual(restoredViewport, previousViewport)
+  report.dialogStackingRestoredViewport = {
+    before: previousViewport,
+    after: restoredViewport,
+  }
+  report.checks.push(
+    'Phone production dialog captures pointer input above the raised mobile navigation at both844px and664px visible heights; closing restores navigation hit targets without route or reading-state changes',
+  )
+}
+
 async function holdReadingCapture(page) {
   await page.evaluate(() => {
     const request = window.requestAnimationFrame
