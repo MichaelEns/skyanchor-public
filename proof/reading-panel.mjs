@@ -180,6 +180,95 @@ export async function verifyReadingPanel(page, report, feed = 'following') {
   )
 }
 
+export async function verifyDialogStacking(page, report) {
+  const nav = page.getByTestId('mobileBottomBar')
+  const viewport = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        ['height', 'width', 'offsetTop', 'offsetLeft', 'scale'].map(key => [
+          key,
+          window.visualViewport[key],
+        ]),
+      ),
+    )
+  const previousViewport = await viewport()
+  const snapshot = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        Object.entries(localStorage).filter(([key]) =>
+          /^skyanchor:(following|return):v1:/.test(key),
+        ),
+      ),
+    )
+  const hit = async () => {
+    const bounds = await nav.boundingBox()
+    assert.ok(bounds && bounds.height > 0)
+    return page.evaluate(
+      ({x, y}) => {
+        const element = document.elementFromPoint(x, y)
+        return {
+          tag: element?.tagName,
+          navbar: !!element?.closest('[data-testid="mobileBottomBar"]'),
+        }
+      },
+      {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+      },
+    )
+  }
+  try {
+    for (const height of [844, 664]) {
+      await closeReadingPanel(page)
+      await page.evaluate(height => {
+        window.fixtureViewport({
+          height,
+          width: innerWidth,
+          offsetTop: 0,
+          offsetLeft: 0,
+          scale: 1,
+        })
+      }, height)
+      await page.waitForTimeout(300)
+      assert.equal((await hit()).navbar, true)
+      const before = await snapshot()
+      const url = page.url()
+      await readingPanel(page)
+      try {
+        const covered = await hit()
+        report.dialogStacking ??= []
+        report.dialogStacking.push({height, covered})
+        await page.screenshot({path: `proof-dialog-stacking-${height}.png`})
+        assert.equal(
+          covered.navbar,
+          false,
+          'An open production dialog must own pointer input over the mobile navigation bar',
+        )
+      } finally {
+        await closeReadingPanel(page)
+      }
+      assert.equal((await hit()).navbar, true)
+      assert.equal(page.url(), url)
+      assert.deepEqual(await snapshot(), before)
+    }
+  } finally {
+    await closeReadingPanel(page)
+    await page.evaluate(
+      values => window.fixtureViewport(values),
+      previousViewport,
+    )
+  }
+  const restoredViewport = await viewport()
+  assert.deepEqual(restoredViewport, previousViewport)
+  report.dialogStackingRestoredViewport = {
+    before: previousViewport,
+    after: restoredViewport,
+  }
+  report.checks.push(
+    'Phone production dialog captures pointer input above the raised mobile navigation at both844px and664px visible heights; closing restores navigation hit targets without route or reading-state changes',
+  )
+}
+
 async function holdReadingCapture(page) {
   await page.evaluate(() => {
     const request = window.requestAnimationFrame
@@ -1036,6 +1125,17 @@ export async function verifyNewContent({
       const initial = [...entries]
       controls.setTimeline(initial)
       const current = await context.newPage()
+      const activateReading = async name => {
+        await current.bringToFront()
+        await expect
+          .poll(() => current.evaluate(() => document.hasFocus()))
+          .toBe(true)
+        const panel = await readingPanel(current)
+        await expect(
+          panel.getByRole('button', {name, exact: true}),
+        ).toBeEnabled()
+        await readingAction(current, name)
+      }
       current.on('request', request => {
         const url = new URL(request.url())
         if (!url.pathname.startsWith('/api/skyanchor/')) return
@@ -1115,8 +1215,8 @@ export async function verifyNewContent({
       const idleBackground = await arrow.evaluate(
         node => getComputedStyle(node).backgroundColor,
       )
-      await readingAction(current, 'Connect private sync')
-      await readingAction(current, 'Save my place')
+      await activateReading('Connect private sync')
+      await activateReading('Save my place')
       await closeReadingPanel(current)
       await current.waitForTimeout(1000)
       const cloud = () =>
@@ -1486,7 +1586,7 @@ export async function verifyNewContent({
       controls.setTimeline(
         Array.from({length: 100}, (_, i) => ({post: post(2500 + i)})),
       )
-      await readingAction(current, 'Refresh')
+      await activateReading('Refresh')
       await readingPanel(current)
       await expect(current.getByTestId('skyanchor-fallback')).toContainText(
         'Could not connect all newer history',
@@ -1503,7 +1603,7 @@ export async function verifyNewContent({
         ),
       )
       held = controls.holdTimeline(30, 30)
-      await readingAction(current, 'Load new posts without moving your place')
+      await activateReading('Load new posts without moving your place')
       await held.reached
       await current.evaluate(() => window.dispatchEvent(new Event('wheel')))
       held.release()
@@ -1545,7 +1645,7 @@ export async function verifyNewContent({
           !url.searchParams.has('cursor')
         )
       })
-      await readingAction(current, 'Refresh')
+      await activateReading('Refresh')
       await (await bufferedRefresh).finished()
       await readingPanel(current)
       await expect(
@@ -1561,7 +1661,7 @@ export async function verifyNewContent({
         ...incoming,
         ...initial,
       ])
-      await readingAction(current, 'Load new posts without moving your place')
+      await activateReading('Load new posts without moving your place')
       await expect
         .poll(
           () =>
@@ -1594,6 +1694,14 @@ export async function verifyNewContent({
             now: Date.now(),
             ticks: performance.now(),
             visibility: document.visibilityState,
+            focused: document.hasFocus(),
+            activeElement: document.activeElement?.tagName,
+            scrollingElement: {
+              tag: document.scrollingElement?.tagName,
+              top: document.scrollingElement?.scrollTop,
+              height: document.scrollingElement?.scrollHeight,
+              viewport: document.scrollingElement?.clientHeight,
+            },
             y: scrollY,
             header: bottom,
             anchor: row?.dataset.skyanchorKey,
@@ -1631,14 +1739,19 @@ export async function verifyNewContent({
         addEventListener('scroll', () => trace('scroll'))
         for (const event of ['focus', 'blur', 'online', 'resize', 'scrollend'])
           addEventListener(event, () => trace(event))
-        addEventListener('keydown', event =>
+        addEventListener('keydown', event => {
+          const finalDefault = {prevented: event.defaultPrevented}
           trace('keydown', {
             key: event.key,
             target: event.target?.tagName,
             role: event.target?.getAttribute?.('role'),
             prevented: event.defaultPrevented,
-          }),
-        )
+            finalDefault,
+          })
+          queueMicrotask(() => {
+            finalDefault.prevented = event.defaultPrevented
+          })
+        })
         document.addEventListener('visibilitychange', () => trace('visibility'))
         addEventListener('skyanchor-place', event =>
           trace('capture', {detail: event.detail}),
@@ -1674,6 +1787,7 @@ export async function verifyNewContent({
         passiveCorrection.before.local,
       )
       assert.deepEqual(await cloudBytes(), beforePassiveTop)
+      const beforeTopRefreshSave = await cloud()
       await current.evaluate(() => document.activeElement?.blur())
       await current.keyboard.press('Home')
       await expect
@@ -1685,8 +1799,24 @@ export async function verifyNewContent({
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(topKey)
       assert.ok(Math.abs((await snapshot()).y) <= 2)
+      const topRefreshPlace = (await snapshot()).place
+      await expect
+        .poll(async () => {
+          const shared = await cloud()
+          return (
+            shared.revision > beforeTopRefreshSave.revision &&
+            shared.device === beforeTopRefreshSave.device &&
+            JSON.stringify(JSON.parse(shared.state)) ===
+              JSON.stringify(topRefreshPlace)
+          )
+        })
+        .toBe(true)
+      await readingPanel(current)
+      await expect(current.getByTestId('skyanchor-source-state')).toContainText(
+        'Current local place confirmed shared',
+      )
       await current.evaluate(() => window.fixtureTraceTop('before-refresh'))
-      await readingAction(current, 'Refresh')
+      await activateReading('Refresh')
       await current.evaluate(() =>
         window.fixtureTraceTop('after-refresh-click'),
       )
@@ -1699,6 +1829,11 @@ export async function verifyNewContent({
       report.topRefreshTrace ??= []
       report.topRefreshTrace.push({
         engine: index === 0 ? 'desktop' : 'phone WebKit',
+        confirmedHomeSaveBeforeRefresh: {
+          beforeRevision: beforeTopRefreshSave.revision,
+          afterRevision: (await cloud()).revision,
+          place: topRefreshPlace,
+        },
         trace: await current.evaluate(() => {
           window.fixtureTraceTop('after-refresh-close')
           return window.fixtureTopTrace
@@ -1715,7 +1850,7 @@ export async function verifyNewContent({
         await expect
           .poll(async () => (await snapshot()).place.anchor)
           .not.toBe(topKey)
-        await readingAction(current, 'Save my place')
+        await activateReading('Save my place')
         await expect
           .poll(async () => (await cloud()).state)
           .toBe(JSON.stringify((await snapshot()).place))
@@ -1957,17 +2092,35 @@ export async function verifyNewContent({
         cases: immediateRefreshCases,
         trace: await current.evaluate(() => window.fixtureTopTrace),
       })
+      await current.bringToFront()
       await current.evaluate(() => document.activeElement?.blur())
+      await expect
+        .poll(() => current.evaluate(() => document.hasFocus()))
+        .toBe(true)
+      const discoveryHomeBefore = await current.evaluate(() => {
+        window.fixtureTraceTop('before-discovery-home')
+        return {y: scrollY, focused: document.hasFocus()}
+      })
       await current.keyboard.press('Home')
       await expect
         .poll(() => current.evaluate(() => Math.abs(scrollY)))
         .toBeLessThanOrEqual(2)
+      const discoveryHomeAfter = await current.evaluate(() => {
+        window.fixtureTraceTop('after-discovery-home')
+        return {y: scrollY, focused: document.hasFocus()}
+      })
+      report.discoveryHomeInput ??= []
+      report.discoveryHomeInput.push({
+        engine: index === 0 ? 'desktop' : 'phone WebKit',
+        before: discoveryHomeBefore,
+        after: discoveryHomeAfter,
+      })
       const discoveryTopKey =
         post(-201).uri + '|repost:-|reply:-|context:' + post(-201).uri
       await expect
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(discoveryTopKey)
-      await readingAction(current, 'Save my place')
+      await activateReading('Save my place')
       await expect
         .poll(async () => (await cloud()).state)
         .toBe(JSON.stringify((await snapshot()).place))

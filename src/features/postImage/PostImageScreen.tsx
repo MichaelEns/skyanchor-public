@@ -38,11 +38,8 @@ import {captureView, releaseCapturedView} from './capture'
 import {StoryImage} from './components/StoryImage'
 import {
   FACEBOOK_APP_ID,
-  IMAGE_HEIGHT,
-  IMAGE_WIDTH,
   type PostImageMode,
-  STORY_HEIGHT,
-  STORY_WIDTH,
+  STORY_PIXEL_RATIO,
   type StorySky,
 } from './const'
 import {
@@ -57,9 +54,9 @@ type Props = NativeStackScreenProps<CommonNavigatorParams, 'PostImage'>
 type Outcome = 'done' | 'notInstalled' | 'noPermission'
 
 /**
- * A post as a shareable picture: previews it on a day or night sky, then
- * sends it to Instagram Stories (`story`) or the system share sheet (`image`),
- * or saves it to Photos.
+ * A post as a shareable picture. `story` previews it on a day or night sky
+ * and sends that to Instagram Stories. `image` previews just the post's card
+ * and sends it to the system share sheet. Either saves its preview to Photos.
  */
 export function PostImageScreen({route, navigation}: Props) {
   const {
@@ -135,7 +132,12 @@ function PostImage({
   const isBusy = useRef(false)
   const storyRef = useRef<React.ComponentRef<typeof View>>(null)
   const [area, setArea] = useState({width: 0, height: 0})
-  const scale = Math.min(area.width / STORY_WIDTH, area.height / STORY_HEIGHT)
+  /** The unscaled size of what's captured: the whole story, or just the card. */
+  const [frame, setFrame] = useState({width: 0, height: 0})
+  const scale =
+    frame.width > 0
+      ? Math.min(area.width / frame.width, area.height / frame.height)
+      : 0
   /*
    * Hidden until the clouds load, so the sky doesn't fill in after the preview
    * appears, and nothing is shared without them.
@@ -150,9 +152,8 @@ function PostImage({
     previewOpacity.set(withTiming(1, {duration: 200}))
   }
 
-  /** Draws the story at 1080x1920 and returns the file. */
-  const makeImage = () =>
-    captureView(storyRef, {width: IMAGE_WIDTH, height: IMAGE_HEIGHT})
+  /** Draws the preview at 3x (a story is 1080x1920) and returns the file. */
+  const makeImage = () => capture(storyRef, frame)
 
   /*
    * The preview shows a freshly drawn image of the story. Shrinking the live
@@ -163,7 +164,7 @@ function PostImage({
   const [preview, setPreview] = useState<{uri: string; sky: StorySky} | null>(
     null,
   )
-  const isLaidOut = scale > 0
+  const isLaidOut = area.width > 0
   /** The preview file on screen, deleted once it's replaced or we leave. */
   const previewUri = useRef<string | null>(null)
   const showPreview = (uri: string, previewSky: StorySky) => {
@@ -182,7 +183,7 @@ function PostImage({
     let cancelled = false
     const draw = () => {
       if (!storyRef.current) return
-      void captureView(storyRef, {width: IMAGE_WIDTH, height: IMAGE_HEIGHT})
+      void makeImage()
         .then(uri => {
           if (cancelled) releaseCapturedView(uri)
           else showPreview(uri, sky)
@@ -196,7 +197,7 @@ function PostImage({
       cancelled = true
       timers.forEach(clearTimeout)
     }
-  }, [canShare, sky, isReady])
+  }, [canShare, sky, isReady, frame.width, frame.height])
 
   const run = async (
     action: 'share' | 'save',
@@ -381,12 +382,14 @@ function PostImage({
               <Animated.View
                 style={[
                   a.overflow_hidden,
-                  t.atoms.shadow_lg,
+                  // The card has its own corners and shadow
+                  mode === 'story' && [
+                    t.atoms.shadow_lg,
+                    {borderRadius: 16, borderCurve: 'continuous'},
+                  ],
                   {
-                    width: STORY_WIDTH * scale,
-                    height: STORY_HEIGHT * scale,
-                    borderRadius: 16,
-                    borderCurve: 'continuous',
+                    width: frame.width * scale,
+                    height: frame.height * scale,
                   },
                   previewStyle,
                 ]}>
@@ -397,15 +400,16 @@ function PostImage({
                  */}
                 <View
                   pointerEvents="none"
+                  onLayout={e => setFrame(e.nativeEvent.layout)}
                   style={[
                     a.absolute,
                     {
                       top: 0,
                       left: 0,
                       transform: [
-                        {translateX: (STORY_WIDTH * scale - STORY_WIDTH) / 2},
+                        {translateX: (frame.width * scale - frame.width) / 2},
                         {
-                          translateY: (STORY_HEIGHT * scale - STORY_HEIGHT) / 2,
+                          translateY: (frame.height * scale - frame.height) / 2,
                         },
                         {scale},
                       ],
@@ -416,6 +420,7 @@ function PostImage({
                     post={post}
                     postNumbering={postNumbering}
                     sky={sky}
+                    cardOnly={mode === 'image'}
                     onReady={onReady}
                   />
                 </View>
@@ -428,8 +433,8 @@ function PostImage({
                       {
                         top: 0,
                         left: 0,
-                        width: STORY_WIDTH * scale,
-                        height: STORY_HEIGHT * scale,
+                        width: frame.width * scale,
+                        height: frame.height * scale,
                       },
                     ]}
                   />
@@ -511,4 +516,14 @@ function PostImage({
       )}
     </>
   )
+}
+
+function capture(
+  view: React.RefObject<React.ComponentRef<typeof View> | null>,
+  size: {width: number; height: number},
+) {
+  return captureView(view, {
+    width: size.width * STORY_PIXEL_RATIO,
+    height: size.height * STORY_PIXEL_RATIO,
+  })
 }

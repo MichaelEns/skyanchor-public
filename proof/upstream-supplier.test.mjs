@@ -374,6 +374,36 @@ test('Media output retains exact valid bytes without optional ArrayBuffer transf
   assert.equal(fetch.mock.callCount(), 0)
 })
 
+test('the actual app video subset rejects a local HLS playlist without fetching its remote segments', async t => {
+  const mediabunny = await import('mediabunny')
+  const app = loadSupplier(
+    [],
+    {mediabunny},
+    {},
+    path.resolve('src', 'lib', 'media', 'video', 'mediabunnySubset.ts'),
+  )
+  const fetch = t.mock.method(globalThis, 'fetch', () => {
+    throw new Error('Local app probing must not fetch remote media')
+  })
+  const input = new app.Input({
+    source: new app.BlobSource(
+      new Blob([
+        '#EXTM3U\n#EXTINF:1,\nhttps://example.invalid/segment.ts\n#EXT-X-ENDLIST\n',
+      ]),
+    ),
+    formats: app.INPUT_FORMATS,
+  })
+  try {
+    await assert.rejects(
+      input.getPrimaryVideoTrack(),
+      /unsupported|unrecognizable|input format/i,
+    )
+  } finally {
+    input.dispose()
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 function globTree(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-glob-abort-'))
   t.after(() => fs.rmSync(root, {recursive: true, force: true}))
@@ -456,9 +486,12 @@ test('Glob paused asynchronous stream retains every normal traversal result', as
   assert.equal(found.length, expected.size)
 })
 
-function loadSupplier(file, dependencies, globals = {}) {
+function loadSupplier(file, dependencies, globals = {}, sourceOverride) {
   const exports = {}
-  const source = fs.readFileSync(path.join('node_modules', ...file), 'utf8')
+  const source = fs.readFileSync(
+    sourceOverride ?? path.join('node_modules', ...file),
+    'utf8',
+  )
   const output = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -475,6 +508,118 @@ function loadSupplier(file, dependencies, globals = {}) {
   })
   return exports
 }
+
+function siftKeyboardFixture() {
+  const effects = []
+  const listeners = new Map()
+  const calls = []
+  let active = true
+  const supplier = loadSupplier(
+    ['@bsky.app', 'sift', 'build', 'useKeyboardHandling.web.js'],
+    {
+      react: {
+        useRef: current => ({current}),
+        useEffect: callback => effects.push(callback),
+      },
+    },
+    {},
+    process.env.SKYANCHOR_SIFT_SOURCE,
+  )
+  supplier.useKeyboardHandling({
+    sift: {
+      elements: {
+        input: {
+          addEventListener: (name, callback) => listeners.set(name, callback),
+          removeEventListener: name => listeners.delete(name),
+        },
+      },
+      isActive: () => active,
+    },
+    onArrowDown: () => calls.push('down'),
+    onArrowUp: () => calls.push('up'),
+    onHome: () => calls.push('first'),
+    onEnd: () => calls.push('last'),
+    onSelect: () => calls.push('select'),
+    onDismiss: () => calls.push('dismiss'),
+  })
+  const cleanup = effects[0]()
+  function key(key, overrides = {}) {
+    let prevented = false
+    let stopped = false
+    listeners.get('keydown')({
+      key,
+      isComposing: false,
+      keyCode: 0,
+      preventDefault: () => (prevented = true),
+      stopPropagation: () => (stopped = true),
+      ...overrides,
+    })
+    return {prevented, stopped}
+  }
+  return {
+    calls,
+    key,
+    listeners,
+    cleanup,
+    deactivate: () => (active = false),
+  }
+}
+
+test('Sift leaves Home and End with modifiers to native cursor movement and selection', () => {
+  const fixture = siftKeyboardFixture()
+  try {
+    for (const key of ['Home', 'End']) {
+      for (const modifiers of [
+        {},
+        {shiftKey: true},
+        {ctrlKey: true},
+        {metaKey: true, shiftKey: true},
+      ]) {
+        assert.deepEqual(fixture.key(key, modifiers), {
+          prevented: false,
+          stopped: false,
+        })
+      }
+    }
+    assert.deepEqual(fixture.calls, [])
+  } finally {
+    fixture.cleanup()
+  }
+  assert.equal(fixture.listeners.size, 0)
+})
+
+test('Sift retains autocomplete controls without stealing inactive or IME-confirming keys', () => {
+  const fixture = siftKeyboardFixture()
+  try {
+    for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape']) {
+      assert.deepEqual(fixture.key(key), {prevented: true, stopped: true})
+    }
+    assert.deepEqual(fixture.calls, [
+      'down',
+      'up',
+      'select',
+      'select',
+      'dismiss',
+    ])
+    fixture.calls.length = 0
+    assert.deepEqual(fixture.key('Enter', {isComposing: true}), {
+      prevented: false,
+      stopped: false,
+    })
+    assert.deepEqual(fixture.key('Enter', {keyCode: 229}), {
+      prevented: false,
+      stopped: false,
+    })
+    fixture.deactivate()
+    assert.deepEqual(fixture.key('ArrowDown'), {
+      prevented: false,
+      stopped: false,
+    })
+    assert.deepEqual(fixture.calls, [])
+  } finally {
+    fixture.cleanup()
+  }
+})
 
 function nativeFetchFixture() {
   const calls = []

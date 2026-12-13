@@ -2,8 +2,8 @@
 
 ## SkyAnchor fork
 
-Based on Bluesky Social PBC's MIT-licensed app source at official release1.139.0,
-commit `971333c9d0f504a030888b9800055de31e2edcd4`. The upstream copyright
+Based on Bluesky Social PBC's MIT-licensed app source at official release1.139.1,
+commit `6be560e5e06ca9b89956ecd438615ad5c1ee4400`. The upstream copyright
 and MIT license remain in `LICENSE`.
 Retained standalone link, Open Graph, Go web and embed services are not upgraded
 or distributed by this app release; they remain at the previously retained
@@ -23,6 +23,9 @@ download/image symbols, not the upstream Story clouds or Instagram bitmap.
 The new active-recommendation sparkle export deliberately aliases the permitted
 Lucide outline; its selected color still indicates state without copying a
 Central filled glyph.
+The edit announcement reuses SkyAnchor's owned ocean composition, and its
+timeout notice uses the existing permitted clock glyph instead of upstream
+illustration or hourglass paths.
 This covers the bounded Expo web export, not the undistributed upstream embed,
 Go services, or native bundles. Their asset restrictions remain in `ASSETS.md`.
 

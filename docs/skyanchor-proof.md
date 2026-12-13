@@ -405,6 +405,66 @@ Local-file probing must make no network request, including when a selected Blob
 contains an HLS playlist with an external segment URL. Original supplier notices
 and full declarations are bound to installed bytes; the MPL source archive is
 identified explicitly rather than treating Mediabunny as MIT.
+The 1.139.1 review covers all 289 upstream path deltas, both complete supplier
+lock documents, all six old/new official dependency archives, and every installed
+file of Sift 0.4.3, the SDK 1.7.0 and keyboard-controller 1.25.0. The latter
+includes the previous UI-thread keyboard synchronization patch. Every recursive
+lock edge remains equal after those three version substitutions and that exact
+patch removal; all ten restricted dependency/consumer inventories remain equal.
+All 53 complete catalogs are parsed without introducing an ICU or placeholder
+error. This is not a linguistic-accuracy or whole-codec audit.
+
+Owning source contrasts reproduce autocomplete Home/End interception in old
+Sift, Safari's former WebM preference, dropped Vimeo unlisted-video hashes, and
+native QR attribution being persisted with telemetry disabled. The same cases
+pass with the integration. Native install attribution and QR-open metrics now
+honor the existing disabled metrics host; the acquisition card stays hidden.
+Starter-pack and group-invite navigation remain separate. Supplied enabled
+recommendation-header assertions retain an explicit test-only policy override,
+alongside the fork-disabled publication-query proof requiring no geolocation
+read or ranking headers. Source-override baseline proofs cannot establish the
+clean exact-candidate release receipt.
+The new tag-copy action also waits for the clipboard result: a refusal or
+rejection displays an error instead of immediately claiming success. Its
+owning callback proof reproduces both old failures before checking completion,
+false results and rejection handling.
+The raised upstream mobile navigation remains above feed content, but web
+dialogs must place their outer Pressable above it too: a high-z-index fixed
+child cannot escape the Pressable's lower stacking context. The production
+pointer-hit proof opens the real reading dialog at both 844px and 664px visible
+heights and requires it to cover navigation. Closing must restore navigation
+hit targets without changing the route or reading snapshots. The original
+Keep mine click and all of its timeout/actionability assertions stay intact.
+The continuous-momentum fixture installs its clock before app navigation, so
+application timers and `performance.now()` share one epoch. Installing it into
+an already-running page produced a measured backward jump from 106ms to 32ms.
+The original minimum three-second gesture, maximum 250ms capture gap, late
+intentional captures, real native scroll delivery, trusted scrollbar drag and
+no-PUT receiving assertions remain unchanged. A new monotonic-clock assertion
+also rejects backward samples instead of accepting an invalid timeline.
+After pausing, setup waits for the clock to stop changing before dispatching
+touch input: the installed controller can still have an asynchronous real-time
+timer run in flight. Recorded gesture samples are retained in the report; no
+extra gesture time, relaxed threshold or adjusted measurement is substituted.
+The later discovery setup activates its browser page and confirms document
+focus before sending its single native Home key, matching the native-wheel
+fixture's input precondition. The original 2px result and per-frame/cloud
+assertions stay unchanged; neither scripted scrolling nor key retries can
+substitute for the native default action. The focused new-content runner can
+include its preceding native-input and jump/Undo cases to retain that ordering.
+Pointer actions in that fixture likewise establish foreground and enabled
+state before their single original click. Activating an inactive window can
+start legitimate shared-place revalidation and temporarily disable controls;
+an activation trace recorded pointer events during that disabled interval.
+The fixture does not retry the action or force-close its dialog.
+The ordinary post-Home Refresh setup also waits for that Home capture's actual
+newer same-writer D1 revision, exact state and confirmed-shared caption. Its
+750 ms automatic-save debounce can begin after an earlier enabled-button
+sample; a real failure recorded pointer events while that save disabled Refresh.
+No Save helper or action retry is added. The separate immediate-Home/held-RAF
+cases still exercise Refresh before the local capture and retain their original
+clock, per-frame, cloud and two-pixel assertions.
+
 The native App Clip orientation fixtures use host-native filesystem paths so
 their exact plist-content assertions also execute on Windows; their orientation,
 multitasking and scene requirements are unchanged.
@@ -671,8 +731,16 @@ An observed 66-pixel first sample was followed by exact original geometry in
 the separately evaluated diagnostic snapshot, with unchanged saved offset,
 header, viewport and insets. One-boot bounded frame/scroll/resize/capture traces
 now accompany that same first sample; neither a later correct sample nor an
-extra wait substitutes for the original assertion. The precise transient cause
-is not claimed resolved. Instrumentation is removed after sampling and cannot
+extra wait substitutes for the original assertion. The later attributed
+reproduction caught a 66-pixel child insertion inside the reading feed: the
+original 1,200 ms sample saw the shift before ResizeObserver
+delivered its correction. The reading hook now also observes child insertion
+within that feed and corrects against the existing exact anchor in the mutation
+microtask, without waiting for another rendering frame. Its original input,
+departure, elastic-scroll and account guards still apply. The owning contrast
+reproduces the 66-pixel failure and retains active-input and observer-cleanup
+checks; the original cold-resume 1,200 ms and two-pixel assertions remain.
+Bounded mutation and resize attribution is removed after sampling and cannot
 persist into later reload scenarios.
 `--cold-phone-resume-only` retains the preceding setup and startup sequence
 for diagnosis; it does not replace the complete release gate.

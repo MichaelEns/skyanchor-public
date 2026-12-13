@@ -1,17 +1,20 @@
 import {useMemo} from 'react'
 import {type StyleProp, Text as RNText, type TextStyle} from 'react-native'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
+import * as Clipboard from 'expo-clipboard'
+import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {type NavigationProp} from '#/lib/routes/types'
 import {isInvalidHandle} from '#/lib/strings/handles'
+import {logger} from '#/logger'
 import {
   usePreferencesQuery,
   useRemoveMutedWordsMutation,
   useUpsertMutedWordsMutation,
 } from '#/state/queries/preferences'
+import {Clipboard_Stroke2_Corner2_Rounded as ClipboardIcon} from '#/components/icons/Clipboard'
+import {EditBig_Stroke2_Corner2_Rounded as EditBig} from '#/components/icons/EditBig'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as Search} from '#/components/icons/MagnifyingGlass'
 import {Mute_Stroke2_Corner0_Rounded as Mute} from '#/components/icons/Mute'
 import {Person_Stroke2_Corner0_Rounded as Person} from '#/components/icons/Person'
@@ -22,6 +25,7 @@ import {
 } from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import * as Menu from '#/components/Menu'
+import * as Toast from '#/components/Toast'
 import {IS_NATIVE, IS_WEB} from '#/env'
 
 export function RichTextTag({
@@ -35,7 +39,7 @@ export function RichTextTag({
   authorHandle?: string
   textStyle: StyleProp<TextStyle>
 }) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const {isLoading: isPreferencesLoading, data: preferences} =
     usePreferencesQuery()
   const {
@@ -49,11 +53,14 @@ export function RichTextTag({
     reset: resetRemove,
   } = useRemoveMutedWordsMutation()
   const navigation = useNavigation<NavigationProp>()
+  const {openComposer} = useOpenComposer()
   const isCashtag = tag.startsWith('$')
-  const label = isCashtag ? _(msg`Cashtag ${tag}`) : _(msg`Hashtag ${tag}`)
+  const label = isCashtag ? l`Cashtag ${tag}` : l`Hashtag ${tag}`
   const hint = IS_NATIVE
-    ? _(msg`Long press to open tag menu for ${isCashtag ? tag : `#${tag}`}`)
-    : _(msg`Click to open tag menu for ${isCashtag ? tag : `#${tag}`}`)
+    ? l`Long press to open tag menu for ${isCashtag ? tag : `#${tag}`}`
+    : l`Click to open tag menu for ${isCashtag ? tag : `#${tag}`}`
+  const postWithTagLabel = l`Post with ${display}`
+  const copyTagLabel = l`Copy ${display}`
 
   const isMuted = Boolean(
     (preferences?.moderationPrefs.mutedWords?.find(
@@ -111,7 +118,7 @@ export function RichTextTag({
       <Menu.Outer>
         <Menu.Group>
           <Menu.Item
-            label={_(msg`See ${isCashtag ? tag : `#${tag}`} posts`)}
+            label={l`See ${isCashtag ? tag : `#${tag}`} posts`}
             onPress={() => {
               navigation.push('Hashtag', {
                 tag: encodeURIComponent(tag),
@@ -128,7 +135,7 @@ export function RichTextTag({
           </Menu.Item>
           {authorHandle && !isInvalidHandle(authorHandle) && (
             <Menu.Item
-              label={_(msg`See ${isCashtag ? tag : `#${tag}`} posts by user`)}
+              label={l`See ${isCashtag ? tag : `#${tag}`} posts by user`}
               onPress={() => {
                 navigation.push('Hashtag', {
                   tag: encodeURIComponent(tag),
@@ -147,11 +154,50 @@ export function RichTextTag({
           )}
         </Menu.Group>
         <Menu.Divider />
+        <Menu.Group>
+          <Menu.Item
+            label={postWithTagLabel}
+            onPress={() => {
+              openComposer({
+                text: `${display} `,
+                logContext: 'Hashtag',
+              })
+            }}>
+            <Menu.ItemText>{postWithTagLabel}</Menu.ItemText>
+            <Menu.ItemIcon icon={EditBig} />
+          </Menu.Item>
+        </Menu.Group>
+        <Menu.Divider />
+        <Menu.Group>
+          <Menu.Item
+            label={copyTagLabel}
+            onPress={() => {
+              void Clipboard.setStringAsync(display).then(
+                copied =>
+                  Toast.show(
+                    copied
+                      ? l`Copied to clipboard`
+                      : l`Failed to copy to clipboard`,
+                    {type: copied ? 'success' : 'error'},
+                  ),
+                (error: unknown) => {
+                  logger.error('Tag clipboard write failed', {
+                    safeMessage: error,
+                  })
+                  Toast.show(l`Failed to copy to clipboard`, {type: 'error'})
+                },
+              )
+            }}>
+            <Menu.ItemText>{copyTagLabel}</Menu.ItemText>
+            <Menu.ItemIcon icon={ClipboardIcon} />
+          </Menu.Item>
+        </Menu.Group>
+        <Menu.Divider />
         <Menu.Item
           label={
             isMuted
-              ? _(msg`Unmute ${isCashtag ? tag : `#${tag}`}`)
-              : _(msg`Mute ${isCashtag ? tag : `#${tag}`}`)
+              ? l`Unmute ${isCashtag ? tag : `#${tag}`}`
+              : l`Mute ${isCashtag ? tag : `#${tag}`}`
           }
           onPress={() => {
             if (isMuted) {
@@ -166,8 +212,8 @@ export function RichTextTag({
           }}>
           <Menu.ItemText>
             {isMuted
-              ? _(msg`Unmute ${isCashtag ? tag : `#${tag}`}`)
-              : _(msg`Mute ${isCashtag ? tag : `#${tag}`}`)}
+              ? l`Unmute ${isCashtag ? tag : `#${tag}`}`
+              : l`Mute ${isCashtag ? tag : `#${tag}`}`}
           </Menu.ItemText>
           <Menu.ItemIcon icon={isPreferencesLoading ? Loader : Mute} />
         </Menu.Item>

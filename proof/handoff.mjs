@@ -1047,6 +1047,7 @@ export async function verifyScrollInput({
     contexts.push(context)
     await mockUpstream(context, did)
     const page = await context.newPage()
+    if (phone) await page.clock.install({time: Date.now()})
     page.on('pageerror', error => errors.push(error.message))
     page.on('request', request => {
       if (
@@ -1136,9 +1137,18 @@ export async function verifyScrollInput({
      * Discrete JS steps have separate native scrollend events. Suppress only
      * those ends to exercise the bounded fallback of a continuous inertial run.
      */
-    const clockStart = Date.now()
-    await phone.clock.install({time: clockStart})
+    const clockStart = await phone.evaluate(() => Date.now())
     await phone.clock.pauseAt(clockStart + 100)
+    let clockTick
+    let stableClockSamples = 0
+    await expect
+      .poll(async () => {
+        const tick = await phone.evaluate(() => performance.now())
+        stableClockSamples = tick === clockTick ? stableClockSamples + 1 : 0
+        clockTick = tick
+        return stableClockSamples
+      })
+      .toBeGreaterThanOrEqual(2)
     await phone.evaluate(() => {
       const suppressEnd = event => event.stopImmediatePropagation()
       document.addEventListener('scrollend', suppressEnd, true)
@@ -1187,6 +1197,13 @@ export async function verifyScrollInput({
     }
     report.scrollInput = {momentum}
     assert.ok(momentum.ended - momentum.released >= 3000)
+    assert.ok(
+      momentum.samples.every(
+        (sample, i, samples) =>
+          sample.at >= (samples[i - 1]?.at ?? momentum.released),
+      ),
+      'Controlled momentum clock must never move backwards',
+    )
     assert.ok(
       momentum.samples.every(
         (sample, i, samples) =>
@@ -1274,6 +1291,10 @@ export async function verifyScrollInput({
       phone: {
         controlledTouchSequence: true,
         controlledClockForContinuousMomentum: true,
+        clockInstalledBeforeNavigation: true,
+        pausedClockStableBeforeGesture: true,
+        clockSetupTick: clockTick,
+        momentum,
         physicalInertia: false,
         fallbackWithoutScrollend: true,
         duration: momentum.ended - momentum.released,

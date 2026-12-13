@@ -23,6 +23,7 @@ import {
   getUnauthenticatedThrowingClient,
   routeSessionToPds,
 } from './clients'
+import {createSessionDiagnostics, reportSessionFailure} from './diagnostics'
 import {addSessionErrorLog} from './logging'
 import {
   configureModerationForAccount,
@@ -188,6 +189,7 @@ export function makeSessionHooks({
       })
     }
   }
+  const diagnostics = createSessionDiagnostics(networkAwareFetch)
   const hooks: PasswordSessionOptions = {
     fetch: (input, init) => {
       if (killed) {
@@ -207,7 +209,7 @@ export function makeSessionHooks({
             'session',
             preparationSignal ? 10000 : 15000,
             async signal => {
-              const response = await networkAwareFetch(input, {...init, signal})
+              const response = await diagnostics.fetch(input, {...init, signal})
               const body = await response.arrayBuffer()
               return new Response(response.status === 204 ? null : body, {
                 status: response.status,
@@ -217,12 +219,17 @@ export function makeSessionHooks({
             },
             [preparationSignal, init?.signal],
           )
-        : networkAwareFetch(input, init)
+        : diagnostics.fetch(input, init)
     },
     onUpdated(data) {
       dispatch('update', data)
     },
     onDeleted(data) {
+      if (!armed && !killed) {
+        reportSessionFailure(diagnostics, {
+          phase: 'initialization',
+        })
+      }
       dispatch('expired', data)
     },
     onUpdateFailure() {
@@ -233,6 +240,7 @@ export function makeSessionHooks({
     arm() {
       preparationSignal = undefined
       armed = true
+      diagnostics.bind(getBundle())
     },
     kill() {
       killed = true

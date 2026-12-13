@@ -68,7 +68,13 @@ function response(
     gallery(),
   ],
 ): app.bsky.unspecced.getAtmosphereRecommendedActivity.$OutputBody {
-  return {items: views.map(view => ({view})), recIdStr: '18446744073709551615'}
+  return {
+    items: views.map(view => ({view})),
+    recIdStr: '18446744073709551615',
+    feedUri:
+      'at://did:web:recommendations.test/app.bsky.feed.generator/activity',
+    feedDid: 'did:web:activity-feedback.test',
+  }
 }
 
 function setup() {
@@ -107,7 +113,7 @@ it('reports optional recommendation failure while preserving the activity respon
   const {result} = renderHook(() => useActivityFeedQuery(), {wrapper})
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
-  expect(result.current.data?.recommendedItems).toEqual([])
+  expect(result.current.data?.recommendations).toBeUndefined()
   expect(
     queryClient.getQueryData<InfiniteData<{timeline: unknown}>>(
       queryClient.getQueryCache().getAll()[0].queryKey,
@@ -167,9 +173,13 @@ it('fetches one batch in recommendation order and keeps the raw response and rec
     },
   )
   expect(
-    result.current.data?.recommendedItems.map(item => item.content.type),
+    result.current.data?.recommendations?.items.map(item => item.content.type),
   ).toEqual(['gallery', 'article'])
-  expect(result.current.data?.recIdStr).toBe(data.recIdStr)
+  expect(result.current.data?.recommendations).toMatchObject({
+    recIdStr: data.recIdStr,
+    feedUri: data.feedUri,
+    feedDid: data.feedDid,
+  })
   expect(
     queryClient.getQueryData<InfiniteData<{recommendations: typeof data}>>(
       queryClient.getQueryCache().getAll()[0].queryKey,
@@ -198,7 +208,7 @@ it('deduplicates content URLs while preserving the first recommendation and raw 
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
   expect(
-    result.current.data?.recommendedItems.map(item => item.content.view),
+    result.current.data?.recommendations?.items.map(item => item.content.view),
   ).toEqual([firstArticle, firstGallery, article('another.example.com')])
   expect(
     queryClient.getQueryData<InfiniteData<{recommendations: typeof data}>>(
@@ -229,16 +239,16 @@ it('replaces the batch on refresh instead of appending', async () => {
     wrapper,
   })
   await waitFor(() =>
-    expect(result.current.data?.recommendedItems).toHaveLength(2),
+    expect(result.current.data?.recommendations?.items).toHaveLength(2),
   )
 
   await act(async () => {
     await result.current.refetch()
   })
   await waitFor(() =>
-    expect(result.current.data?.recommendedItems).toHaveLength(1),
+    expect(result.current.data?.recommendations?.items).toHaveLength(1),
   )
-  expect(result.current.data?.recommendedItems[0].content.view.uri).toBe(
+  expect(result.current.data?.recommendations?.items[0].content.view.uri).toBe(
     'https://new.example.com/post',
   )
   expect(client.call).toHaveBeenCalledTimes(2)
@@ -284,7 +294,7 @@ it('finds cached owners and publisher profiles, and re-filters shadows without a
   )
   const {result, rerender} = renderHook(() => useActivityFeedQuery(), {wrapper})
   await waitFor(() =>
-    expect(result.current.data?.recommendedItems).toHaveLength(2),
+    expect(result.current.data?.recommendations?.items).toHaveLength(2),
   )
   expect([...findAllProfilesInQueryData(queryClient, manton.did)]).toHaveLength(
     3,
@@ -295,12 +305,12 @@ it('finds cached owners and publisher profiles, and re-filters shadows without a
     viewer: {...profile.viewer, muted: true},
   })
   rerender({})
-  expect(result.current.data?.recommendedItems).toEqual([])
+  expect(result.current.data?.recommendations?.items).toEqual([])
   expect(client.call).toHaveBeenCalledTimes(1)
 
   mockApplyProfileShadow = profile => profile
   rerender({})
-  expect(result.current.data?.recommendedItems).toHaveLength(2)
+  expect(result.current.data?.recommendations?.items).toHaveLength(2)
 })
 
 it.each(['muted', 'blocked'])(
@@ -320,7 +330,7 @@ it.each(['muted', 'blocked'])(
       wrapper,
     })
     await waitFor(() =>
-      expect(result.current.data?.recommendedItems).toHaveLength(2),
+      expect(result.current.data?.recommendations?.items).toHaveLength(2),
     )
 
     mockApplyProfileShadow = profile => ({
@@ -333,7 +343,7 @@ it.each(['muted', 'blocked'])(
       },
     })
     rerender({})
-    expect(result.current.data?.recommendedItems).toEqual([])
+    expect(result.current.data?.recommendations?.items).toEqual([])
     expect(client.call).toHaveBeenCalledTimes(1)
   },
 )
@@ -353,6 +363,6 @@ it('skips unknown views and galleries without an image or author', async () => {
   })
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
   expect(
-    result.current.data?.recommendedItems.map(item => item.content.type),
+    result.current.data?.recommendations?.items.map(item => item.content.type),
   ).toEqual(['article'])
 })

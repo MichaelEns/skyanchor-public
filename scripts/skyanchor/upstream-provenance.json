@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "bluesky-social/social-app",
-  "tag": "1.139.0",
-  "upstream": "971333c9d0f504a030888b9800055de31e2edcd4",
+  "tag": "1.139.1",
+  "upstream": "6be560e5e06ca9b89956ecd438615ad5c1ee4400",
   "license": "MIT"
 }

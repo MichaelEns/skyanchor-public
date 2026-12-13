@@ -159,7 +159,7 @@ export function useActivityFeedQuery() {
           return {
             pages: [],
             pageParams: [],
-            recommendedItems: [],
+            recommendations: undefined,
             livestreams: [],
           }
         }
@@ -189,9 +189,13 @@ export function useActivityFeedQuery() {
         return {
           pages: mixed.pages,
           pageParams: data.pageParams,
-          /** The recommendations shown, in feed order, for feed feedback. */
-          recommendedItems: mixed.recommendedItems,
-          recIdStr: recommendations?.recIdStr,
+          /** The recommendations shown, with their batch feedback destination. */
+          recommendations: recommendations && {
+            items: mixed.recommendedItems,
+            recIdStr: recommendations.recIdStr,
+            feedUri: recommendations.feedUri,
+            feedDid: recommendations.feedDid,
+          },
           /** Live now, from the first page, in timeline order. */
           livestreams,
         }

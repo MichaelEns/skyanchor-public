@@ -23,10 +23,7 @@ import {
 } from '#/screens/Atmosphere/metrics/context'
 import {useLoadMetrics} from '#/screens/Atmosphere/metrics/useLoadMetrics'
 import {atoms as a, useTheme} from '#/alf'
-import {
-  AtmosphereGlowBackground,
-  AtmosphereSideGlowBackground,
-} from '#/components/atmosphere/AtmosphereBackground'
+import {AtmosphereGlowBackground} from '#/components/atmosphere/AtmosphereBackground'
 import {ListFooter} from '#/components/Lists'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
@@ -59,11 +56,7 @@ export function ActivityTab({
   } = useActivityFeedQuery()
   const [isPTRing, setIsPTRing] = useState(false)
   const rows = data?.pages.flat() ?? []
-  const feedback = useRecommendationFeedback(
-    data?.recIdStr
-      ? {items: data.recommendedItems, recIdStr: data.recIdStr}
-      : undefined,
-  )
+  const feedback = useRecommendationFeedback(data?.recommendations)
   const logImpression = useLogContentImpression(rows, (row, position) => {
     if (row.kind === 'activity') {
       const {row: activity} = row
@@ -191,26 +184,12 @@ function ActivityFeedItem({
   feedback: AtmosphereFeedback | undefined
   onPressSeeMoreApps?: () => void
 }) {
-  /*
-   * The header separates itself from the row above, unless that row is a
-   * bordered band (an interstitial or a mixed-in recommendation) already.
-   */
-  const headerDivider =
-    !!previous &&
-    previous.kind !== 'interstitial' &&
-    !(previous.kind === 'recommended' && previous.eyebrow)
+  // Interstitials already provide a border separating them from the header.
+  const headerDivider = !!previous && previous.kind !== 'interstitial'
 
   switch (row.kind) {
     case 'activity':
-      return (
-        <ActivityRow
-          row={row.row}
-          position={position}
-          divider={false}
-          // Matches the gap between rows, which is both rows' padding.
-          style={[a.py_md, position === 0 && a.pt_2xl]}
-        />
-      )
+      return <ActivityRow row={row.row} position={position} divider={false} />
     case 'recommended':
       return (
         <RecommendedRow
@@ -264,22 +243,15 @@ function RecommendedRow({
   feedback: AtmosphereFeedback | undefined
 }) {
   const {content, moderation, feedContext} = item
-  const t = useTheme()
   return (
     <View
       testID="activityFeedRecommendedRow"
-      style={[
-        a.gap_md,
-        a.px_lg,
-        a.py_md,
-        // Mixed into activity, so set apart from it.
-        eyebrow && [a.py_lg, a.my_sm, a.border_y, t.atoms.border_contrast_low],
-      ]}>
+      style={[a.gap_md, a.px_lg, a.py_md]}>
       {eyebrow && (
-        <>
-          <AtmosphereSideGlowBackground />
-          <RecommendedEyebrow feedContext={feedContext} />
-        </>
+        <RecommendedEyebrow
+          contentType={content.type}
+          feedContext={feedContext}
+        />
       )}
       <ActivityContentHider moderation={moderation}>
         <AtmosphereContentItem
@@ -295,7 +267,7 @@ function RecommendedRow({
 
 /**
  * Where activity ends and the remaining recommendations begin, over the
- * Atmosphere's glow and dots. The rows below bring their own dividers.
+ * Atmosphere's glow and dots.
  */
 function RecommendedHeader({
   caughtUp,

@@ -120,12 +120,14 @@ export const STORY_GROUPS: {title: string; stories: Story[]}[] = [
         ),
       },
       {
-        id: 'atmosphere-gallery',
-        title: 'Gallery',
+        id: 'atmosphere-photo-card',
+        title: 'Photo card',
         component: lazy(() =>
-          import('#/components/atmosphere/Gallery/Storybook').then(module => ({
-            default: module.GalleryCardStorybook,
-          })),
+          import('#/components/atmosphere/PhotoCard/Storybook').then(
+            module => ({
+              default: module.PhotoCardStorybook,
+            }),
+          ),
         ),
       },
       {
@@ -229,6 +231,15 @@ export const STORY_GROUPS: {title: string; stories: Story[]}[] = [
         component: lazy(() =>
           import('./Notifications').then(module => ({
             default: module.Notifications,
+          })),
+        ),
+      },
+      {
+        id: 'poll-card',
+        title: 'Poll card',
+        component: lazy(() =>
+          import('#/features/polls/Storybook').then(module => ({
+            default: module.PollCardStorybook,
           })),
         ),
       },

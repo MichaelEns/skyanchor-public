@@ -153,6 +153,7 @@ export function Outer({
           <Context.Provider value={context}>
             <RemoveScrollBar />
             <Pressable
+              style={a.z_10}
               accessibilityHint={undefined}
               accessibilityLabel={_(msg`Close active dialog`)}
               onPointerDown={e => {

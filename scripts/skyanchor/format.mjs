@@ -24,6 +24,7 @@ files.push(
   path.join('proof', 'profile-latest.mjs'),
   path.join('proof', 'restore-loading.test.mjs'),
   path.join('proof', 'referral.test.mjs'),
+  path.join('proof', 'clipboard.test.mjs'),
   path.join('proof', 'deferred-link.test.mjs'),
   path.join('proof', 'upstream-supplier.test.mjs'),
   path.join('proof', 'local-save.test.mjs'),
