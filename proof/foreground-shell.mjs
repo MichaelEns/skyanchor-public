@@ -328,6 +328,75 @@ export async function verifyForegroundShell({
       await dialog.getByRole('button', {name: 'Cancel', exact: true}).click()
       await expect(dialog).toHaveCount(0)
       await expect(arrow.getByRole('button')).toBeVisible()
+      await page
+        .locator('[data-skyanchor-key] a[href*="/post/"]')
+        .first()
+        .click()
+      await expect(
+        page.getByRole('button', {name: 'Compose reply', exact: true}),
+      ).toBeVisible()
+      await page
+        .getByRole('button', {name: 'Compose reply', exact: true})
+        .evaluate(node => {
+          let fixed = node
+          while (fixed && getComputedStyle(fixed).position !== 'fixed')
+            fixed = fixed.parentElement
+          if (!fixed)
+            throw new Error('Thread reply prompt must have a fixed host')
+          fixed.dataset.fixtureThreadCompose = 'true'
+        })
+      const threadGeometry = () =>
+        page.evaluate(() => {
+          const prompt = document.querySelector('[data-fixture-thread-compose]')
+          const footer = document.querySelector(
+            '[data-testid="mobileBottomBar"]',
+          )
+          const transform = getComputedStyle(footer).transform
+          return {
+            promptBottom: prompt.getBoundingClientRect().bottom,
+            footerTop: footer.getBoundingClientRect().top,
+            footerBottom: footer.getBoundingClientRect().bottom,
+            footerTranslation:
+              transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42,
+            viewportBottom: visualViewport.offsetTop + visualViewport.height,
+            y: scrollY,
+          }
+        })
+      for (const drift of [244, 112, 0]) {
+        await scrollReading(page, drift ? 83 : -83)
+        const before = await saved()
+        await page.evaluate(drift => {
+          for (const node of [
+            document.querySelector('[data-fixture-thread-compose]'),
+            document.querySelector('[data-testid="mobileBottomBar"]'),
+          ])
+            node.style.marginBottom = `${drift}px`
+          dispatchEvent(new Event('scroll'))
+        }, drift)
+        await expect
+          .poll(async () => {
+            const current = await threadGeometry()
+            return Math.max(
+              Math.abs(
+                current.promptBottom -
+                  Math.min(current.footerTop, current.viewportBottom),
+              ),
+              Math.abs(
+                current.footerBottom -
+                  current.footerTranslation -
+                  current.viewportBottom,
+              ),
+            )
+          })
+          .toBeLessThanOrEqual(2)
+        assert.deepEqual(await saved(), before)
+        report.threadComposeGeometry ??= []
+        report.threadComposeGeometry.push({
+          browser: browserName,
+          drift,
+          geometry: await threadGeometry(),
+        })
+      }
       report.checks.push(
         `${browserName} remeasures the painted fixed baseline, stale low/high onLayout reports and late silent visual-viewport restoration; footer reaches the actual visual bottom and both buttons settle 16px above navigation within 2px without changing scroll or reading bytes. Controlled geometry/lifecycle, not physical iOS acceptance.`,
       )

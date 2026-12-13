@@ -19,7 +19,10 @@ import {verifyPhoneSearch} from './phone-search.mjs'
 import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
 import {verifyJumpUndo} from './jump-undo.mjs'
-import {verifyReadingContinuity} from './reading-continuity.mjs'
+import {
+  verifyNativeTouchReading,
+  verifyReadingContinuity,
+} from './reading-continuity.mjs'
 import {
   verifyAutomaticSource,
   verifyHandoff,
@@ -1564,8 +1567,22 @@ async function runBrowserProof() {
     report.passed = true
     return
   }
+  if (process.argv.includes('--native-touch-only')) {
+    await verifyNativeTouchReading({
+      desktopBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--reading-continuity-only')) {
     await verifyReadingContinuity({
+      desktopBrowser,
       phoneBrowser,
       mockUpstream,
       signIn,
@@ -3199,6 +3216,7 @@ async function runBrowserProof() {
     'Logged-out Chromium app root registers PWA; manifest/icons, private API denied/no-store, zero caches, capture-failure refusal, waiting update prompt and explicit activation/reload passed. Exported SW carries the production input hash; the fixture appends a second revision to simulate a subsequent release without changing app inputs.',
   )
   await verifyReadingContinuity({
+    desktopBrowser,
     phoneBrowser,
     mockUpstream,
     signIn,

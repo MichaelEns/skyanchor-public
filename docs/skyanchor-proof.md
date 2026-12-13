@@ -1,5 +1,27 @@
 # Verification
 
+Real native touch input is required as well as controlled touch-event sequences.
+The installed Edge proof dispatches a browser-native swipe and records its trusted
+touchstart, touch-pointer cancellation and touchend. The released handler cleared
+reading intent on that pointer cancellation and failed to advance the actual D1
+checkpoint after a 285px swipe. Pointer cancellation now ends only its matching
+mouse scrollbar contact; native touch takeover keeps the separate touch gesture.
+Actual touchcancel, blur, rotation, quiescence and matching scrollbar cancellation
+still end ownership. The native swipe must save the exact current place under a
+newer same-writer revision without another Save or Keep mine. All nine controlled
+phone height-changing gestures now also include the touch-pointer takeover event;
+the existing newer-writer, received-view and historical-pause contrasts remain.
+`--native-touch-only` exposes the same native-swipe proof included in the full gate.
+
+The mobile thread reply prompt uses the web shell's measured-footer hide transform
+and visual-viewport correction, instead of an uncorrected fixed bottom inset.
+Native platform positioning is unchanged. Actual phone-sized Chromium and WebKit
+geometry contrasts displace the painted reply prompt and navigation by 244px,
+112px and zero while scrolling: the released prompt remains 244px adrift, and the
+corrected prompt must meet the navigation edge (or viewport bottom when hidden)
+within two CSS pixels without changing the saved feed place. This controlled
+geometry is not a claim about a physical iPhone's precise compositor state.
+
 Installed-app reopen now has a persistent stale-visual-viewport contrast:
 `navigator.standalone` with a 430px visual height and full 844px window first
 strands the released footer 389px above the bottom. The owning hook and actual
