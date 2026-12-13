@@ -770,6 +770,34 @@ test('Touch momentum remains owned beyond three seconds, but quiescence and scro
   }
 })
 
+test('Native touch panning pointer cancellation does not cancel the separate touch reading gesture', () => {
+  const fixture = readingFixture()
+  fixture.move(300)
+  fixture.events.get('touchstart')()
+  fixture.events.get('pointercancel')({pointerType: 'touch', pointerId: 19})
+  fixture.scrollBy(60)
+  fixture.events.get('touchend')()
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  fixture.cleanup()
+})
+
+test('Pointer cancellation only cancels its own native scrollbar contact', () => {
+  const fixture = readingFixture()
+  fixture.pointer(1272, 120)
+  fixture.events.get('pointercancel')({pointerType: 'touch', pointerId: 19})
+  fixture.move(45)
+  fixture.events.get('scroll')()
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  fixture.events.get('pointercancel')({pointerType: 'mouse', pointerId: 7})
+  fixture.move(30)
+  fixture.events.get('scroll')()
+  fixture.flush()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, false)
+  fixture.cleanup()
+})
+
 test('A same-width height resize during a touch scroll preserves deliberate reading through release and momentum', () => {
   const fixture = readingFixture()
   fixture.move(300)
@@ -910,7 +938,6 @@ test('Lifecycle and programmatic boundaries cancel gesture ownership and queued 
     fixture => fixture.events.get('resize')(),
     fixture => fixture.events.get('blur')(),
     fixture => fixture.events.get('touchcancel')(),
-    fixture => fixture.events.get('pointercancel')(),
     fixture => fixture.hook.preserve(targetPlace, () => {}),
     fixture => fixture.hook.abandonTarget(() => {}),
     fixture => fixture.focusAgain(),

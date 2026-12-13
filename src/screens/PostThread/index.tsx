@@ -11,6 +11,7 @@ import Animated, {useAnimatedStyle} from 'react-native-reanimated'
 import {Trans} from '@lingui/react/macro'
 
 import {useInitialNumToRender} from '#/lib/hooks/useInitialNumToRender'
+import {useMinimalShellFabTransform} from '#/lib/hooks/useMinimalShellTransform'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePostViewTracking} from '#/lib/hooks/usePostViewTracking'
@@ -675,6 +676,7 @@ export function PostThread({uri}: {uri: string}) {
 
 function MobileComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
   const {footerHeight} = useShellLayout()
+  const shellTransform = useMinimalShellFabTransform({useMeasuredFooter: true})
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
@@ -683,7 +685,19 @@ function MobileComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
   })
 
   return (
-    <Animated.View style={[a.fixed, a.left_0, a.right_0, animatedStyle]}>
+    <Animated.View
+      testID="mobileThreadComposePrompt"
+      style={[
+        a.fixed,
+        a.left_0,
+        a.right_0,
+        IS_WEB
+          ? [
+              web({bottom: 'var(--skyanchor-viewport-bottom, 0px)'}),
+              shellTransform,
+            ]
+          : animatedStyle,
+      ]}>
       <ThreadComposePrompt onPressCompose={onPressReply} />
     </Animated.View>
   )

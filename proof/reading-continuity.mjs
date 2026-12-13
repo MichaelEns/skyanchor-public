@@ -8,7 +8,152 @@ import {
   scrollReading,
 } from './reading-panel.mjs'
 
+export async function verifyNativeTouchReading({
+  desktopBrowser,
+  mockUpstream,
+  signIn,
+  worker,
+  report,
+  entries,
+}) {
+  const did = 'did:plc:qqqqqqqqqqqqqqqqqqqqqqqq'
+  const context = await desktopBrowser.newContext({
+    viewport: {width: 390, height: 844},
+    isMobile: true,
+    hasTouch: true,
+    ignoreHTTPSErrors: true,
+    serviceWorkers: 'block',
+  })
+  const errors = []
+  try {
+    const controls = await mockUpstream(context, did)
+    controls.setTimeline([...entries])
+    const page = await context.newPage()
+    page.on('pageerror', error => errors.push(error.message))
+    await signIn(page, 'reader.test')
+    const cloud = () =>
+      worker.db
+        .prepare("SELECT * FROM places WHERE did = ? AND feed = 'following'")
+        .bind(did)
+        .first()
+    await readingAction(page, 'Connect private sync')
+    await readingAction(page, 'Save my place')
+    await expect
+      .poll(async () => (await cloud())?.revision ?? 0)
+      .toBeGreaterThan(0)
+    await closeReadingPanel(page)
+    await page.waitForTimeout(1000)
+    const before = await cloud()
+    await page.evaluate(() => {
+      window.fixtureNativeTouch = []
+      for (const type of [
+        'touchstart',
+        'touchend',
+        'touchcancel',
+        'pointercancel',
+      ])
+        addEventListener(
+          type,
+          event => {
+            if (window.fixtureNativeTouch.length < 20)
+              window.fixtureNativeTouch.push({
+                type,
+                trusted: event.isTrusted,
+                pointerType: event.pointerType,
+                y: scrollY,
+              })
+          },
+          true,
+        )
+    })
+    const session = await context.newCDPSession(page)
+    const beforeY = await page.evaluate(() => scrollY)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{x: 195, y: 650}],
+    })
+    for (const y of [590, 530, 470, 410, 350]) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{x: 195, y}],
+      })
+      await page.waitForTimeout(80)
+    }
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    await session.detach()
+    const events = await page.evaluate(() => window.fixtureNativeTouch)
+    report.nativeTouchReading = {
+      events,
+      beforeRevision: before.revision,
+      beforeY,
+      afterY: await page.evaluate(() => scrollY),
+    }
+    assert.ok(
+      events.some(
+        event =>
+          event.type === 'pointercancel' &&
+          event.pointerType === 'touch' &&
+          event.trusted,
+      ),
+    )
+    assert.ok((await page.evaluate(() => scrollY)) > beforeY + 100)
+    await expect
+      .poll(
+        async () => {
+          const row = await cloud()
+          const place = await page.evaluate(
+            did =>
+              JSON.parse(localStorage.getItem('skyanchor:following:v1:' + did))
+                ?.place,
+            did,
+          )
+          return (
+            row.revision > before.revision &&
+            row.state === JSON.stringify(place)
+          )
+        },
+        {timeout: 10000},
+      )
+      .toBe(true)
+    const after = await cloud()
+    assert.equal(after.device, before.device)
+    const visible = await page.evaluate(() => {
+      const bottom =
+        document
+          .querySelector('[data-testid="mobileHomeHeader"]')
+          ?.getBoundingClientRect().bottom ?? 0
+      const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
+        node => node.getBoundingClientRect().bottom > bottom + 1,
+      )
+      return {
+        anchor: row?.dataset.skyanchorKey,
+        offset: row?.getBoundingClientRect().top - bottom,
+      }
+    })
+    assert.equal(JSON.parse(after.state).anchor, visible.anchor)
+    assert.ok(Math.abs(JSON.parse(after.state).offset - visible.offset) <= 1)
+    await readingPanel(page)
+    await expect(page.getByTestId('skyanchor-source-state')).toContainText(
+      'Current local place confirmed shared',
+    )
+    await expect(page.getByTestId('skyanchor-sharing-paused')).toHaveCount(0)
+    assert.deepEqual(errors, [])
+    Object.assign(report.nativeTouchReading, {
+      afterRevision: after.revision,
+      realBrowserPanningCancelledTouchPointer: true,
+      exactReadingSharedWithoutAnotherSave: true,
+      errors,
+    })
+  } finally {
+    await context.close()
+  }
+}
+
 export async function verifyReadingContinuity({
+  desktopBrowser,
   phoneBrowser,
   mockUpstream,
   signIn,
@@ -144,6 +289,13 @@ export async function verifyReadingContinuity({
           throw new Error('Actual feed link required for touch reading')
         window.fixtureReadingContact = link
         link.dispatchEvent(new Event('touchstart', {bubbles: true}))
+        link.dispatchEvent(
+          new PointerEvent('pointercancel', {
+            bubbles: true,
+            pointerType: 'touch',
+            pointerId: 19,
+          }),
+        )
         scrollBy(0, 43)
       })
       const before = await source.page.evaluate(() => ({
@@ -227,6 +379,14 @@ export async function verifyReadingContinuity({
     return {row: confirmedPlace, samples}
   }
   try {
+    await verifyNativeTouchReading({
+      desktopBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+    })
     assert.equal(await cloud(), null)
     const source = await fresh()
     await scrollReading(source.page, 1100)

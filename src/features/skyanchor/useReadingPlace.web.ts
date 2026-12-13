@@ -551,6 +551,10 @@ export function useReadingPlace({
       clearScrollIntent()
       panningUntil.current = 0
     }
+    const onPointerCancel = (event: PointerEvent) => {
+      // Native touch scrolling cancels its pointer, not its touch gesture.
+      if (scrollContact.current === event.pointerId) cancelIntent()
+    }
     const onResize = () => {
       const heightChangedDuringTouch =
         touchScrolling.current &&
@@ -569,7 +573,7 @@ export function useReadingPlace({
     }
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('pointerup', onPointerEnd, true)
-    window.addEventListener('pointercancel', cancelIntent, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('touchcancel', cancelIntent, {passive: true})
     window.addEventListener('blur', cancelIntent)
     document.addEventListener('scrollend', onScrollEnd)
@@ -646,7 +650,7 @@ export function useReadingPlace({
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', onPointerDown, true)
       window.removeEventListener('pointerup', onPointerEnd, true)
-      window.removeEventListener('pointercancel', cancelIntent, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('touchcancel', cancelIntent)
       window.removeEventListener('blur', cancelIntent)
       document.removeEventListener('scrollend', onScrollEnd)
