@@ -29,6 +29,7 @@ export function useReadingPlace({
   keys,
   save,
   onJump,
+  onRead,
 }: {
   did: string | undefined
   feed?: ReadingFeed
@@ -38,6 +39,7 @@ export function useReadingPlace({
   keys: string[]
   save: (place: ReadingPlace) => void
   onJump?: (place: ReadingPlace) => void
+  onRead?: () => void
 }) {
   const {t: l} = useLingui()
   const route = useRoute()
@@ -55,6 +57,7 @@ export function useReadingPlace({
   const scrollContact = useRef<'touch' | number | undefined>(undefined)
   const touchScrolling = useRef(false)
   const touchStartY = useRef(0)
+  const readingInput = useRef(false)
   const intentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   )
@@ -80,6 +83,7 @@ export function useReadingPlace({
     userScrollUntil.current = 0
     scrollContact.current = undefined
     touchScrolling.current = false
+    readingInput.current = false
     jumpStart.current = undefined
     if (!Number.isFinite(panningUntil.current)) panningUntil.current = 0
   }
@@ -126,8 +130,8 @@ export function useReadingPlace({
   }, [did, feed, enabled])
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
-  const latest = useRef({keys, save, headerOffset, enabled, onJump})
-  latest.current = {keys, save, headerOffset, enabled, onJump}
+  const latest = useRef({keys, save, headerOffset, enabled, onJump, onRead})
+  latest.current = {keys, save, headerOffset, enabled, onJump, onRead}
   const keySignature = keys.join('\n')
   const getRoot = () =>
     document.querySelector<HTMLElement>(
@@ -211,20 +215,24 @@ export function useReadingPlace({
     return place
   }
 
-  function capture(intentional = false) {
+  function capture(intentional = false, reading = false) {
     if (leaving.current || switching.current || capturePaused.current)
       return undefined
     if (correcting.current || !initialized.current)
       return localSaveFailed.current ? undefined : desired.current
     const place = snapshot()
     return place
-      ? savePlace(place, intentional)
+      ? savePlace(place, intentional, reading)
       : localSaveFailed.current
         ? undefined
         : desired.current
   }
 
-  function savePlace(place: ReadingPlace, intentional = false) {
+  function savePlace(
+    place: ReadingPlace,
+    intentional = false,
+    reading = false,
+  ) {
     const changed =
       localSaveFailed.current ||
       JSON.stringify(desired.current) !== JSON.stringify(place)
@@ -234,6 +242,7 @@ export function useReadingPlace({
       desired.current = place
       localSaveFailed.current = false
       setSaveError('')
+      if (changed && intentional && reading) latest.current.onRead?.()
       if (changed)
         window.dispatchEvent(
           new CustomEvent('skyanchor-place', {
@@ -361,12 +370,17 @@ export function useReadingPlace({
         cancelAnimationFrame(correctionFrame.current)
         correcting.current = false
       }
+      const intentional =
+        scrollContact.current !== undefined ||
+        Date.now() < userScrollUntil.current
+      const reading = intentional && readingInput.current
       const start =
         jumpStart.current ??
         (window.scrollY < previousY && desired.current
           ? {place: desired.current, y: previousY, at: Date.now()}
           : undefined)
       if (
+        !reading &&
         start &&
         Date.now() - start.at <= 250 &&
         window.scrollY <= READING_POSITION_TOLERANCE &&
@@ -398,14 +412,14 @@ export function useReadingPlace({
       capturePaused.current = false
       panningUntil.current = Math.max(panningUntil.current, Date.now() + 150)
       cancelAnimationFrame(frame)
-      const intentional =
-        scrollContact.current !== undefined ||
-        Date.now() < userScrollUntil.current
       if (intentional) continueScrollIntent()
       const epoch = intentEpoch.current
       frame = requestAnimationFrame(() => {
         frame = 0
-        capture(intentional && epoch === intentEpoch.current)
+        capture(
+          intentional && epoch === intentEpoch.current,
+          reading && epoch === intentEpoch.current,
+        )
       })
     }
     const flushCapture = () => {
@@ -444,20 +458,28 @@ export function useReadingPlace({
       departures.delete(entry)
       scrollContact.current = 'touch'
       touchScrolling.current = true
+      readingInput.current = false
       touchStartY.current = window.scrollY
       continueScrollIntent()
       leaving.current = false
       pendingTarget.current?.cancel()
       panningUntil.current = Infinity
     }
+    const onPanMove = () => {
+      if (scrollContact.current === 'touch') readingInput.current = true
+    }
     const onPanEnd = () => {
       if (scrollContact.current !== 'touch') return
       const topJump =
+        !readingInput.current &&
         window.scrollY <= READING_POSITION_TOLERANCE &&
         touchStartY.current - Math.max(0, window.scrollY) >=
           (window.visualViewport?.height ?? window.innerHeight)
       // The final native scroll event can arrive after touchend and layout.
-      if (window.scrollY !== touchStartY.current && !topJump) capture(true)
+      if (window.scrollY !== touchStartY.current && !topJump) {
+        capture(true, readingInput.current)
+        if (readingInput.current) lastScrollY.current = window.scrollY
+      }
       scrollContact.current = undefined
       continueScrollIntent()
       pendingTarget.current?.cancel()
@@ -468,11 +490,13 @@ export function useReadingPlace({
       if (Date.now() >= userScrollUntil.current) rememberJumpStart()
       departures.delete(entry)
       continueScrollIntent()
+      readingInput.current = true
       leaving.current = false
       pendingTarget.current?.cancel()
       panningUntil.current = Date.now() + 150
     }
     window.addEventListener('touchstart', onPanStart, {passive: true})
+    window.addEventListener('touchmove', onPanMove, {passive: true})
     window.addEventListener('touchend', onPanEnd, {passive: true})
     window.addEventListener('wheel', onWheel, {passive: true})
     const onKey = (event: KeyboardEvent) => {
@@ -501,6 +525,7 @@ export function useReadingPlace({
       ) {
         if (event.key === 'Home') rememberJumpStart()
         onWheel()
+        if (event.key === 'Home') readingInput.current = false
       }
     }
     window.addEventListener('keydown', onKey)
@@ -645,6 +670,7 @@ export function useReadingPlace({
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('touchstart', onPanStart)
+      window.removeEventListener('touchmove', onPanMove)
       window.removeEventListener('touchend', onPanEnd)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKey)

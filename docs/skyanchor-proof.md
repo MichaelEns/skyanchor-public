@@ -1,5 +1,30 @@
 # Verification
 
+Jump recovery ends when a changed, deliberate reading capture supersedes it.
+Previously its old snapshot survived unrelated reading and post/browser-Back,
+so a much older position could still be presented as the current Undo. The
+new both-engine production contrast makes a real browser-owned top jump,
+checks its exact retained snapshot and unchanged cloud row, continues normal
+reading without Save or Keep mine, opens that post and uses browser Back.
+The obsolete Undo must be absent, the return position exact within two CSS
+pixels and the confirmed cloud row unchanged by post/Back. Independent Return,
+actual jump recovery through cold reopen, dismissal and late layout remain.
+
+Ordinary wheel, scrollbar, reading-key and moved-touch gestures are not
+browser-owned jumps merely because they reach the document top. Touch movement
+distinguishes a reading swipe from a tap followed by browser-owned top travel;
+Home retains its separate recoverable jump behavior. A controlled final native
+scroll notification held for 500 ms after real top movement reproduces the old
+sticky pause: touchend suppressed its capture simply because the distance to
+top exceeded a viewport. The moved-touch release now captures the actual top
+and updates its observed scroll baseline before that delayed notification.
+Both engines must automatically confirm the exact current top under a newer
+same-writer D1 revision, with no new Undo and no additional sharing decision.
+`--reading-boundaries-only` and `--reading-top-only` expose these exact cases;
+the complete continuity gate retains both, all nine pointer-takeover gestures,
+the native trusted swipe and every newer-writer/received/historical pause.
+These are controlled browser sequences, not physical iOS swipe-Back acceptance.
+
 Real native touch input is required as well as controlled touch-event sequences.
 The installed Edge proof dispatches a browser-native swipe and records its trusted
 touchstart, touch-pointer cancellation and touchend. The released handler cleared
