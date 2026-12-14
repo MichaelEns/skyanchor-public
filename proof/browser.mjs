@@ -1423,6 +1423,10 @@ async function runBrowserProof() {
       origin,
       report,
       real: process.argv.includes('--youtube-real-only'),
+      desktopLaunchOptions: {
+        ...(browserChannel ? {channel: browserChannel} : {}),
+        args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+      },
     })
     if (!process.argv.includes('--youtube-real-only'))
       assert.deepEqual(unexpected, [])
@@ -3266,6 +3270,10 @@ async function runBrowserProof() {
     entries,
     origin,
     report,
+    desktopLaunchOptions: {
+      ...(browserChannel ? {channel: browserChannel} : {}),
+      args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+    },
   })
   assert.deepEqual(unexpected, [])
   report.fixtureTrust =

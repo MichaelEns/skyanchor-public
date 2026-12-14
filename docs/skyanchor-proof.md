@@ -18,6 +18,21 @@ deliberate reading must automatically save a newer same-writer exact checkpoint
 without Save or Keep mine. `--foreground-reading-only` exposes this case, also
 included in full continuity acceptance. This controlled lifecycle is not a
 claim to reproduce the physical iPhone's precise background geometry.
+The first full run with this change passed all reading/foreground contrasts,
+then the final phone media fixture's initial document navigation exceeded its
+original 30-second load bound. That gate is rejected. Bounded same-origin
+request and DOM/load milestone attribution now accompanies the media fixture;
+the timeout, provider consent/referrer/no-progress-write assertions and full
+local/hosted gate requirements remain unchanged. No precise scheduling cause
+or product startup fix is claimed from a focused rerun.
+The next focused run booted but missed the original Play control bound after
+consent-reset reload in phone WebKit. Like startup acceptance, media acceptance
+now owns a fresh process per engine and closes it before the next engine,
+rather than inheriting the long-lived browser used for all reading cases.
+The installed Edge channel, ephemeral fixture SPKI, phone WebKit, actual
+reload, original 30-second navigation and five-second control bounds remain.
+This isolation does not retroactively accept either failed run or establish
+its precise host scheduling cause.
 
 Jump recovery ends when a changed, deliberate reading capture supersedes it.
 Previously its old snapshot survived unrelated reading and post/browser-Back,
