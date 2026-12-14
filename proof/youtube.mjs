@@ -14,18 +14,28 @@ export async function verifyYouTube({
   origin,
   report,
   real = false,
+  desktopLaunchOptions,
 }) {
   report.youtube = []
   for (const browser of [desktopBrowser, phoneBrowser]) {
     const phone = browser === phoneBrowser
-    const context = await browser.newContext({
-      ...(phone
-        ? {...devices['iPhone 13']}
-        : {viewport: {width: 1280, height: 900}}),
-      ignoreHTTPSErrors: true,
-      serviceWorkers: 'block',
+    const ownedBrowser = await browser.browserType().launch({
+      headless: true,
+      ...(!phone ? desktopLaunchOptions : {}),
     })
+    let context
+    const bootRequests = new Map()
+    const bootEvents = []
+    let phase = 'initial-sign-in'
+    let current
     try {
+      context = await ownedBrowser.newContext({
+        ...(phone
+          ? {...devices['iPhone 13']}
+          : {viewport: {width: 1280, height: 900}}),
+        ignoreHTTPSErrors: true,
+        serviceWorkers: 'block',
+      })
       const progressWrites = []
       context.on('request', request => {
         if (
@@ -133,7 +143,33 @@ export async function verifyYouTube({
         },
       )
       const page = await context.newPage()
+      current = page
+      page.on('request', request => {
+        const url = new URL(request.url())
+        if (
+          phase === 'initial-sign-in' &&
+          url.origin === origin &&
+          bootRequests.size < 64
+        )
+          bootRequests.set(request, {path: url.pathname, started: Date.now()})
+      })
+      page.on('requestfinished', request => {
+        const record = bootRequests.get(request)
+        if (record) record.finished = Date.now()
+      })
+      page.on('requestfailed', request => {
+        const record = bootRequests.get(request)
+        if (record) {
+          record.failed = Date.now()
+          record.error = request.failure()?.errorText
+        }
+      })
+      for (const event of ['domcontentloaded', 'load'])
+        page.on(event, () => {
+          if (bootEvents.length < 8) bootEvents.push({event, at: Date.now()})
+        })
       await signIn(page)
+      phase = 'playback'
       await page.evaluate(() => {
         history.replaceState(
           history.state,
@@ -168,6 +204,7 @@ export async function verifyYouTube({
         delete state.externalEmbeds.youtube
         localStorage.setItem('BSKY_STORAGE', JSON.stringify(state))
       })
+      phase = 'reload-cleared-consent'
       await page.reload()
       await expect(play).toBeVisible()
       await play.click()
@@ -312,8 +349,21 @@ export async function verifyYouTube({
         actualPlayback: false,
         otherProviderNoReferrer: true,
       })
+    } catch (error) {
+      report.youtubeFailure = {
+        browser: phone ? 'phone WebKit' : 'desktop Chromium',
+        phase,
+        url: current ? new URL(current.url()).pathname : undefined,
+        bootRequests: [...bootRequests.values()],
+        bootEvents,
+      }
+      throw error
     } finally {
-      await context.close()
+      try {
+        await context?.close()
+      } finally {
+        await ownedBrowser.close()
+      }
     }
   }
   report.checks.push(

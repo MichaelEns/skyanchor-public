@@ -20,6 +20,7 @@ import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
 import {verifyJumpUndo} from './jump-undo.mjs'
 import {
+  verifyForegroundReading,
   verifyReadingBoundaries,
   verifyNativeTouchReading,
   verifyReadingContinuity,
@@ -1422,6 +1423,10 @@ async function runBrowserProof() {
       origin,
       report,
       real: process.argv.includes('--youtube-real-only'),
+      desktopLaunchOptions: {
+        ...(browserChannel ? {channel: browserChannel} : {}),
+        args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+      },
     })
     if (!process.argv.includes('--youtube-real-only'))
       assert.deepEqual(unexpected, [])
@@ -1563,6 +1568,20 @@ async function runBrowserProof() {
       report,
       entries,
       installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (process.argv.includes('--foreground-reading-only')) {
+    await verifyForegroundReading({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
     })
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -3251,6 +3270,10 @@ async function runBrowserProof() {
     entries,
     origin,
     report,
+    desktopLaunchOptions: {
+      ...(browserChannel ? {channel: browserChannel} : {}),
+      args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+    },
   })
   assert.deepEqual(unexpected, [])
   report.fixtureTrust =

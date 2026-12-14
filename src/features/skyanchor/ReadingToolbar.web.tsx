@@ -402,6 +402,7 @@ export function ReadingToolbar({
         (resumeController.current && !completingResume)
       )
         return
+      if (document.visibilityState === 'hidden') return
       if (
         current.revision < Math.max(revision.current, observedRevision.current)
       )
