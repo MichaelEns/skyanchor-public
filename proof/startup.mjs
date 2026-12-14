@@ -50,6 +50,11 @@ export async function verifyStartup({
     'cached-geo',
   ]) {
     if (
+      process.argv.includes('--startup-foreground-only') &&
+      scenario !== 'foreground'
+    )
+      continue
+    if (
       process.argv.includes('--startup-cached-adult-only') &&
       scenario !== 'geo-cached-adult'
     )
@@ -191,6 +196,7 @@ export async function verifyStartup({
     const pageErrors = []
     const unexpectedFailures = []
     const timelineRequests = new Map()
+    const savedWindowRequests = new Map()
     const bootRequests = new Map()
     const transitions = []
     let phase = 'boot'
@@ -272,6 +278,8 @@ export async function verifyStartup({
       current = await context.newPage()
       current.on('request', request => {
         const url = new URL(request.url())
+        if (url.pathname === '/xrpc/app.bsky.feed.getPosts')
+          savedWindowRequests.set(request, {phase, started: Date.now()})
         if (
           url.pathname === '/api/skyanchor/geolocation/geolocation' ||
           /\/_expo\/static\/js\/web\/index-.*\.js$/.test(url.pathname)
@@ -291,6 +299,8 @@ export async function verifyStartup({
         if (boot) boot.finished = Date.now()
         const record = timelineRequests.get(request)
         if (record) record.finished = Date.now()
+        const savedRequest = savedWindowRequests.get(request)
+        if (savedRequest) savedRequest.finished = Date.now()
       })
       current.on('framenavigated', frame => {
         if (frame === current.mainFrame())
@@ -311,6 +321,11 @@ export async function verifyStartup({
         if (record) {
           record.failed = Date.now()
           record.failure = request.failure()?.errorText
+        }
+        const savedRequest = savedWindowRequests.get(request)
+        if (savedRequest) {
+          savedRequest.failed = Date.now()
+          savedRequest.failure = request.failure()?.errorText
         }
         if (heldRequests.has(request)) {
           failures.push(request.failure()?.errorText)
@@ -524,6 +539,17 @@ export async function verifyStartup({
             })
           : undefined
       if (await recovery.isVisible()) {
+        if (scenario === 'foreground') {
+          phase = 'foreground-retry'
+          transitions.push({
+            phase,
+            event: 'retry-click-start',
+            time: Date.now(),
+            pendingSavedWindowReads: [...savedWindowRequests.values()].filter(
+              item => !item.finished && !item.failed,
+            ),
+          })
+        }
         if (scenario === 'chunk') {
           // WebKit can withhold animation frames while a deferred script hangs.
           const box = await recovery.boundingBox()
@@ -707,6 +733,7 @@ export async function verifyStartup({
         exactPlaceWithinCSSPx: 2,
         expectedHeldRequestFailures: failures.length,
         timelineRequests: [...timelineRequests.values()],
+        savedWindowRequests: [...savedWindowRequests.values()],
         bootRequests: [...bootRequests.values()],
         reached,
         transitions,
@@ -717,6 +744,7 @@ export async function verifyStartup({
         scenario,
         phase,
         timelineRequests: [...timelineRequests.values()],
+        savedWindowRequests: [...savedWindowRequests.values()],
         transitions,
         unexpectedFailures,
         pageErrors,

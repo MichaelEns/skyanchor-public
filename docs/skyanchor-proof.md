@@ -794,6 +794,15 @@ Bounded mutation and resize attribution is removed after sampling and cannot
 persist into later reload scenarios.
 `--cold-phone-resume-only` retains the preceding setup and startup sequence
 for diagnosis; it does not replace the complete release gate.
+Startup attribution also records saved-window `getPosts` start, finish and
+failure times plus pending reads at the foreground Retry click. A rejected
+complete run reported two aborted reads in that scenario, without enough
+request-phase evidence to identify their cause. The next focused foreground
+run passed; its reads began only after Retry, so it does not establish that
+the natural failure is resolved. No abort is filtered, no extra retry or
+wait substitutes for the original assertions, and all 28 startup cases retain
+their original bounds. `--startup-foreground-only` exposes that exact case
+in both engines; exact-candidate full local and hosted gates remain mandatory.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after
 the existing text-scale multiplication. Viewport policy and pinch zoom remain
 unchanged. Headless WebKit checks the cause and focus behavior, not physical

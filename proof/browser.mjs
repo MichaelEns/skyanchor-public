@@ -1843,6 +1843,7 @@ async function runBrowserProof() {
   }
   if (
     process.argv.includes('--startup-only') ||
+    process.argv.includes('--startup-foreground-only') ||
     process.argv.includes('--startup-cached-adult-only')
   ) {
     assert.deepEqual(errors, [])
