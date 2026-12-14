@@ -8,6 +8,202 @@ import {
   scrollReading,
 } from './reading-panel.mjs'
 
+export async function verifyForegroundReading({
+  desktopBrowser,
+  phoneBrowser,
+  mockUpstream,
+  signIn,
+  worker,
+  report,
+  entries,
+}) {
+  for (const [index, browser] of [desktopBrowser, phoneBrowser].entries()) {
+    const did = 'did:plc:' + (index ? 'foregb' : 'forega').repeat(4)
+    const context = await browser.newContext({
+      viewport: index ? {width: 390, height: 844} : {width: 1280, height: 900},
+      ...(index
+        ? {
+            isMobile: true,
+            hasTouch: true,
+            userAgent: devices['iPhone 13'].userAgent,
+          }
+        : {}),
+      ignoreHTTPSErrors: true,
+      serviceWorkers: 'block',
+    })
+    try {
+      const controls = await mockUpstream(context, did)
+      controls.setTimeline([...entries])
+      const page = await context.newPage()
+      const errors = []
+      const puts = []
+      page.on('pageerror', error => errors.push(error.message))
+      page.on('request', request => {
+        if (
+          new URL(request.url()).pathname === '/api/skyanchor/place' &&
+          request.method() === 'PUT'
+        )
+          puts.push(Date.now())
+      })
+      await signIn(page, 'reader.test')
+      const cloud = () =>
+        worker.db
+          .prepare("SELECT * FROM places WHERE did = ? AND feed = 'following'")
+          .bind(did)
+          .first()
+      assert.equal(await cloud(), null)
+      await scrollReading(page, 1800)
+      await readingAction(page, 'Connect private sync')
+      await readingAction(page, 'Save my place')
+      await expect
+        .poll(async () => (await cloud())?.revision ?? 0)
+        .toBeGreaterThan(0)
+      await closeReadingPanel(page)
+      await page.waitForTimeout(1000)
+      const geometry = () =>
+        page.evaluate(did => {
+          const bottom =
+            document
+              .querySelector('[data-testid="mobileHomeHeader"]')
+              ?.getBoundingClientRect().bottom ?? 0
+          const row = [
+            ...document.querySelectorAll('[data-skyanchor-key]'),
+          ].find(node => node.getBoundingClientRect().bottom > bottom + 1)
+          return {
+            key: row?.dataset.skyanchorKey,
+            offset: row?.getBoundingClientRect().top - bottom,
+            y: scrollY,
+            local: JSON.parse(
+              localStorage.getItem('skyanchor:following:v1:' + did),
+            )?.place,
+          }
+        }, did)
+      const before = await geometry()
+      const shared = await cloud()
+      const writes = puts.length
+      await page.evaluate(() => {
+        dispatchEvent(new Event('blur'))
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => 'hidden',
+        })
+        document.dispatchEvent(new Event('visibilitychange'))
+        scrollBy(0, 61)
+        dispatchEvent(new Event('scroll'))
+      })
+      await page.waitForTimeout(300)
+      const hidden = await geometry()
+      assert.equal(hidden.y - before.y, 61)
+      await page.evaluate(() => {
+        delete document.visibilityState
+        document.dispatchEvent(new Event('visibilitychange'))
+        dispatchEvent(new Event('pageshow'))
+        dispatchEvent(new Event('focus'))
+      })
+      await expect
+        .poll(async () => {
+          const current = await geometry()
+          return (
+            current.key === before.key &&
+            Math.abs(current.offset - before.offset) <= 2
+          )
+        })
+        .toBe(true)
+      await readingPanel(page)
+      await expect(page.getByTestId('skyanchor-sharing-paused')).toHaveCount(0)
+      await expect(page.getByTestId('skyanchor-source-state')).toContainText(
+        'Current local place confirmed shared',
+      )
+      assert.deepEqual(await cloud(), shared)
+      assert.equal(
+        puts.length,
+        writes,
+        'Hidden/foreground layout is not reading intent',
+      )
+      await closeReadingPanel(page)
+      await scrollReading(page, 83)
+      await expect
+        .poll(
+          async () => {
+            const row = await cloud()
+            return (
+              row.revision > shared.revision &&
+              row.state === JSON.stringify((await geometry()).local)
+            )
+          },
+          {timeout: 10000},
+        )
+        .toBe(true)
+      const after = await cloud()
+      assert.equal(after.device, shared.device)
+      const otherContext = await browser.newContext({
+        viewport: {width: 1280, height: 900},
+        ignoreHTTPSErrors: true,
+        serviceWorkers: 'block',
+      })
+      let newer
+      try {
+        await page.evaluate(() => {
+          dispatchEvent(new Event('blur'))
+          Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'hidden',
+          })
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+        const otherControls = await mockUpstream(otherContext, did)
+        otherControls.setTimeline([...entries])
+        const otherPage = await otherContext.newPage()
+        otherPage.on('pageerror', error => errors.push(error.message))
+        await signIn(otherPage, 'reader.test')
+        await scrollReading(otherPage, 2600)
+        await readingAction(otherPage, 'Connect private sync')
+        await readingAction(otherPage, 'Keep mine')
+        await expect
+          .poll(async () => (await cloud()).revision)
+          .toBeGreaterThan(after.revision)
+        newer = await cloud()
+        assert.notEqual(newer.device, after.device)
+        await closeReadingPanel(otherPage)
+      } finally {
+        await otherContext.close()
+      }
+      const writesBeforeReturn = puts.length
+      await page.bringToFront()
+      await page.evaluate(() => {
+        delete document.visibilityState
+        document.dispatchEvent(new Event('visibilitychange'))
+        dispatchEvent(new Event('pageshow'))
+        dispatchEvent(new Event('focus'))
+      })
+      await readingPanel(page)
+      await expect(page.getByTestId('skyanchor-sharing-paused')).toBeVisible()
+      await closeReadingPanel(page)
+      await scrollReading(page, 61)
+      await page.waitForTimeout(1400)
+      assert.deepEqual(await cloud(), newer)
+      assert.equal(puts.length, writesBeforeReturn)
+      assert.deepEqual(errors, [])
+      report.foregroundReading ??= []
+      report.foregroundReading.push({
+        engine: index ? 'phone WebKit' : 'Chromium',
+        before,
+        hidden,
+        restoredWithoutWriting: true,
+        sameSourceContinuesWithoutSaveOrKeepMine: true,
+        beforeRevision: shared.revision,
+        afterRevision: after.revision,
+        newerWriterRevision: newer.revision,
+        newerWriterProtectedAfterReturnAndReading: true,
+        noReceivingPut: true,
+        errors,
+      })
+    } finally {
+      await context.close()
+    }
+  }
+}
+
 export async function verifyReadingBoundaries({
   desktopBrowser,
   phoneBrowser,
@@ -587,6 +783,15 @@ export async function verifyReadingContinuity({
     return {row: confirmedPlace, samples}
   }
   try {
+    await verifyForegroundReading({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+    })
     await verifyReadingBoundaries({
       desktopBrowser,
       phoneBrowser,

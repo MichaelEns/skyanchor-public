@@ -313,6 +313,10 @@ function readingFixture({
       document.visibilityState = 'hidden'
       events.get('visibilitychange')()
     },
+    foreground(event = 'focus') {
+      document.visibilityState = 'visible'
+      events.get(event)?.()
+    },
     scrollEnd(nested = false) {
       events.get('scrollend')({target: nested ? {} : document})
     },
@@ -392,6 +396,26 @@ function readingFixture({
 }
 
 const targetPlace = {version: 1, anchor: 'target', offset: -42, neighbors: []}
+
+test('App return restores the last visible reading place before a foreground snapshot, without sharing hidden movement', () => {
+  for (const event of ['focus', 'pageshow', 'visibilitychange']) {
+    const fixture = readingFixture({initialPlace: targetPlace})
+    fixture.flush()
+    const before = fixture.rowTop
+    fixture.events.get('blur')()
+    fixture.hidden()
+    const saves = fixture.saved.length
+    fixture.scrollBy(61)
+    fixture.flush()
+    assert.equal(fixture.saved.length, saves, 'Hidden movement is not reading')
+    fixture.foreground(event)
+    assert.equal(fixture.hook.snapshot().offset, targetPlace.offset)
+    assert.equal(fixture.rowTop, before)
+    assert.deepEqual(fixture.jumps, [])
+    assert.ok(fixture.dispatched.every(item => !item.intentional))
+    fixture.cleanup()
+  }
+})
 
 test('Late content insertion preserves the restored occurrence before another rendering frame', () => {
   const fixture = readingFixture({initialPlace: targetPlace})

@@ -219,7 +219,13 @@ test('The actual foreground check resumes pending reading after process-memory l
   }
   visit(ast)
   assert.ok(check)
-  for (const scenario of ['pending', 'newer', 'historic', 'passive']) {
+  for (const scenario of [
+    'pending',
+    'newer',
+    'historic',
+    'passive',
+    'hidden',
+  ]) {
     const ref = current => ({current})
     const storage = pendingStore()
     if (scenario === 'passive')
@@ -238,6 +244,7 @@ test('The actual foreground check resumes pending reading after process-memory l
     }
     const context = {
       session: ref({csrf: 'synthetic-only'}),
+      document: {visibilityState: scenario === 'hidden' ? 'hidden' : 'visible'},
       enabled: true,
       resumeController: ref(),
       choiceEpoch: ref(0),

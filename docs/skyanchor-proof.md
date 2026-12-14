@@ -1,5 +1,24 @@
 # Verification
 
+App backgrounding freezes the last locally captured reading position. Hidden
+scroll notifications, resize and layout observations cannot replace it or create
+sharing intent. On focus, pageshow or visibility return, that position is
+corrected before the private sync listener snapshots the viewport. A sync GET
+which completes while hidden defers its viewport decision until the next visible
+check rather than treating an unavailable or shifted viewport as a remote offer.
+Actual newer cloud revisions and historical/received-view decisions remain
+protected; restoring layout grants no permission to overwrite them.
+
+The owning contrast reproduces hidden movement being persisted. Both actual
+production engines also model blur, hidden state, 61px of real document movement
+and return: the old bundle retains the shift, while the corrected bundle must
+restore the exact occurrence/offset within two CSS pixels, leave the entire
+cloud row and PUT count unchanged, and show confirmed sharing. Subsequent
+deliberate reading must automatically save a newer same-writer exact checkpoint
+without Save or Keep mine. `--foreground-reading-only` exposes this case, also
+included in full continuity acceptance. This controlled lifecycle is not a
+claim to reproduce the physical iPhone's precise background geometry.
+
 Jump recovery ends when a changed, deliberate reading capture supersedes it.
 Previously its old snapshot survived unrelated reading and post/browser-Back,
 so a much older position could still be presented as the current Undo. The

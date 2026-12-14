@@ -20,6 +20,7 @@ import {verifyForegroundShell} from './foreground-shell.mjs'
 import {verifyRestoredHistory} from './restored-history.mjs'
 import {verifyJumpUndo} from './jump-undo.mjs'
 import {
+  verifyForegroundReading,
   verifyReadingBoundaries,
   verifyNativeTouchReading,
   verifyReadingContinuity,
@@ -1563,6 +1564,20 @@ async function runBrowserProof() {
       report,
       entries,
       installViewportFixture,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (process.argv.includes('--foreground-reading-only')) {
+    await verifyForegroundReading({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
     })
     assert.deepEqual(unexpected, [])
     report.passed = true

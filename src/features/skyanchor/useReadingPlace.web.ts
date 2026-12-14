@@ -48,6 +48,7 @@ export function useReadingPlace({
   const exactTarget = useRef(false)
   const initialized = useRef(false)
   const activated = useRef(false)
+  const suspended = useRef(false)
   const leaving = useRef(false)
   const correcting = useRef(false)
   const correctionFrame = useRef(0)
@@ -112,6 +113,7 @@ export function useReadingPlace({
     exactTarget.current = false
     initialized.current = false
     activated.current = false
+    suspended.current = false
     leaving.current = false
     localSaveFailed.current = false
     lastScrollY.current = 0
@@ -187,7 +189,8 @@ export function useReadingPlace({
       (did && lifetime.current.epoch !== readingEpoch(did))
     )
       return undefined
-    if (!latest.current.enabled || !did || isElastic()) return undefined
+    if (!latest.current.enabled || suspended.current || !did || isElastic())
+      return undefined
     const nodes = getNodes()
     const node = nodes.find(
       node => node.getBoundingClientRect().bottom > visibleHeaderBottom() + 1,
@@ -271,7 +274,13 @@ export function useReadingPlace({
   }
 
   function correct() {
-    if (leaving.current || isElastic()) return
+    if (
+      suspended.current ||
+      document.visibilityState === 'hidden' ||
+      leaving.current ||
+      isElastic()
+    )
+      return
     if (Date.now() < panningUntil.current) return
     if (
       !lifetime.current.alive ||
@@ -362,7 +371,12 @@ export function useReadingPlace({
     const onScroll = () => {
       const previousY = lastScrollY.current
       lastScrollY.current = window.scrollY
-      if (leaving.current) return
+      if (
+        suspended.current ||
+        document.visibilityState === 'hidden' ||
+        leaving.current
+      )
+        return
       if (window.scrollY === correctedScrollY.current) return
       // Explicit placement owns layout scrolls; its input handlers cancel it.
       if (switching.current) return
@@ -581,6 +595,7 @@ export function useReadingPlace({
       if (scrollContact.current === event.pointerId) cancelIntent()
     }
     const onResize = () => {
+      if (suspended.current || document.visibilityState === 'hidden') return
       const heightChangedDuringTouch =
         touchScrolling.current &&
         window.innerWidth === viewportWidth &&
@@ -600,15 +615,29 @@ export function useReadingPlace({
     window.addEventListener('pointerup', onPointerEnd, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('touchcancel', cancelIntent, {passive: true})
-    window.addEventListener('blur', cancelIntent)
     document.addEventListener('scrollend', onScrollEnd)
     window.addEventListener('resize', onResize)
     const onPageHide = () => {
+      if (suspended.current) return
       cancelIntent()
       pendingTarget.current?.cancel()
+      flushCapture()
       capture()
+      suspended.current = true
     }
+    const onForeground = () => {
+      if (document.visibilityState === 'hidden' || !suspended.current) return
+      suspended.current = false
+      cancelIntent()
+      viewportWidth = window.innerWidth
+      viewportHeight = window.innerHeight
+      correct()
+      lastScrollY.current = window.scrollY
+    }
+    window.addEventListener('blur', onPageHide)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('focus', onForeground, true)
+    window.addEventListener('pageshow', onForeground, true)
     const saveNow = (event: Event) => {
       const place = capture()
       const detail: unknown =
@@ -661,8 +690,9 @@ export function useReadingPlace({
     window.addEventListener('skyanchor-restore-navigation', onRestoreEntry)
     const onHidden = () => {
       if (document.visibilityState === 'hidden') onPageHide()
+      else onForeground()
     }
-    document.addEventListener('visibilitychange', onHidden)
+    document.addEventListener('visibilitychange', onHidden, true)
     void document.fonts.ready.then(correct)
     return () => {
       observer.disconnect()
@@ -678,14 +708,16 @@ export function useReadingPlace({
       window.removeEventListener('pointerup', onPointerEnd, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('touchcancel', cancelIntent)
-      window.removeEventListener('blur', cancelIntent)
+      window.removeEventListener('blur', onPageHide)
       document.removeEventListener('scrollend', onScrollEnd)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('focus', onForeground, true)
+      window.removeEventListener('pageshow', onForeground, true)
       window.removeEventListener('skyanchor-save-now', saveNow)
       window.removeEventListener('skyanchor-before-navigation', onDeparture)
       window.removeEventListener('skyanchor-restore-navigation', onRestoreEntry)
-      document.removeEventListener('visibilitychange', onHidden)
+      document.removeEventListener('visibilitychange', onHidden, true)
     }
   }, [enabled, did, feed, entry, keySignature])
 
