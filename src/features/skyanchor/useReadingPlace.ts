@@ -9,6 +9,7 @@ export function useReadingPlace(_options: {
   keys: string[]
   save: (place: ReadingPlace) => void
   onJump?: (place: ReadingPlace) => void
+  onRead?: () => void
 }) {
   return {
     notice: '',

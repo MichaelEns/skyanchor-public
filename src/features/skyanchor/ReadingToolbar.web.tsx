@@ -1356,7 +1356,7 @@ export function ReadingToolbar({
                 role={result?.error ? 'alert' : 'status'}
                 aria-live="polite">
                 {result?.message ??
-                  l`Jumped to the top. Your previous place is saved.`}
+                  l`Jumped to the top. Your previous place is saved until you continue reading.`}
               </Text>
               <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
                 {restoring ? (

@@ -1,5 +1,33 @@
 # Verification
 
+Jump recovery ends when a changed, deliberate reading capture supersedes it.
+Previously its old snapshot survived unrelated reading and post/browser-Back,
+so a much older position could still be presented as the current Undo. The
+new both-engine production contrast makes a real browser-owned top jump,
+checks its exact retained snapshot and unchanged cloud row, continues normal
+reading without Save or Keep mine, opens that post and uses browser Back.
+The obsolete Undo must be absent, the return position exact within two CSS
+pixels and the confirmed cloud row unchanged by post/Back. Independent Return,
+actual jump recovery through cold reopen, dismissal and late layout remain.
+
+Ordinary wheel, scrollbar, reading-key and moved-touch gestures are not
+browser-owned jumps merely because they reach the document top. Touch movement
+distinguishes a reading swipe from a tap followed by browser-owned top travel;
+Home retains its separate recoverable jump behavior. A controlled final native
+scroll notification held for 500 ms after real top movement reproduces the old
+sticky pause: touchend suppressed its capture simply because the distance to
+top exceeded a viewport. The moved-touch release now captures the actual top
+and updates its observed scroll baseline before that delayed notification.
+Both engines must automatically confirm the exact current top under a newer
+same-writer D1 revision, with no new Undo and no additional sharing decision.
+`--reading-boundaries-only` and `--reading-top-only` expose these exact cases;
+the complete continuity gate retains both, all nine pointer-takeover gestures,
+the native trusted swipe and every newer-writer/received/historical pause.
+These are controlled browser sequences, not physical iOS swipe-Back acceptance.
+The boundary cases own distinct synthetic accounts and require an empty cloud
+row before setup. They cannot inherit or overwrite the full runner's existing
+reverse-handoff account; no prior fixture rows are cleared.
+
 Real native touch input is required as well as controlled touch-event sequences.
 The installed Edge proof dispatches a browser-native swipe and records its trusted
 touchstart, touch-pointer cancellation and touchend. The released handler cleared
@@ -766,6 +794,15 @@ Bounded mutation and resize attribution is removed after sampling and cannot
 persist into later reload scenarios.
 `--cold-phone-resume-only` retains the preceding setup and startup sequence
 for diagnosis; it does not replace the complete release gate.
+Startup attribution also records saved-window `getPosts` start, finish and
+failure times plus pending reads at the foreground Retry click. A rejected
+complete run reported two aborted reads in that scenario, without enough
+request-phase evidence to identify their cause. The next focused foreground
+run passed; its reads began only after Retry, so it does not establish that
+the natural failure is resolved. No abort is filtered, no extra retry or
+wait substitutes for the original assertions, and all 28 startup cases retain
+their original bounds. `--startup-foreground-only` exposes that exact case
+in both engines; exact-candidate full local and hosted gates remain mandatory.
 The released input measured 15 CSS pixels; the new web-only floor is 16 after
 the existing text-scale multiplication. Viewport policy and pinch zoom remain
 unchanged. Headless WebKit checks the cause and focus behavior, not physical

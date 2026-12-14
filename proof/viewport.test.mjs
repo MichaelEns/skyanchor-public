@@ -23,6 +23,7 @@ function readingFixture({
   const saved = []
   const dispatched = []
   const jumps = []
+  let readingCaptures = 0
   const effects = []
   const layoutEffects = []
   const mutations = []
@@ -255,6 +256,7 @@ function readingFixture({
       saved.push(JSON.parse(JSON.stringify(place)))
     },
     onJump: place => jumps.push(JSON.parse(JSON.stringify(place))),
+    onRead: () => readingCaptures++,
   }
   function renderHook(overrides = {}) {
     if (overrides.routeKey) routeKey = overrides.routeKey
@@ -276,6 +278,9 @@ function readingFixture({
     saved,
     dispatched,
     jumps,
+    get readingCaptures() {
+      return readingCaptures
+    },
     keyTarget: (interactive, editable, insideFeed) =>
       new FixtureElement(interactive, editable, insideFeed),
     advance(milliseconds) {
@@ -446,6 +451,38 @@ test('Home-key jump recovery uses the current DOM before an older queued reading
   fixture.scrollBy(-1000)
   fixture.flush()
   assert.deepEqual(fixture.jumps, [before])
+  assert.equal(fixture.readingCaptures, 0)
+  fixture.cleanup()
+})
+
+test('Deliberate touch reading to the top is not a jump and captures before delayed native scroll delivery', () => {
+  const fixture = readingFixture({scrollY: 2000})
+  fixture.move(50)
+  fixture.hook.capture()
+  fixture.events.get('touchstart')()
+  fixture.events.get('touchmove')?.()
+  fixture.scrollBeforeEvent(-2000)
+  fixture.move(143)
+  fixture.events.get('touchend')()
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  fixture.advance(500)
+  fixture.events.get('scroll')()
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [])
+  assert.ok(fixture.readingCaptures > 0)
+  fixture.cleanup()
+})
+
+test('Ordinary upward wheel reading ends obsolete Undo rather than offering its distant starting place', () => {
+  const fixture = readingFixture({scrollY: 2000})
+  fixture.move(50)
+  fixture.hook.capture()
+  fixture.events.get('wheel')()
+  fixture.scrollBy(-2000)
+  fixture.move(143)
+  fixture.flush()
+  assert.deepEqual(fixture.jumps, [])
+  assert.ok(fixture.readingCaptures > 0)
   fixture.cleanup()
 })
 

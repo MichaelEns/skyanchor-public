@@ -963,6 +963,13 @@ let PostFeed = ({
         Toast.show(message, 'error')
       }
     },
+    onRead() {
+      if (!currentAccount || !jumpPlace) return
+      localStorage.removeItem(
+        readingStorageKey(JUMP_RETURN_PREFIX, currentAccount.did, readingFeed),
+      )
+      setJumpPlace(undefined)
+    },
   })
   const loadNewer = async () => {
     if (

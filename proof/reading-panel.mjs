@@ -5,6 +5,7 @@ export async function scrollReading(page, top) {
   if (page.context().browser().browserType().name() === 'webkit') {
     await page.evaluate(top => {
       dispatchEvent(new Event('touchstart'))
+      dispatchEvent(new Event('touchmove'))
       scrollBy(0, top)
       dispatchEvent(new Event('touchend'))
     }, top)
