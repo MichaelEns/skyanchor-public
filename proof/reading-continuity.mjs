@@ -18,7 +18,7 @@ export async function verifyReadingBoundaries({
   entries,
 }) {
   for (const [index, browser] of [desktopBrowser, phoneBrowser].entries()) {
-    const did = 'did:plc:' + (index ? 's' : 'r').repeat(24)
+    const did = 'did:plc:' + (index ? 'boundb' : 'bounda').repeat(4)
     const context = await browser.newContext({
       viewport: index ? {width: 390, height: 844} : {width: 1280, height: 900},
       ...(index
@@ -70,6 +70,7 @@ export async function verifyReadingBoundaries({
           .toBe(true)
         return cloud()
       }
+      assert.equal(await cloud(), null, 'Boundary proof owns a fresh account')
       await scrollReading(page, 1800)
       await readingAction(page, 'Connect private sync')
       await readingAction(page, 'Save my place')

@@ -24,6 +24,9 @@ same-writer D1 revision, with no new Undo and no additional sharing decision.
 the complete continuity gate retains both, all nine pointer-takeover gestures,
 the native trusted swipe and every newer-writer/received/historical pause.
 These are controlled browser sequences, not physical iOS swipe-Back acceptance.
+The boundary cases own distinct synthetic accounts and require an empty cloud
+row before setup. They cannot inherit or overwrite the full runner's existing
+reverse-handoff account; no prior fixture rows are cleared.
 
 Real native touch input is required as well as controlled touch-event sequences.
 The installed Edge proof dispatches a browser-native swipe and records its trusted
