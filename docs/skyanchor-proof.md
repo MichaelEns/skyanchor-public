@@ -1,5 +1,13 @@
 # Verification
 
+The latest-context browser proof checks the explicitly labeled **Go to latest
+posts** action after reopening Reading place, including when a shared-place
+decision is pending. It must remain visible and enabled without writing cloud
+progress. This affordance does not depend on introductory explanatory copy.
+The same proof still opens a fresh moderated window, verifies the exact first
+displayable occurrence and offset within two CSS pixels, retains independent
+Return and Following state, survives reload and rolls back failed/empty loads.
+
 App backgrounding freezes the last locally captured reading position. Hidden
 scroll notifications, resize and layout observations cannot replace it or create
 sharing intent. On focus, pageshow or visibility return, that position is
