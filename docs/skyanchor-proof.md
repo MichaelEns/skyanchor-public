@@ -7,6 +7,10 @@ progress. This affordance does not depend on introductory explanatory copy.
 The same proof still opens a fresh moderated window, verifies the exact first
 displayable occurrence and offset within two CSS pixels, retains independent
 Return and Following state, survives reload and rolls back failed/empty loads.
+Profile and multi-browser handoff proofs likewise check the compact dialog's
+current shared-place decision and empty-shared-state captions. Their exact
+local/cloud/clock/PUT comparisons and explicit Resume/Keep mine requirements
+remain independent assertions; updating removed prose does not waive them.
 
 App backgrounding freezes the last locally captured reading position. Hidden
 scroll notifications, resize and layout observations cannot replace it or create

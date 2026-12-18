@@ -1668,7 +1668,7 @@ export async function verifyReverseHandoff({
     await readingAction(secondDesktop, 'Check other device')
     await expect(
       secondDesktop.getByTestId('skyanchor-source-state'),
-    ).toContainText('There is no shared place to resume')
+    ).toContainText('No shared place yet.')
     await expect(
       secondDesktop.getByRole('button', {
         name: 'Resume other device',
@@ -1944,7 +1944,7 @@ export async function verifyAutomaticSource({
     assert.equal(await b.page.evaluate(() => scrollY), bY)
     await readingAction(b.page, 'Check other device')
     await expect(b.page.getByTestId('skyanchor-source-state')).toContainText(
-      'saved only on this device',
+      'Shared place differs. Choose Resume other device or Keep mine.',
     )
     assert.deepEqual(await cloud(), second)
     // A real explicit decision on another browser makes the source pause.
@@ -1956,7 +1956,7 @@ export async function verifyAutomaticSource({
     await a.evaluate(() => dispatchEvent(new Event('focus')))
     await readingPanel(a)
     await expect(a.getByTestId('skyanchor-source-state')).toContainText(
-      'saved only on this device',
+      'Shared place differs. Choose Resume other device or Keep mine.',
     )
     await closeReadingPanel(a)
     await scrollReading(a, 220)
