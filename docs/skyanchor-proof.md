@@ -135,7 +135,7 @@ and subsequent proofs. It does not turn a failed run into acceptance.
 
 Continuous phone reading includes three consecutive feed-link swipes with real
 same-width viewport-height changes after a single source Save, then three more
-after a local-only pause and three after full browser-context destruction and
+after passive source-only movement and three after full browser-context destruction and
 reopen. Every swipe must advance the real D1 revision to the actual visible
 occurrence/offset without another Save or Keep mine. Source confirmation alone
 is insufficient if it merely confirms an older local capture after a snap-back.
@@ -229,6 +229,14 @@ A bounded local journal now retains that evidence without treating a revision
 or last-writer ID alone as consent. Exact-state/revision drift, deletion,
 passive movement, historical pause, malformed metadata, account removal and
 an in-flight save with newer input remain explicit contrasts.
+An already active source must not enter a false sharing pause for passive
+movement against its own acknowledged save. That movement remains local:
+the actual D1 row and PUT count must stay unchanged, the panel must identify
+the view as not yet confirmed shared, and later deliberate reading must save
+normally without Save or Keep mine. A passively moved receiver still requires
+an explicit decision. Owning tests execute both sides of the actual toolbar
+handler; the production continuity proof retains its separate newer-writer,
+historical, failed-save, cold-reopen and exact-viewport contrasts.
 Header-control touch exclusion is scoped outside the actual reading-feed root:
 feed cards are links, and swiping them must still authorize deliberate reading.
 The owning regression fails on the overly broad prospective exclusion, and the
