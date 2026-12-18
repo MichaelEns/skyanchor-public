@@ -102,11 +102,14 @@ test('New deliberate reading retries a local-only pause only through its acknowl
     'historic',
     'checking',
     'receiver',
+    'active-source-passive',
+    'active-receiver-passive',
   ]) {
     const ref = current => ({current})
     const storage = pendingStore()
     const checks = []
     const operations = []
+    const offers = []
     const context = {
       account: {did},
       feed: 'following',
@@ -119,7 +122,7 @@ test('New deliberate reading retries a local-only pause only through its acknowl
       pendingPlace: ref(),
       initialShare: ref(false),
       resumeController: ref(),
-      automatic: ref(false),
+      automatic: ref(scenario.startsWith('active-')),
       activeCheck: ref(scenario === 'checking' ? 1 : 0),
       historicLocal: ref(scenario === 'historic'),
       device: ref('synthetic-source'),
@@ -129,14 +132,14 @@ test('New deliberate reading retries a local-only pause only through its acknowl
           revision: scenario === 'newer' ? 24 : 23,
           state: shared,
           device:
-            scenario === 'receiver'
+            scenario === 'receiver' || scenario === 'active-receiver-passive'
               ? 'synthetic-other-source'
               : 'synthetic-source',
         },
         run: operation => operations.push(operation()),
         checkRemote: async () => checks.push('fresh-cloud-check'),
       }),
-      setOther() {},
+      setOther: value => offers.push(value),
       setStatus() {},
       setUnsaved() {},
       schedule() {},
@@ -146,7 +149,7 @@ test('New deliberate reading retries a local-only pause only through its acknowl
           did,
           feed: 'following',
           place: reading,
-          intentional: scenario !== 'passive',
+          intentional: !scenario.endsWith('passive'),
         },
       },
     }
@@ -161,6 +164,16 @@ test('New deliberate reading retries a local-only pause only through its acknowl
       checks,
       scenario === 'reading' ? ['fresh-cloud-check'] : [],
     )
+    if (scenario.startsWith('active-')) {
+      assert.equal(context.userMoved.current, false)
+      assert.equal(context.pendingPlace.current, undefined)
+      assert.equal(operations.length, 0)
+      assert.equal(
+        context.automatic.current,
+        scenario === 'active-source-passive',
+      )
+      assert.equal(offers.length, scenario === 'active-source-passive' ? 0 : 1)
+    }
   }
 })
 

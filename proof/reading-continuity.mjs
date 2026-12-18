@@ -571,6 +571,7 @@ export async function verifyReadingContinuity({
   const errors = []
   const expectedFailures = []
   const failedRequests = new Set()
+  const puts = []
   let origin
   const cloud = () =>
     worker.db
@@ -595,6 +596,13 @@ export async function verifyReadingContinuity({
     const controls = await mockUpstream(context, did)
     controls.setTimeline([...entries])
     const page = await context.newPage()
+    page.on('request', request => {
+      if (
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname === '/api/skyanchor/place'
+      )
+        puts.push(request.url())
+    })
     page.on('pageerror', error => errors.push(error.message))
     page.on('response', response => {
       if (failedRequests.has(response.request())) {
@@ -824,17 +832,29 @@ export async function verifyReadingContinuity({
     }
     await closeReadingPanel(source.page)
     await source.page.waitForTimeout(300)
+    const putsBeforePassiveSource = puts.length
     await source.page.evaluate(() => scrollBy(0, 37))
     await readingPanel(source.page)
     await expect(
       source.page.getByTestId('skyanchor-sharing-paused'),
-    ).toBeVisible()
+    ).toHaveCount(0)
+    await expect(
+      source.page.getByTestId('skyanchor-source-state'),
+    ).toContainText('not yet confirmed shared')
+    await source.page.waitForTimeout(1100)
     assert.deepEqual(await cloud(), first)
+    assert.equal(
+      puts.length,
+      putsBeforePassiveSource,
+      'Passive movement on an active source neither shares nor creates a false pause',
+    )
     const restarted = await continuedScrolling(source, first)
     first = restarted.row
-    report.continuousScrolling.afterLocalOnlyPause = {
+    report.continuousScrolling.afterPassiveSourceMovement = {
       samples: restarted.samples,
-      resumedByReadingWithoutSaveOrKeepMine: true,
+      noFalseSharingPause: true,
+      passivePrivateWrites: 0,
+      continuedByReadingWithoutSaveOrKeepMine: true,
     }
     await closeReadingPanel(source.page)
     const missed = await pending(source)
