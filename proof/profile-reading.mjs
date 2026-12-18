@@ -665,7 +665,7 @@ export async function verifyProfileReading({
     await phonePage.waitForTimeout(1100)
     await readingPanel(phonePage, sharon)
     await expect(phonePage.getByTestId('skyanchor-source-state')).toContainText(
-      'New scrolling is saved only on this device',
+      'Shared place differs. Choose Resume other device or Keep mine.',
     )
     await expect(
       phonePage.getByRole('button', {name: 'Resume other device', exact: true}),
