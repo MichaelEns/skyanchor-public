@@ -16,9 +16,11 @@ import {
   type ReadingFeed,
   type ReadingPlace,
   type ReadingSnapshot,
+  readingStorageKey,
   ReadingWindowError,
   readSnapshot,
   saveSnapshot,
+  STORAGE_PREFIX,
 } from './domain'
 
 export function readingFeedAPI(
@@ -259,6 +261,56 @@ export async function bridgeNewer(
   throw new NewerHistoryError('moving-head', requests)
 }
 
+function compactOtherReadingCaches(did: string, currentKey: string) {
+  if (
+    typeof localStorage.length !== 'number' ||
+    typeof localStorage.key !== 'function'
+  )
+    return false
+  let freed = false
+  const prefix = STORAGE_PREFIX + did
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index)
+    if (!key || key === currentKey || !key.startsWith(prefix)) continue
+    try {
+      const raw = localStorage.getItem(key)
+      if (!raw || raw.length < 16_384) continue
+      const parsed = JSON.parse(raw) as {
+        place?: ReadingPlace
+        feed?: unknown[]
+      }
+      if (
+        !parsed?.place?.anchor ||
+        !Array.isArray(parsed.feed) ||
+        parsed.feed.length <= 1
+      )
+        continue
+      const contextUri = parsed.place.anchor.split('|context:')[1]
+      const anchorItem = parsed.feed.find(
+        item =>
+          item &&
+          typeof item === 'object' &&
+          'post' in item &&
+          item.post &&
+          typeof item.post === 'object' &&
+          'uri' in item.post &&
+          item.post.uri === contextUri,
+      )
+      const compacted = JSON.stringify({
+        place: parsed.place,
+        feed: anchorItem ? [anchorItem] : parsed.feed.slice(0, 1),
+      })
+      if (compacted.length < raw.length) {
+        localStorage.setItem(key, compacted)
+        freed = true
+      }
+    } catch {
+      // Leave unreadable or protected entries untouched.
+    }
+  }
+  return freed
+}
+
 export function persistWindow(
   did: string,
   place: ReadingPlace,
@@ -266,23 +318,38 @@ export function persistWindow(
   identity: ReadingFeed = 'following',
 ) {
   let snapshot = snapshotWindow(place, pages)
+  let compactedOthers = false
   for (;;) {
     try {
       saveSnapshot(localStorage, did, snapshot, identity)
       return
     } catch (error) {
       if (
-        snapshot.feed.length <= 1 ||
-        (!(error instanceof ReadingCacheSizeError) &&
-          !isStorageQuotaError(error))
+        !(error instanceof ReadingCacheSizeError) &&
+        !isStorageQuotaError(error)
       )
         throw error
-      // Retry only this cache entry, retaining the exact occurrence and whole records.
-      snapshot = snapshotWindow(
-        place,
-        pages,
-        Math.max(1, Math.floor(snapshot.feed.length / 2)),
-      )
+      if (snapshot.feed.length > 1) {
+        // Retry only this cache entry, retaining the exact occurrence and whole records.
+        snapshot = snapshotWindow(
+          place,
+          pages,
+          Math.max(1, Math.floor(snapshot.feed.length / 2)),
+        )
+        continue
+      }
+      if (
+        isStorageQuotaError(error) &&
+        !compactedOthers &&
+        compactOtherReadingCaches(
+          did,
+          readingStorageKey(STORAGE_PREFIX, did, identity),
+        )
+      ) {
+        compactedOthers = true
+        continue
+      }
+      throw error
     }
   }
 }
