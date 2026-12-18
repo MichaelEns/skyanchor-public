@@ -410,6 +410,21 @@ export function useReadingPlace({
       cancelAnimationFrame(correctionFrame.current)
       correctionFrame.current = requestAnimationFrame(() => {
         correcting.current = false
+        if (
+          exactTarget.current &&
+          !switching.current &&
+          !leaving.current &&
+          !suspended.current &&
+          scrollContact.current === undefined &&
+          Date.now() >= userScrollUntil.current
+        ) {
+          const remaining = correct()
+          if (
+            remaining !== undefined &&
+            Math.abs(remaining) <= READING_POSITION_TOLERANCE
+          )
+            exactTarget.current = false
+        }
       })
     }
     return delta
