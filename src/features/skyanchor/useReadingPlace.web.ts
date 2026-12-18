@@ -458,7 +458,12 @@ export function useReadingPlace({
         leaving.current
       )
         return
-      if (window.scrollY === correctedScrollY.current) return
+      if (
+        correctedScrollY.current !== undefined &&
+        Math.abs(window.scrollY - correctedScrollY.current) <=
+          READING_POSITION_TOLERANCE
+      )
+        return
       // Explicit placement owns layout scrolls; its input handlers cancel it.
       if (switching.current) return
       if (correcting.current) {

@@ -1011,8 +1011,16 @@ let PostFeed = ({
       setNewerStatus(status)
       onNewerStatus?.(status)
     }
+    const cancelOnTouch = (event: TouchEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-testid="loadLatestBtn"]')
+      )
+        return
+      cancel()
+    }
     window.addEventListener('wheel', cancel, {passive: true})
-    window.addEventListener('touchstart', cancel, {passive: true})
+    window.addEventListener('touchstart', cancelOnTouch, {passive: true})
     window.addEventListener('scroll', cancel, {passive: true})
     updateStatus(l`Loading new posts. Activate again to cancel.`)
     try {
@@ -1094,7 +1102,7 @@ let PostFeed = ({
     } finally {
       clearTimeout(timeout)
       window.removeEventListener('wheel', cancel)
-      window.removeEventListener('touchstart', cancel)
+      window.removeEventListener('touchstart', cancelOnTouch)
       window.removeEventListener('scroll', cancel)
       if (newerRequest.current === controller) {
         newerRequest.current = undefined
