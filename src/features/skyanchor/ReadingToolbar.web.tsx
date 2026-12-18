@@ -37,6 +37,7 @@ import {
   type ReadingFeed,
   type ReadingPlace,
   readingStorageKey,
+  readSnapshot,
   type ResumeOptions,
   sameReadingPlace,
   SHARING_PREFIX,
@@ -414,9 +415,49 @@ export function ReadingToolbar({
       )
       setSharedPlace(current)
       setVerifiedAt(Date.now())
-      const place = live.current.snapshot()
+      const sameBrowserSameAnchor = (candidate: ReadingPlace | undefined) =>
+        typeof device !== 'undefined' &&
+        current.device === device.current &&
+        !!candidate &&
+        !!current.state &&
+        candidate.anchor === current.state.anchor
+      let place = live.current.snapshot()
+      let matches =
+        sameReadingPlace(place, current.state) || sameBrowserSameAnchor(place)
+      if (
+        !matches &&
+        current.state &&
+        !historicLocal.current &&
+        typeof readSnapshot === 'function'
+      ) {
+        let savedLocal: ReadingPlace | undefined
+        try {
+          savedLocal = readSnapshot(localStorage, account.did, feed)?.place
+        } catch {
+          savedLocal = undefined
+        }
+        // If localStorage already matches the cloud save, let profile mount/scroll finish settling.
+        if (
+          sameReadingPlace(savedLocal, current.state) ||
+          sameBrowserSameAnchor(savedLocal)
+        ) {
+          for (let attempt = 0; attempt < 12 && !matches; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 50))
+            if (
+              sequence !== checkSequence.current ||
+              choice !== choiceEpoch.current ||
+              !live.current.enabled ||
+              (resumeController.current && !completingResume)
+            )
+              return
+            place = live.current.snapshot()
+            matches =
+              sameReadingPlace(place, current.state) ||
+              sameBrowserSameAnchor(place)
+          }
+        }
+      }
       lastCaptured.current = place ? JSON.stringify(place) : ''
-      const matches = sameReadingPlace(place, current.state)
       if (matches) lastCaptured.current = JSON.stringify(current.state)
       const pendingMovement =
         !!place &&
