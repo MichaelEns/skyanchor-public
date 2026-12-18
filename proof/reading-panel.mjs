@@ -1590,7 +1590,7 @@ export async function verifyNewContent({
       await activateReading('Refresh')
       await readingPanel(current)
       await expect(current.getByTestId('skyanchor-fallback')).toContainText(
-        'Could not connect all newer history',
+        'The service did not return continuous history connecting to this saved window',
       )
       await closeReadingPanel(current)
       const unavailable = await snapshot()
