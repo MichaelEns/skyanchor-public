@@ -17,6 +17,7 @@ import {
   readSnapshot,
   recordReadingCapture,
 } from './domain'
+import {isUpdateSaveRequest} from './update'
 
 const departures = new Map<string, {place: ReadingPlace; epoch: number}>()
 
@@ -229,6 +230,86 @@ export function useReadingPlace({
       : localSaveFailed.current
         ? undefined
         : desired.current
+  }
+
+  function saveBeforeUpdate(signal: AbortSignal): Promise<void> {
+    const active = lifetime.current
+    return new Promise((resolve, reject) => {
+      let frame = 0
+      const finish = (error?: Error) => {
+        clearTimeout(timeout)
+        cancelAnimationFrame(frame)
+        signal.removeEventListener('abort', cancel)
+        if (error) reject(error)
+        else resolve()
+      }
+      const cancel = () =>
+        finish(new Error(l`Update cancelled. Your saved places were kept.`))
+      const timeout = setTimeout(
+        () =>
+          finish(
+            new Error(
+              l`Your reading place is still being restored. Wait for the feed to settle, then retry the update.`,
+            ),
+          ),
+        5000,
+      )
+      const settle = () => {
+        if (
+          signal.aborted ||
+          lifetime.current !== active ||
+          !active.alive ||
+          !latest.current.enabled ||
+          (did && active.epoch !== readingEpoch(did)) ||
+          leaving.current
+        ) {
+          cancel()
+          return
+        }
+        if (
+          pendingTarget.current ||
+          switching.current ||
+          correcting.current ||
+          isElastic()
+        ) {
+          frame = requestAnimationFrame(settle)
+          return
+        }
+        try {
+          const place = snapshot()
+          if (place) {
+            const saved = savePlace(place, false, false)
+            if (!saved)
+              throw new Error(l`Local reading-place storage is unavailable.`)
+          } else {
+            const viewportBottom = window.visualViewport
+              ? window.visualViewport.offsetTop + window.visualViewport.height
+              : window.innerHeight
+            const visible = getNodes().some(node => {
+              const rect = node.getBoundingClientRect()
+              return (
+                rect.bottom > visibleHeaderBottom() + 1 &&
+                rect.top < viewportBottom
+              )
+            })
+            if (visible || localSaveFailed.current)
+              throw new Error(
+                l`No visible reading place is ready to save. Close Reading place and wait for the feed, then retry the update.`,
+              )
+            if (did) readSnapshot(localStorage, did, feed)
+          }
+          finish()
+        } catch (error) {
+          finish(
+            error instanceof Error
+              ? error
+              : new Error(l`Local reading-place storage is unavailable.`),
+          )
+        }
+      }
+      signal.addEventListener('abort', cancel, {once: true})
+      settle()
+    })
   }
 
   function savePlace(
@@ -459,14 +540,18 @@ export function useReadingPlace({
     const onPanStart = (event?: TouchEvent) => {
       if (
         event?.target instanceof HTMLElement &&
-        !getRoot()?.contains(event.target) &&
-        event.target.closest(
-          'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
-        )
+        !getRoot()?.contains(event.target)
       ) {
-        clearScrollIntent()
-        rememberJumpStart()
-        return
+        if (event.target.closest('[data-testid="skyanchor-pwa"]')) return
+        if (
+          event.target.closest(
+            'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
+          )
+        ) {
+          clearScrollIntent()
+          rememberJumpStart()
+          return
+        }
       }
       rememberJumpStart()
       departures.delete(entry)
@@ -639,9 +724,13 @@ export function useReadingPlace({
     window.addEventListener('focus', onForeground, true)
     window.addEventListener('pageshow', onForeground, true)
     const saveNow = (event: Event) => {
-      const place = capture()
       const detail: unknown =
         event instanceof CustomEvent ? event.detail : undefined
+      if (isUpdateSaveRequest(detail)) {
+        detail.saves.push(saveBeforeUpdate(detail.signal))
+        return
+      }
+      const place = capture()
       if (
         initialized.current &&
         !place &&

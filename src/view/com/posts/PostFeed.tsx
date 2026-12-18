@@ -100,6 +100,7 @@ import {
 import {
   bridgeNewer,
   isNewReadingOccurrence,
+  NewerHistoryError,
   persistWindow,
   readingFeedAPI,
   recoverRemoteWindow,
@@ -994,7 +995,11 @@ let PostFeed = ({
     const controller = new AbortController()
     newerRequest.current = controller
     const cancel = () => controller.abort()
-    const timeout = setTimeout(cancel, 90_000)
+    let timedOut = false
+    const timeout = setTimeout(() => {
+      timedOut = true
+      cancel()
+    }, 90_000)
     const y = window.scrollY
     const stillActive = () =>
       readingScope.current === started &&
@@ -1043,9 +1048,47 @@ let PostFeed = ({
       logger.warn('SkyAnchor newer history not integrated', {
         safeMessage: error,
       })
-      const message = controller.signal.aborted
-        ? l`Loading cancelled. Your reading window is unchanged.`
-        : l`Could not connect all newer history within service or retrieval limits. Your window is unchanged. Retry Load new posts, or open Reading place and choose Go to latest posts.`
+      let message = l`Could not integrate newer posts into this reading window. Your place is unchanged; retry Load new posts.`
+      if (timedOut) {
+        message = l`Loading newer history took longer than 90 seconds. Your place is unchanged; retry Load new posts.`
+      } else if (controller.signal.aborted) {
+        message = l`Loading cancelled. Your reading window is unchanged.`
+      } else if (error instanceof NewerHistoryError) {
+        switch (error.reason) {
+          case 'request':
+            message = error.status
+              ? l`The service could not return newer posts. Your place is unchanged; retry later.` +
+                '\n' +
+                l`HTTP status` +
+                ': ' +
+                error.status
+              : l`The request for newer posts failed. Your place is unchanged; check your connection and retry.`
+            break
+          case 'no-overlap':
+          case 'no-history':
+            message = l`The service did not return continuous history connecting to this saved window. Your place is unchanged; retry Load new posts.`
+            break
+          case 'cursor-loop':
+            message = l`The service repeated a history cursor instead of advancing. Your place is unchanged; retry later.`
+            break
+          case 'moving-head':
+            message = l`New posts kept arriving during retrieval. Your place is unchanged; retry Load new posts.`
+            break
+          case 'time-limit':
+          case 'request-limit':
+          case 'response-limit':
+            message =
+              l`Newer history reached a safe retrieval limit. Your place is unchanged; retry Load new posts.` +
+              '\n' +
+              l`Requests made` +
+              ': ' +
+              error.requests
+            break
+          case 'window-changed':
+            message = l`The reading window changed during retrieval. No partial history was inserted.`
+            break
+        }
+      }
       setReadingError(message)
       Toast.show(message)
     } finally {
@@ -1562,6 +1605,7 @@ let PostFeed = ({
         return (
           <LoadMoreRetryBtn
             label={l`There was an issue fetching posts. Tap here to try again.`}
+            loading={isFetchingNextPage}
             onPress={onPressRetryLoadMore}
           />
         )

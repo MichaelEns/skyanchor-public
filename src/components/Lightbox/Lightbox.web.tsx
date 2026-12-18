@@ -15,7 +15,7 @@ import {
   useBreakpoints,
   useTheme,
 } from '#/alf'
-import {Button} from '#/components/Button'
+import {Button, ButtonText} from '#/components/Button'
 import {Backdrop} from '#/components/Dialog'
 import {ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon} from '#/components/icons/ArrowOutOfBox'
 import {
@@ -107,6 +107,7 @@ function LightboxGallery({
   const [index, setIndex] = useState(initialIndex)
   const [hasAnyLoaded, setAnyHasLoaded] = useState(false)
   const [isAltExpanded, setAltExpanded] = useState(false)
+  const [chromeVisible, setChromeVisible] = useState(true)
 
   const {gtPhone} = useBreakpoints()
 
@@ -131,9 +132,20 @@ function LightboxGallery({
         e.preventDefault()
         onClose()
       } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
         onPressLeft()
       } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
         onPressRight()
+      } else if (
+        e.key.toLowerCase() === 'h' &&
+        !(
+          e.target instanceof HTMLElement &&
+          e.target.closest('input,textarea,[contenteditable="true"]')
+        )
+      ) {
+        e.preventDefault()
+        setChromeVisible(visible => !visible)
       }
     },
     [onClose, onPressLeft, onPressRight],
@@ -179,7 +191,18 @@ function LightboxGallery({
 
   return (
     <View style={[a.absolute, a.inset_0]}>
-      <View style={[a.flex_1, a.justify_center, a.align_center]}>
+      <Pressable
+        testID="lightbox-chrome-toggle"
+        accessibilityRole="button"
+        accessibilityLabel={
+          chromeVisible ? l`Hide image controls` : l`Show image controls`
+        }
+        accessibilityHint={l`Tap the image or press H to toggle controls. Arrow keys change images; Escape closes the viewer.`}
+        onPress={event => {
+          event.stopPropagation()
+          setChromeVisible(visible => !visible)
+        }}
+        style={[a.flex_1, a.justify_center, a.align_center]}>
         <LightboxGalleryItem
           key={index}
           source={img.uri}
@@ -188,7 +211,7 @@ function LightboxGallery({
           hasAnyLoaded={hasAnyLoaded}
           onLoad={() => setAnyHasLoaded(true)}
         />
-        {canGoLeft && (
+        {chromeVisible && canGoLeft && (
           <Button
             onPress={onPressLeft}
             style={[
@@ -209,7 +232,7 @@ function LightboxGallery({
             />
           </Button>
         )}
-        {canGoRight && (
+        {chromeVisible && canGoRight && (
           <Button
             onPress={onPressRight}
             style={[
@@ -230,120 +253,151 @@ function LightboxGallery({
             />
           </Button>
         )}
-      </View>
-      {img.alt ? (
-        <ScrollView
-          // Cap the overlay height so long alt text scrolls within the overlay
-          // instead of growing past the top of the screen and pushing the image
-          // out of view. Only scrollable once expanded.
-          style={[
-            styles.altScroll,
-            {
-              backgroundColor: 'rgba(0, 0, 0, 0.5)',
-              // @ts-expect-error web only
-              backdropFilter: 'blur(16px)',
-            },
-            delayedFadeInAnim,
-          ]}
-          scrollEnabled={isAltExpanded}
-          contentContainerStyle={[a.px_4xl, a.py_2xl]}>
-          <Pressable
-            accessibilityLabel={l`Expand alt text`}
-            accessibilityHint={l`If alt text is long, toggles alt text expanded state`}
-            onPress={() => {
-              setAltExpanded(!isAltExpanded)
-            }}>
-            <Text
-              style={[a.text_md, a.leading_snug, {color: '#fff'}]}
-              numberOfLines={isAltExpanded ? 0 : 3}
-              ellipsizeMode="tail">
-              {img.alt}
-            </Text>
-          </Pressable>
-        </ScrollView>
-      ) : null}
+      </Pressable>
+      {chromeVisible && (
+        <div
+          style={{
+            flexShrink: 0,
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            backdropFilter: 'blur(16px)',
+          }}>
+          <View style={[a.flex_row, a.justify_center, a.px_md, a.py_sm]}>
+            <Button
+              testID="lightbox-hide-controls"
+              label={l`Hide image controls`}
+              color="secondary"
+              size="small"
+              style={{minHeight: 44}}
+              onPress={event => {
+                event.stopPropagation()
+                setChromeVisible(false)
+              }}>
+              <ButtonText>
+                <Trans>Hide controls</Trans>
+              </ButtonText>
+            </Button>
+          </View>
+          {img.alt && (
+            <ScrollView
+              key={index}
+              testID="lightbox-alt-scroll"
+              accessibilityLabel={l`Image description`}
+              accessibilityHint={l`Expand alt text to read the full description. Scroll within it when expanded.`}
+              tabIndex={0}
+              style={[styles.altScroll, delayedFadeInAnim]}
+              scrollEnabled={isAltExpanded}
+              contentContainerStyle={[a.px_4xl, a.py_2xl]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isAltExpanded ? l`Collapse alt text` : l`Expand alt text`
+                }
+                aria-expanded={isAltExpanded}
+                accessibilityHint={l`If alt text is long, toggles alt text expanded state`}
+                onPress={event => {
+                  event.stopPropagation()
+                  setAltExpanded(expanded => !expanded)
+                }}>
+                <Text
+                  emoji
+                  selectable
+                  style={[a.text_md, a.leading_snug, {color: '#fff'}]}
+                  numberOfLines={isAltExpanded ? 0 : 3}
+                  ellipsizeMode="tail">
+                  {img.alt}
+                </Text>
+              </Pressable>
+            </ScrollView>
+          )}
+        </div>
+      )}
       {imgs.length > 1 && (
         <div aria-live="polite" aria-atomic="true" style={a.sr_only}>
           <Text>{l`Image ${index + 1} of ${imgs.length}`}</Text>
         </div>
       )}
-      <Menu.Root>
-        <Menu.Trigger label={l`Image options`}>
-          {({props}) => (
-            <View style={[a.absolute, styles.menuBtn, delayedFadeInAnim]}>
-              <CircleChromeButton
-                {...props}
-                accessible={false}
-                icon={EllipsisIcon}
-                iconStyle={{transform: [{rotate: '90deg'}]}}
-                label={l`Image options`}
-              />
+      {chromeVisible && (
+        <>
+          <Menu.Root>
+            <Menu.Trigger label={l`Image options`}>
+              {({props}) => (
+                <View style={[a.absolute, styles.menuBtn, delayedFadeInAnim]}>
+                  <CircleChromeButton
+                    {...props}
+                    accessible={false}
+                    icon={EllipsisIcon}
+                    iconStyle={{transform: [{rotate: '90deg'}]}}
+                    label={l`Image options`}
+                  />
+                </View>
+              )}
+            </Menu.Trigger>
+            <Menu.Outer>
+              <Menu.Group>
+                <Menu.Item
+                  label={l`Share image`}
+                  onPress={async () => {
+                    const url = img.uri
+                    if (
+                      typeof navigator !== 'undefined' &&
+                      'share' in navigator &&
+                      navigator.share
+                    ) {
+                      try {
+                        await navigator.share({url})
+                      } catch {
+                        // User cancelled or share failed; no-op
+                      }
+                    } else if (
+                      typeof navigator !== 'undefined' &&
+                      navigator.clipboard
+                    ) {
+                      try {
+                        await navigator.clipboard.writeText(url)
+                        Toast.show(l`Link copied to clipboard`)
+                      } catch {
+                        Toast.show(l`Failed to copy link`, {type: 'error'})
+                      }
+                    }
+                  }}>
+                  <Menu.ItemText>
+                    <Trans>Share image</Trans>
+                  </Menu.ItemText>
+                  <Menu.ItemIcon icon={ShareIcon} position="right" />
+                </Menu.Item>
+                <Menu.Item
+                  label={l`Download image`}
+                  onPress={() => {
+                    // On web this only starts a browser download, so success
+                    // can't be confirmed here.
+                    saveImageToMediaLibrary({uri: img.uri}).catch(() => {
+                      Toast.show(l`Failed to save image`, {type: 'error'})
+                    })
+                  }}>
+                  <Menu.ItemText>
+                    <Trans>Download image</Trans>
+                  </Menu.ItemText>
+                  <Menu.ItemIcon icon={DownloadIcon} position="right" />
+                </Menu.Item>
+              </Menu.Group>
+            </Menu.Outer>
+          </Menu.Root>
+          <View style={[a.absolute, styles.closeBtn, delayedFadeInAnim]}>
+            <CircleChromeButton
+              icon={XIcon}
+              label={l`Close image viewer`}
+              onPress={onClose}
+            />
+          </View>
+          {imgs.length > 1 && (
+            <View
+              style={[a.absolute, styles.pagerDots, delayedFadeInAnim]}
+              pointerEvents="none">
+              <PagerDots count={imgs.length} activeIndex={index} />
             </View>
           )}
-        </Menu.Trigger>
-        <Menu.Outer>
-          <Menu.Group>
-            <Menu.Item
-              label={l`Share image`}
-              onPress={async () => {
-                const url = img.uri
-                if (
-                  typeof navigator !== 'undefined' &&
-                  'share' in navigator &&
-                  navigator.share
-                ) {
-                  try {
-                    await navigator.share({url})
-                  } catch {
-                    // User cancelled or share failed; no-op
-                  }
-                } else if (
-                  typeof navigator !== 'undefined' &&
-                  navigator.clipboard
-                ) {
-                  try {
-                    await navigator.clipboard.writeText(url)
-                    Toast.show(l`Link copied to clipboard`)
-                  } catch {
-                    Toast.show(l`Failed to copy link`, {type: 'error'})
-                  }
-                }
-              }}>
-              <Menu.ItemText>
-                <Trans>Share image</Trans>
-              </Menu.ItemText>
-              <Menu.ItemIcon icon={ShareIcon} position="right" />
-            </Menu.Item>
-            <Menu.Item
-              label={l`Download image`}
-              onPress={() => {
-                // On web this only starts a browser download, so success
-                // can't be confirmed here.
-                saveImageToMediaLibrary({uri: img.uri}).catch(() => {
-                  Toast.show(l`Failed to save image`, {type: 'error'})
-                })
-              }}>
-              <Menu.ItemText>
-                <Trans>Download image</Trans>
-              </Menu.ItemText>
-              <Menu.ItemIcon icon={DownloadIcon} position="right" />
-            </Menu.Item>
-          </Menu.Group>
-        </Menu.Outer>
-      </Menu.Root>
-      <View style={[a.absolute, styles.closeBtn, delayedFadeInAnim]}>
-        <CircleChromeButton
-          icon={XIcon}
-          label={l`Close image viewer`}
-          onPress={onClose}
-        />
-      </View>
-      {imgs.length > 1 && (
-        <View
-          style={[a.absolute, styles.pagerDots, delayedFadeInAnim]}
-          pointerEvents="none">
-          <PagerDots count={imgs.length} activeIndex={index} />
-        </View>
+        </>
       )}
     </View>
   )
@@ -462,15 +516,15 @@ const styles = StyleSheet.create({
     maxHeight: '50vh',
   },
   menuBtn: {
-    top: 20,
+    top: 'calc(var(--skyanchor-safe-top, 0px) + 20px)',
     left: 20,
   },
   closeBtn: {
-    top: 20,
+    top: 'calc(var(--skyanchor-safe-top, 0px) + 20px)',
     right: 20,
   },
   pagerDots: {
-    top: 20,
+    top: 'calc(var(--skyanchor-safe-top, 0px) + 20px)',
     left: 0,
     right: 0,
     height: 44,

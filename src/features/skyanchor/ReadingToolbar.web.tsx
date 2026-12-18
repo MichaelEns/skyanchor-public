@@ -112,6 +112,7 @@ export function ReadingToolbar({
   const [checking, setChecking] = useState(false)
   const [verifiedAt, setVerifiedAt] = useState<number>()
   const [busy, setBusy] = useState(false)
+  const [navigationRuns, setNavigationRuns] = useState(0)
   const [restoring, setRestoring] = useState(false)
   const [restoringSaved, setRestoringSaved] = useState(false)
   const [devices, setDevices] = useState<SavedDevice[]>([])
@@ -1251,7 +1252,13 @@ export function ReadingToolbar({
     control.close(() => {
       if (started === generation.current && live.current.enabled)
         void run(async () => {
-          await action()
+          setNavigationRuns(count => count + 1)
+          try {
+            await action()
+          } finally {
+            if (started === generation.current)
+              setNavigationRuns(count => count - 1)
+          }
         })
     })
   }
@@ -1881,7 +1888,7 @@ export function ReadingToolbar({
                   label={l`Refresh`}
                   size="large"
                   color="secondary"
-                  disabled={busy}
+                  disabled={navigationRuns > 0 && !loading}
                   onPress={() => navigateFromPanel(onRefresh)}>
                   <ButtonText>
                     <Trans>Refresh</Trans>
@@ -1895,7 +1902,7 @@ export function ReadingToolbar({
                   }
                   size="large"
                   color="secondary"
-                  disabled={busy && !loading}
+                  disabled={navigationRuns > 0 && !loading}
                   onPress={() => navigateFromPanel(onLatest)}>
                   <ButtonText>
                     {loading ? (
