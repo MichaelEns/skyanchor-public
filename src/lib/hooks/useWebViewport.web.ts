@@ -62,12 +62,15 @@ export function useWebViewport() {
           ('standalone' in navigator && navigator.standalone === true)
         const layoutHeight = standalone ? window.innerHeight : root.clientHeight
         const visualViewport = window.visualViewport
-        const shellViewport =
+        const standaloneShell =
           standalone && visualViewport?.scale === 1 && !editing
-            ? {height: layoutHeight, offsetTop: 0, scale: 1}
-            : visualViewport
-        let fixedBottom = root.clientHeight
-        if (footer?.getClientRects().length) {
+        const shellViewport = standaloneShell
+          ? {height: layoutHeight, offsetTop: 0, scale: 1}
+          : visualViewport
+        const maxScrollY = Math.max(0, root.scrollHeight - root.clientHeight)
+        const elastic = window.scrollY < 0 || window.scrollY > maxScrollY
+        let fixedBottom = standaloneShell ? layoutHeight : root.clientHeight
+        if (footer?.getClientRects().length && !standaloneShell && !elastic) {
           const style = getComputedStyle(footer)
           const translation =
             style.transform === 'none'
@@ -85,7 +88,7 @@ export function useWebViewport() {
           editing,
           {
             scrollY: window.scrollY,
-            maxScrollY: Math.max(0, root.scrollHeight - root.clientHeight),
+            maxScrollY,
           },
           fixedBottom,
         )

@@ -823,6 +823,7 @@ export function ReadingToolbar({
       const shared = live.current.sharedPlace
       if (
         shared &&
+        !(automatic.current && shared.device === device.current) &&
         !detail.intentional &&
         !userMoved.current &&
         !initialShare.current &&
