@@ -1,5 +1,22 @@
 # Verification
 
+The range-parser supplier is pinned within its existing major lines to semver
+6.3.2 and 7.8.6 for GHSA-rfgr-cjwv-66j6. The release guard first exposed the
+finding after the complete browser suite passed; that run was rejected, not
+accepted with an exemption. All five old/new archives were independently
+integrity-verified, their complete source/API/license/dependency deltas reviewed,
+and every installed fixed copy matched its archive. Existing restricted supplier
+and consumer inventories are unchanged. The new lock removes only replaced
+semver entries and their unused LRU dependency chain; no major version or
+application/Worker behavior is changed.
+
+The owning regression executes every installed semver copy with both exported
+comparator regexes disabled. Normal strict/loose and prerelease-aware range APIs
+must still work, while long prefixes retain their accepted/rejected meaning.
+The old installed parser fails this deterministic contrast; the vendor scanner
+does not execute the vulnerable normalization regex. No timing threshold or
+build-only advisory waiver substitutes for the actual fix.
+
 The latest-context browser proof checks the explicitly labeled **Go to latest
 posts** action after reopening Reading place, including when a shared-place
 decision is pending. It must remain visible and enabled without writing cloud
