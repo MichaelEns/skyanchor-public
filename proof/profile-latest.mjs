@@ -364,7 +364,14 @@ export async function verifyProfileLatest({
           following,
         )
       const panel = await readingPanel(current, identity)
-      await expect(panel).toContainText('newest displayable post')
+      const latestAction = panel.getByRole('button', {
+        name: 'Go to latest posts',
+        exact: true,
+      })
+      await expect(latestAction).toBeVisible()
+      await expect(latestAction).toBeEnabled()
+      assert.deepEqual(await cloud(), cloudBefore)
+      assert.equal(privatePuts, putsBefore)
       report.measurements.push({
         name: `${index ? 'Phone WebKit' : 'Chromium'} ${identity === 'following' ? 'Following' : 'profile'} latest context`,
         offsetCSSPx: latest.offset,
