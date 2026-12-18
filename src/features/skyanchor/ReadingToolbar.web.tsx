@@ -905,6 +905,35 @@ export function ReadingToolbar({
       pending.current = false
     }
   }, [enabled, account.did, feed])
+  const attentionRetried = useRef(false)
+  useEffect(() => {
+    if (!attention) {
+      attentionRetried.current = false
+      return
+    }
+    if (
+      !enabled ||
+      !csrf ||
+      busy ||
+      other ||
+      attentionRetried.current ||
+      !navigator.onLine ||
+      document.visibilityState !== 'visible'
+    )
+      return
+    const timer = setTimeout(() => {
+      if (
+        !live.current.enabled ||
+        !live.current.csrf ||
+        !navigator.onLine ||
+        document.visibilityState !== 'visible'
+      )
+        return
+      attentionRetried.current = true
+      void live.current.run(live.current.checkRemote)
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [attention, enabled, csrf, busy, other])
   const reconnecting = useRef(false)
   useEffect(() => {
     if (

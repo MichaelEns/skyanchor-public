@@ -133,6 +133,14 @@ export function useReadingPlace({
   }, [did, feed, enabled])
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
+  useEffect(() => {
+    setNotice('')
+  }, [did, feed])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 30_000)
+    return () => clearTimeout(timer)
+  }, [notice])
   const latest = useRef({keys, save, headerOffset, enabled, onJump, onRead})
   latest.current = {keys, save, headerOffset, enabled, onJump, onRead}
   const keySignature = keys.join('\n')
@@ -326,7 +334,10 @@ export function useReadingPlace({
       desired.current = place
       localSaveFailed.current = false
       setSaveError('')
-      if (changed && intentional && reading) latest.current.onRead?.()
+      if (changed && intentional && reading) {
+        setNotice('')
+        latest.current.onRead?.()
+      }
       if (changed)
         window.dispatchEvent(
           new CustomEvent('skyanchor-place', {

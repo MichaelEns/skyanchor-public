@@ -397,6 +397,11 @@ let PostFeed = ({
     onHasNew?.(value)
   }
   const [readingError, setReadingError] = useState('')
+  useEffect(() => {
+    if (!readingError || newerStatus) return
+    const timer = setTimeout(() => setReadingError(''), 30_000)
+    return () => clearTimeout(timer)
+  }, [readingError, newerStatus])
   const [canReturn, setCanReturn] = useState(false)
   const [jumpPlace, setJumpPlace] = useState<ReadingPlace>()
   useEffect(() => {
@@ -965,6 +970,7 @@ let PostFeed = ({
       }
     },
     onRead() {
+      setReadingError('')
       if (!currentAccount || !jumpPlace) return
       localStorage.removeItem(
         readingStorageKey(JUMP_RETURN_PREFIX, currentAccount.did, readingFeed),
