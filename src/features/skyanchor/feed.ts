@@ -3,7 +3,7 @@ import {type AtIdentifierString} from '@atproto/syntax'
 
 import {AuthorFeedAPI} from '#/lib/api/feed/author'
 import {FollowingFeedAPI} from '#/lib/api/feed/following'
-import {type FeedAPI} from '#/lib/api/feed/types'
+import {type FeedAPI, type FeedAPIResponse} from '#/lib/api/feed/types'
 import {withRequestDeadline} from '#/lib/async/requestDeadline'
 import {type FeedPageUnselected} from '#/state/queries/post-feed'
 import {app} from '#/lexicons'
@@ -16,9 +16,11 @@ import {
   type ReadingFeed,
   type ReadingPlace,
   type ReadingSnapshot,
+  readingStorageKey,
   ReadingWindowError,
   readSnapshot,
   saveSnapshot,
+  STORAGE_PREFIX,
 } from './domain'
 
 export function readingFeedAPI(
@@ -81,6 +83,30 @@ function includesReadingOccurrence(
   ].includes(anchor)
 }
 
+export class NewerHistoryError extends Error {
+  constructor(
+    readonly reason:
+      | 'window-changed'
+      | 'time-limit'
+      | 'request-limit'
+      | 'response-limit'
+      | 'request'
+      | 'no-history'
+      | 'no-overlap'
+      | 'cursor-loop'
+      | 'moving-head',
+    readonly requests: number,
+    readonly status?: number,
+  ) {
+    super(`Newer history: ${reason} after ${requests} requests`)
+    this.name = 'NewerHistoryError'
+  }
+}
+
+function isPinned(item: app.bsky.feed.defs.FeedViewPost) {
+  return bsky.isType(app.bsky.feed.defs.reasonPin, item.reason)
+}
+
 /** Stage a complete bridge; never publish partial history or trust a discovery buffer. */
 export async function bridgeNewer(
   original: {pages: FeedPageUnselected[]; pageParams: unknown[]},
@@ -95,13 +121,32 @@ export async function bridgeNewer(
   const deadline = Date.now() + 90_000
   const check = () => {
     signal.throwIfAborted()
-    if (!active()) throw new Error('Reading window changed; load cancelled')
-    if (Date.now() > deadline || requests >= 300 || bytes > 16 * 1024 * 1024)
-      throw new Error('History exceeds the safe retrieval limit')
+    if (!active()) throw new NewerHistoryError('window-changed', requests)
+    if (Date.now() > deadline)
+      throw new NewerHistoryError('time-limit', requests)
+    if (requests >= 300) throw new NewerHistoryError('request-limit', requests)
+    if (bytes > 16 * 1024 * 1024)
+      throw new NewerHistoryError('response-limit', requests)
   }
   const fetchPage = async (api: FeedAPI, cursor?: string) => {
     check()
-    const response = await api.fetch({cursor, limit: 30, signal})
+    let response: FeedAPIResponse
+    try {
+      response = await api.fetch({cursor, limit: 30, signal})
+    } catch (error) {
+      signal.throwIfAborted()
+      const status =
+        error &&
+        typeof error === 'object' &&
+        'status' in error &&
+        typeof error.status === 'number' &&
+        Number.isInteger(error.status) &&
+        error.status >= 400 &&
+        error.status <= 599
+          ? error.status
+          : undefined
+      throw new NewerHistoryError('request', requests + 1, status)
+    }
     check()
     requests++
     bytes += JSON.stringify(lexToJson(response.feed)).length * 2
@@ -114,22 +159,37 @@ export async function bridgeNewer(
   let api = createAPI()
   let head = await fetchPage(api)
   for (let verification = 0; verification < 3; verification++) {
-    const oldKeys = staged.pages.flatMap(page =>
-      page.feed.map(item => rawKey(item)),
-    )
-    if (!oldKeys.length)
-      throw new Error('No existing occurrence is available to verify overlap')
+    const oldItems = staged.pages.flatMap(page => page.feed)
+    const known = new Set(oldItems.map(item => rawKey(item)))
+    // Pins are not chronological, and repeated page-boundary rows are not new evidence.
+    const oldKeys = [
+      ...new Set(
+        oldItems.filter(item => !isPinned(item)).map(item => rawKey(item)),
+      ),
+    ]
+    if (!oldKeys.length) throw new NewerHistoryError('no-history', requests)
     const oldIndex = new Map(oldKeys.map((key, index) => [key, index]))
     const needed = Math.min(3, oldKeys.length)
     const pages = [head]
     const incoming: string[] = []
+    const incomingPositions: number[] = []
+    const seen = new Set<string>()
+    let rawCount = 0
     let overlap = -1
     const cursors = new Set<string>()
     while (overlap === -1) {
       const page = pages[pages.length - 1]
-      incoming.push(...page.feed.map(item => rawKey(item)))
+      const previousLength = incoming.length
+      for (const [offset, item] of page.feed.entries()) {
+        const key = rawKey(item)
+        if (isPinned(item) || seen.has(key)) continue
+        seen.add(key)
+        incoming.push(key)
+        incomingPositions.push(rawCount + offset)
+      }
+      rawCount += page.feed.length
       for (
-        let index = Math.max(0, incoming.length - page.feed.length - needed);
+        let index = Math.max(0, previousLength - needed + 1);
         index <= incoming.length - needed;
         index++
       ) {
@@ -141,34 +201,49 @@ export async function bridgeNewer(
             .slice(index, index + needed)
             .every((key, offset) => key === oldKeys[old + offset])
         ) {
-          overlap = index
+          overlap = incomingPositions[index]
           break
         }
       }
       if (overlap !== -1) break
-      if (!page.cursor || cursors.has(page.cursor))
-        throw new Error('Current service history has no verified overlap')
+      if (!page.cursor) throw new NewerHistoryError('no-overlap', requests)
+      if (cursors.has(page.cursor))
+        throw new NewerHistoryError('cursor-loop', requests)
       cursors.add(page.cursor)
       pages.push(await fetchPage(api, page.cursor))
     }
     let remaining = overlap
+    const added = new Set<string>()
     const prefix = pages.flatMap(page => {
       const count = Math.min(remaining, page.feed.length)
       remaining -= count
-      const feed = page.feed
-        .slice(0, count)
-        .filter(item => !oldIndex.has(rawKey(item)))
+      const feed = page.feed.slice(0, count).filter(item => {
+        const key = rawKey(item)
+        if (known.has(key) || added.has(key)) return false
+        added.add(key)
+        return true
+      })
       return feed.length ? [{...page, feed}] : []
     })
     if (prefix.length) {
+      const first = staged.pages[0]
+      const firstRegular = first.feed.findIndex(item => !isPinned(item))
+      const pinCount = firstRegular === -1 ? first.feed.length : firstRegular
+      const prefixParams = prefix.map((_, index) =>
+        index ? {api, cursor: prefix[index - 1].cursor} : undefined,
+      )
       staged = {
-        pages: [...prefix, ...staged.pages],
-        pageParams: [
-          ...prefix.map((_, index) =>
-            index ? {api, cursor: prefix[index - 1].cursor} : undefined,
-          ),
-          ...staged.pageParams,
-        ],
+        pages: pinCount
+          ? [
+              {...first, feed: first.feed.slice(0, pinCount)},
+              ...prefix,
+              {...first, feed: first.feed.slice(pinCount)},
+              ...staged.pages.slice(1),
+            ]
+          : [...prefix, ...staged.pages],
+        pageParams: pinCount
+          ? [staged.pageParams[0], ...prefixParams, ...staged.pageParams]
+          : [...prefixParams, ...staged.pageParams],
       }
     }
     // A final real head read establishes freshness, including arrivals during paging.
@@ -183,7 +258,67 @@ export async function bridgeNewer(
       return staged
     head = verified
   }
-  throw new Error('The feed head kept changing during retrieval; retry')
+  throw new NewerHistoryError('moving-head', requests)
+}
+
+function compactOtherReadingCaches(did: string, currentKey: string) {
+  if (
+    typeof localStorage.length !== 'number' ||
+    typeof localStorage.key !== 'function'
+  )
+    return false
+  const prefix = STORAGE_PREFIX + did
+  const followingKey = readingStorageKey(STORAGE_PREFIX, did, 'following')
+  const keys: string[] = []
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index)
+    if (!key || key === currentKey || !key.startsWith(prefix)) continue
+    keys.push(key)
+  }
+  // Compact profile caches before touching Following.
+  keys.sort((a, b) => (a === followingKey ? 1 : b === followingKey ? -1 : 0))
+  let freed = false
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key)
+      if (!raw || raw.length < 16_384) continue
+      const parsed = JSON.parse(raw) as {
+        place?: ReadingPlace
+        feed?: unknown[]
+      }
+      if (
+        !parsed?.place?.anchor ||
+        !Array.isArray(parsed.feed) ||
+        parsed.feed.length <= 5
+      )
+        continue
+      const contextUri = parsed.place.anchor.split('|context:')[1]
+      const anchorIndex = parsed.feed.findIndex(
+        item =>
+          item &&
+          typeof item === 'object' &&
+          'post' in item &&
+          item.post &&
+          typeof item.post === 'object' &&
+          'uri' in item.post &&
+          item.post.uri === contextUri,
+      )
+      if (anchorIndex === -1) continue
+      const start = Math.max(0, anchorIndex - 2)
+      const end = Math.min(parsed.feed.length, start + 5)
+      const compacted = JSON.stringify({
+        place: parsed.place,
+        feed: parsed.feed.slice(start, end),
+      })
+      if (compacted.length < raw.length) {
+        localStorage.setItem(key, compacted)
+        freed = true
+      }
+    } catch {
+      // Leave unreadable or protected entries untouched.
+    }
+  }
+  return freed
 }
 
 export function persistWindow(
@@ -193,23 +328,38 @@ export function persistWindow(
   identity: ReadingFeed = 'following',
 ) {
   let snapshot = snapshotWindow(place, pages)
+  let compactedOthers = false
   for (;;) {
     try {
       saveSnapshot(localStorage, did, snapshot, identity)
       return
     } catch (error) {
       if (
-        snapshot.feed.length <= 1 ||
-        (!(error instanceof ReadingCacheSizeError) &&
-          !isStorageQuotaError(error))
+        !(error instanceof ReadingCacheSizeError) &&
+        !isStorageQuotaError(error)
       )
         throw error
-      // Retry only this cache entry, retaining the exact occurrence and whole records.
-      snapshot = snapshotWindow(
-        place,
-        pages,
-        Math.max(1, Math.floor(snapshot.feed.length / 2)),
-      )
+      if (snapshot.feed.length > 1) {
+        // Retry only this cache entry, retaining the exact occurrence and whole records.
+        snapshot = snapshotWindow(
+          place,
+          pages,
+          Math.max(1, Math.floor(snapshot.feed.length / 2)),
+        )
+        continue
+      }
+      if (
+        isStorageQuotaError(error) &&
+        !compactedOthers &&
+        compactOtherReadingCaches(
+          did,
+          readingStorageKey(STORAGE_PREFIX, did, identity),
+        )
+      ) {
+        compactedOthers = true
+        continue
+      }
+      throw error
     }
   }
 }

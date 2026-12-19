@@ -11,9 +11,60 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
 import {glob, globStream, globStreamSync, globSync} from 'glob'
 import ts from 'typescript'
+import {dependencyEvidence} from '../scripts/skyanchor/dependency-evidence.mjs'
 import {workerRuntime} from './runtime.mjs'
 
 const require = createRequire(import.meta.url)
+
+test('Every installed semver major parses ranges without the vulnerable comparator regex and retains ordinary range semantics', () => {
+  const copies = dependencyEvidence(['semver']).semver.copies.filter(
+    copy => copy.name === 'semver',
+  )
+  assert.ok(copies.length)
+  for (const copy of copies) {
+    const root = path.resolve(copy.directory)
+    const semver = require(root)
+    const expressions =
+      Number(copy.version.split('.')[0]) >= 7
+        ? require(path.join(root, 'internal', 're.js'))
+        : semver
+    const token = (expressions.t ?? expressions.tokens).COMPARATORTRIM
+    const regexes = new Set([expressions.re[token], expressions.safeRe[token]])
+    for (const regex of regexes) {
+      assert.equal('> 1.2.3'.replace(regex, '$1$2$3'), '>1.2.3')
+      regex.exec = () => {
+        throw new Error('Vulnerable comparator regex was executed')
+      }
+    }
+    try {
+      for (const loose of [false, true]) {
+        for (const includePrerelease of [false, true]) {
+          const options = {loose, includePrerelease}
+          assert.equal(
+            new semver.Range('>= 1.2.3 < 2.0.0', options).range,
+            '>=1.2.3 <2.0.0',
+            copy.directory,
+          )
+          assert.equal(
+            semver.satisfies('1.5.0', '>= 1.2.3 < 2.0.0', options),
+            true,
+          )
+          assert.equal(
+            semver.satisfies('2.0.0', '>= 1.2.3 < 2.0.0', options),
+            false,
+          )
+        }
+      }
+      assert.equal(
+        semver.validRange('>= ' + 'v'.repeat(32768) + '1'),
+        '>=1.0.0',
+      )
+      assert.equal(semver.validRange('v'.repeat(32768)), null)
+    } finally {
+      for (const regex of regexes) delete regex.exec
+    }
+  }
+})
 
 test(
   'Miniflare D1 proxy preserves a request queued across the owned runtime keep-alive deadline',

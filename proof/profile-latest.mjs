@@ -237,7 +237,9 @@ export async function verifyProfileLatest({
       )
       await expect(
         current.getByTestId('skyanchor-reading-button'),
-      ).toHaveAccessibleName(/Could not connect all newer history/)
+      ).toHaveAccessibleName(
+        /The service did not return continuous history connecting to this saved window/,
+      )
       assert.deepEqual(
         await bytes(),
         baseline,
@@ -362,7 +364,14 @@ export async function verifyProfileLatest({
           following,
         )
       const panel = await readingPanel(current, identity)
-      await expect(panel).toContainText('newest displayable post')
+      const latestAction = panel.getByRole('button', {
+        name: 'Go to latest posts',
+        exact: true,
+      })
+      await expect(latestAction).toBeVisible()
+      await expect(latestAction).toBeEnabled()
+      assert.deepEqual(await cloud(), cloudBefore)
+      assert.equal(privatePuts, putsBefore)
       report.measurements.push({
         name: `${index ? 'Phone WebKit' : 'Chromium'} ${identity === 'following' ? 'Following' : 'profile'} latest context`,
         offsetCSSPx: latest.offset,

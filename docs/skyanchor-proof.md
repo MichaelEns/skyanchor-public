@@ -1,5 +1,34 @@
 # Verification
 
+The range-parser supplier is pinned within its existing major lines to semver
+6.3.2 and 7.8.6 for GHSA-rfgr-cjwv-66j6. The release guard first exposed the
+finding after the complete browser suite passed; that run was rejected, not
+accepted with an exemption. All five old/new archives were independently
+integrity-verified, their complete source/API/license/dependency deltas reviewed,
+and every installed fixed copy matched its archive. Existing restricted supplier
+and consumer inventories are unchanged. The new lock removes only replaced
+semver entries and their unused LRU dependency chain; no major version or
+application/Worker behavior is changed.
+
+The owning regression executes every installed semver copy with both exported
+comparator regexes disabled. Normal strict/loose and prerelease-aware range APIs
+must still work, while long prefixes retain their accepted/rejected meaning.
+The old installed parser fails this deterministic contrast; the vendor scanner
+does not execute the vulnerable normalization regex. No timing threshold or
+build-only advisory waiver substitutes for the actual fix.
+
+The latest-context browser proof checks the explicitly labeled **Go to latest
+posts** action after reopening Reading place, including when a shared-place
+decision is pending. It must remain visible and enabled without writing cloud
+progress. This affordance does not depend on introductory explanatory copy.
+The same proof still opens a fresh moderated window, verifies the exact first
+displayable occurrence and offset within two CSS pixels, retains independent
+Return and Following state, survives reload and rolls back failed/empty loads.
+Profile and multi-browser handoff proofs likewise check the compact dialog's
+current shared-place decision and empty-shared-state captions. Their exact
+local/cloud/clock/PUT comparisons and explicit Resume/Keep mine requirements
+remain independent assertions; updating removed prose does not waive them.
+
 App backgrounding freezes the last locally captured reading position. Hidden
 scroll notifications, resize and layout observations cannot replace it or create
 sharing intent. On focus, pageshow or visibility return, that position is
@@ -123,7 +152,7 @@ and subsequent proofs. It does not turn a failed run into acceptance.
 
 Continuous phone reading includes three consecutive feed-link swipes with real
 same-width viewport-height changes after a single source Save, then three more
-after a local-only pause and three after full browser-context destruction and
+after passive source-only movement and three after full browser-context destruction and
 reopen. Every swipe must advance the real D1 revision to the actual visible
 occurrence/offset without another Save or Keep mine. Source confirmation alone
 is insufficient if it merely confirms an older local capture after a snap-back.
@@ -217,6 +246,27 @@ A bounded local journal now retains that evidence without treating a revision
 or last-writer ID alone as consent. Exact-state/revision drift, deletion,
 passive movement, historical pause, malformed metadata, account removal and
 an in-flight save with newer input remain explicit contrasts.
+An already active source must not enter a false sharing pause for passive
+movement against its own acknowledged save. That movement remains local:
+the actual D1 row and PUT count must stay unchanged, the panel must identify
+the view as not yet confirmed shared, and later deliberate reading must save
+normally without Save or Keep mine. A passively moved receiver still requires
+an explicit decision. Owning tests execute both sides of the actual toolbar
+handler; the production continuity proof retains its separate newer-writer,
+historical, failed-save, cold-reopen and exact-viewport contrasts.
+Foreground checks retain that active-source behavior only against the exact
+previously acknowledged revision and cloud state. Same-browser identity alone
+cannot authorize a new save or make a different within-post offset confirmed.
+Owning contrasts include passive same-anchor and different-anchor movement,
+same-writer revision drift, receiving views and subpixel agreement. Profile
+mounts retain their bounded wait when the durable place really matches cloud;
+invalid local storage fails explicitly instead of silently supplying no place.
+An automatic foreground check can retain that acknowledged source without
+inventing input; an explicit **Check other device** instead keeps the existing
+no-write shared-place offer and **Resume other device** recovery when its
+current view differs. The original both-engine passive-after-reading proof
+requires that offer. Owning checks exercise both entrypoints against the same
+acknowledged source, rather than waiving the original Resume assertion.
 Header-control touch exclusion is scoped outside the actual reading-feed root:
 feed cards are links, and swiping them must still authorize deliberate reading.
 The owning regression fails on the overly broad prospective exclusion, and the

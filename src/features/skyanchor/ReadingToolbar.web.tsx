@@ -37,6 +37,7 @@ import {
   type ReadingFeed,
   type ReadingPlace,
   readingStorageKey,
+  readSnapshot,
   type ResumeOptions,
   sameReadingPlace,
   SHARING_PREFIX,
@@ -112,6 +113,7 @@ export function ReadingToolbar({
   const [checking, setChecking] = useState(false)
   const [verifiedAt, setVerifiedAt] = useState<number>()
   const [busy, setBusy] = useState(false)
+  const [navigationRuns, setNavigationRuns] = useState(0)
   const [restoring, setRestoring] = useState(false)
   const [restoringSaved, setRestoringSaved] = useState(false)
   const [devices, setDevices] = useState<SavedDevice[]>([])
@@ -378,13 +380,17 @@ export function ReadingToolbar({
     await loadDevices()
     setStatus(l`This browser profile was renamed.`)
   }
-  async function checkRemote(completingResume = false) {
+  async function checkRemote(
+    completingResume = false,
+    preserveActiveSource = false,
+  ) {
     if (!session.current.csrf || !enabled) return
     if (resumeController.current && !completingResume) return
     const choice = choiceEpoch.current
     // Only the latest check may reopen saving or replace an explicit decision.
     const sequence = ++checkSequence.current
     activeCheck.current = sequence
+    const wasAutomatic = preserveActiveSource && automatic.current
     automatic.current = false
     setChecking(true)
     try {
@@ -413,9 +419,27 @@ export function ReadingToolbar({
       )
       setSharedPlace(current)
       setVerifiedAt(Date.now())
-      const place = live.current.snapshot()
+      let place = live.current.snapshot()
+      let matches = sameReadingPlace(place, current.state)
+      if (!matches && current.state && !historicLocal.current) {
+        const savedLocal = readSnapshot(localStorage, account.did, feed)?.place
+        // A matching durable place may precede the profile's visible settlement.
+        if (sameReadingPlace(savedLocal, current.state)) {
+          for (let attempt = 0; attempt < 12 && !matches; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 50))
+            if (
+              sequence !== checkSequence.current ||
+              choice !== choiceEpoch.current ||
+              !live.current.enabled ||
+              (resumeController.current && !completingResume)
+            )
+              return
+            place = live.current.snapshot()
+            matches = sameReadingPlace(place, current.state)
+          }
+        }
+      }
       lastCaptured.current = place ? JSON.stringify(place) : ''
-      const matches = sameReadingPlace(place, current.state)
       if (matches) lastCaptured.current = JSON.stringify(current.state)
       const pendingMovement =
         !!place &&
@@ -441,8 +465,20 @@ export function ReadingToolbar({
         )
         return current
       }
+      const activeSource =
+        wasAutomatic &&
+        current.device === device.current &&
+        !!place &&
+        !!current.state &&
+        current.revision === revision.current &&
+        lastSaved.current === JSON.stringify(current.state)
       // Revision and last-writer identity are CAS metadata, not viewport evidence.
-      if (!matches && !pendingMovement && !initialShare.current) {
+      if (
+        !matches &&
+        !pendingMovement &&
+        !activeSource &&
+        !initialShare.current
+      ) {
         setOther(current)
         setAttention(false)
         setStatus(
@@ -480,7 +516,9 @@ export function ReadingToolbar({
           current.state
             ? matches
               ? l`Already at the shared place. Your visible position was checked; your viewport has not moved.`
-              : l`Your scrolling is pending automatic saving. Wait for the confirmed-shared caption before resuming elsewhere.`
+              : pendingMovement
+                ? l`Your scrolling is pending automatic saving. Wait for the confirmed-shared caption before resuming elsewhere.`
+                : l`Current local place is not yet confirmed shared.`
             : l`Connected. There is no shared saved place for this feed. Confirm Save my place on the source device before trying Resume here.`,
         )
         scheduleSave.current()
@@ -822,6 +860,7 @@ export function ReadingToolbar({
       const shared = live.current.sharedPlace
       if (
         shared &&
+        !(automatic.current && shared.device === device.current) &&
         !detail.intentional &&
         !userMoved.current &&
         !initialShare.current &&
@@ -903,6 +942,35 @@ export function ReadingToolbar({
       pending.current = false
     }
   }, [enabled, account.did, feed])
+  const attentionRetried = useRef(false)
+  useEffect(() => {
+    if (!attention) {
+      attentionRetried.current = false
+      return
+    }
+    if (
+      !enabled ||
+      !csrf ||
+      busy ||
+      other ||
+      attentionRetried.current ||
+      !navigator.onLine ||
+      document.visibilityState !== 'visible'
+    )
+      return
+    const timer = setTimeout(() => {
+      if (
+        !live.current.enabled ||
+        !live.current.csrf ||
+        !navigator.onLine ||
+        document.visibilityState !== 'visible'
+      )
+        return
+      attentionRetried.current = true
+      void live.current.run(live.current.checkRemote)
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [attention, enabled, csrf, busy, other])
   const reconnecting = useRef(false)
   useEffect(() => {
     if (
@@ -959,7 +1027,7 @@ export function ReadingToolbar({
       foregroundChecking = true
       void live.current.run(async () => {
         try {
-          await live.current.checkRemote()
+          await live.current.checkRemote(false, true)
         } finally {
           foregroundChecking = false
         }
@@ -1251,7 +1319,13 @@ export function ReadingToolbar({
     control.close(() => {
       if (started === generation.current && live.current.enabled)
         void run(async () => {
-          await action()
+          setNavigationRuns(count => count + 1)
+          try {
+            await action()
+          } finally {
+            if (started === generation.current)
+              setNavigationRuns(count => count - 1)
+          }
         })
     })
   }
@@ -1440,18 +1514,37 @@ export function ReadingToolbar({
           <div
             data-testid="skyanchor-toolbar"
             data-skyanchor-toolbar-feed={feed}>
-            <View style={a.gap_md}>
-              <Text style={[a.text_xl, a.font_bold, {paddingRight: 32}]}>
-                <Trans>Reading place</Trans>
-              </Text>
-              <Text testID="skyanchor-running-build">
-                <Trans>Running SkyAnchor build:</Trans>{' '}
-                {BUNDLE_IDENTIFIER.slice(0, 7)}
-              </Text>
+            <View style={a.gap_sm}>
+              <View
+                style={[
+                  a.flex_row,
+                  a.align_center,
+                  a.justify_between,
+                  {paddingRight: 32},
+                ]}>
+                <Text style={[a.text_xl, a.font_bold]}>
+                  <Trans>Reading place</Trans>
+                </Text>
+                <Text
+                  testID="skyanchor-running-build"
+                  style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {BUNDLE_IDENTIFIER.slice(0, 7)}
+                </Text>
+              </View>
+              <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_xs]}>
+                <Text testID="skyanchor-connection-status" style={a.font_bold}>
+                  {localSaveError
+                    ? l`On-device save needs attention`
+                    : connectionLabel}
+                </Text>
+                <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  @{account.handle}
+                </Text>
+              </View>
               {jumpPlace && onUndoJump && (
                 <Button
                   label={l`Undo jump to top`}
-                  size="large"
+                  size="small"
                   color="primary"
                   disabled={busy}
                   onPress={() => navigateFromPanel(onUndoJump)}>
@@ -1461,7 +1554,7 @@ export function ReadingToolbar({
                 </Button>
               )}
               {sharingPaused && (
-                <View style={a.gap_sm} testID="skyanchor-sharing-paused">
+                <View style={a.gap_xs} testID="skyanchor-sharing-paused">
                   <Text role="alert">
                     <Trans>
                       Sharing is paused. Your current reading place is not
@@ -1469,7 +1562,7 @@ export function ReadingToolbar({
                     </Trans>
                   </Text>
                   {!!sharedPlace?.updated && (
-                    <Text>
+                    <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
                       <Trans>Last confirmed shared save:</Trans>{' '}
                       {formatDateTime(i18n, sharedPlace.updated, {
                         dateStyle: 'medium',
@@ -1477,57 +1570,131 @@ export function ReadingToolbar({
                       })}
                     </Text>
                   )}
-                  <Text>
-                    <Trans>
-                      Resume opens an existing save; it does not save this view.
-                      To share the place you want to keep, use Save my place or
-                      Keep mine on that place.
-                    </Trans>
-                  </Text>
                 </View>
               )}
               {!!localSaveError && (
-                <View style={a.gap_sm} testID="skyanchor-local-save-error">
+                <View style={a.gap_xs} testID="skyanchor-local-save-error">
                   <Text role="alert">{localSaveError}</Text>
-                  <Text>
-                    <Trans>
-                      This is an on-device saving problem, before cloud sync.
-                      Keep your current tab open. Reconnecting cannot repair a
-                      local save, and Resume other device opens the older shared
-                      position rather than saving this view.
-                    </Trans>
-                  </Text>
                 </View>
               )}
-              {feed !== 'following' && (
-                <Text>
-                  <Trans>This profile tab has its own reading place.</Trans>
+              <Text
+                testID="skyanchor-source-state"
+                role="status"
+                style={a.text_sm}>
+                {localSaveError ? (
+                  <Trans>Visible place is not saved locally or shared.</Trans>
+                ) : restoredLocal ? (
+                  <Trans>
+                    Restored saved place is local only. Use Save my place or
+                    Keep mine to share it.
+                  </Trans>
+                ) : !csrf ? (
+                  <Trans>Saved locally. Connect to sync across devices.</Trans>
+                ) : other?.state ? (
+                  <Trans>
+                    Shared place differs. Choose Resume other device or Keep
+                    mine.
+                  </Trans>
+                ) : other ? (
+                  <Trans>
+                    No shared place yet. Use Save my place or Keep mine to
+                    share.
+                  </Trans>
+                ) : attention ? (
+                  <Trans>
+                    Current local place is not confirmed shared. Check other
+                    device or reconnect.
+                  </Trans>
+                ) : checking ? (
+                  <Trans>Checking shared place...</Trans>
+                ) : sharedPlace && !sharedPlace.state && !userMoved.current ? (
+                  <Trans>
+                    No shared place to resume. Use Save my place to share.
+                  </Trans>
+                ) : unsaved ? (
+                  <Trans>
+                    Current local place is not yet confirmed shared.
+                  </Trans>
+                ) : sharedPlace?.state &&
+                  lastCaptured.current === JSON.stringify(sharedPlace.state) ? (
+                  <Trans>Current local place confirmed shared.</Trans>
+                ) : (
+                  <Trans>
+                    No current local place has been confirmed shared for this
+                    feed.
+                  </Trans>
+                )}
+              </Text>
+              {sharedPlace && (
+                <Text
+                  emoji
+                  testID="skyanchor-shared-save"
+                  style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {sharedPlace.state && sharedPlace.updated
+                    ? l`Shared checkpoint last saved` +
+                      ': ' +
+                      formatDateTime(i18n, sharedPlace.updated, {
+                        dateStyle: 'medium',
+                        timeStyle: 'medium',
+                      }) +
+                      ' · ' +
+                      (devices.find(item => item.device === sharedPlace.device)
+                        ?.label ??
+                        defaultDeviceName(sharedPlace.device ?? '')) +
+                      ' [' +
+                      sharedPlace.device?.slice(0, 4) +
+                      '] - ' +
+                      (sharedPlace.device === device.current
+                        ? l`This browser`
+                        : l`Another browser`)
+                    : l`No server-confirmed save time for this feed.`}
                 </Text>
               )}
-              {onGoToLatest && (
-                <View style={a.gap_sm}>
-                  <Text>
-                    <Trans>
-                      If older history cannot connect, open a fresh latest
-                      window. This moves you to the newest displayable post.
-                      Your existing Return is kept, or your current place is
-                      saved there if no Return exists. Shared progress is not
-                      replaced.
-                    </Trans>
-                  </Text>
-                  {feed === 'following' && (
-                    <Text>
-                      <Trans>
-                        You do not need to load the entire gap first. Your
-                        pre-jump place is also kept under Undo jump to top.
-                        Older history between the two windows is not marked
-                        read.
-                      </Trans>
-                    </Text>
-                  )}
+              {verifiedAt && (
+                <Text
+                  testID="skyanchor-last-verified"
+                  style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {l`Shared place last checked` +
+                    ': ' +
+                    formatDateTime(i18n, verifiedAt, {
+                      dateStyle: 'medium',
+                      timeStyle: 'medium',
+                    })}
+                </Text>
+              )}
+              <View style={[a.flex_row, a.flex_wrap, a.gap_xs]}>
+                <Button
+                  label={l`Refresh`}
+                  size="small"
+                  color="secondary"
+                  disabled={navigationRuns > 0 && !loading}
+                  onPress={() => navigateFromPanel(onRefresh)}>
+                  <ButtonText>
+                    <Trans>Refresh</Trans>
+                  </ButtonText>
+                </Button>
+                <Button
+                  label={
+                    loading
+                      ? l`Cancel loading new posts`
+                      : l`Load new posts without moving your place`
+                  }
+                  size="small"
+                  color="secondary"
+                  disabled={navigationRuns > 0 && !loading}
+                  onPress={() => navigateFromPanel(onLatest)}>
+                  <ButtonText>
+                    {loading ? (
+                      <Trans>Cancel loading new posts</Trans>
+                    ) : (
+                      <Trans>Load new posts</Trans>
+                    )}
+                  </ButtonText>
+                </Button>
+                {onGoToLatest && (
                   <Button
                     label={l`Go to latest posts`}
-                    size="large"
+                    size="small"
                     color="secondary"
                     disabled={busy || !!loading}
                     onPress={() =>
@@ -1564,79 +1731,94 @@ export function ReadingToolbar({
                       <Trans>Go to latest posts</Trans>
                     </ButtonText>
                   </Button>
+                )}
+                {canReturn && (
+                  <Button
+                    label={l`Return to my place`}
+                    size="small"
+                    color="primary"
+                    disabled={busy}
+                    onPress={() => navigateFromPanel(onReturn)}>
+                    <ButtonText>
+                      <Trans>Return to my place</Trans>
+                    </ButtonText>
+                  </Button>
+                )}
+                {!csrf ? (
+                  <Button
+                    label={l`Connect private sync`}
+                    size="small"
+                    color="secondary"
+                    disabled={busy}
+                    onPress={() => void run(connect)}>
+                    <ButtonText>
+                      <Trans>Connect private sync</Trans>
+                    </ButtonText>
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      label={l`Save my place`}
+                      size="small"
+                      color="secondary"
+                      disabled={busy}
+                      onPress={() => void run(() => save())}>
+                      <ButtonText>
+                        <Trans>Save my place</Trans>
+                      </ButtonText>
+                    </Button>
+                    <Button
+                      label={l`Check other device`}
+                      size="small"
+                      color="secondary"
+                      disabled={busy}
+                      onPress={() => void run(checkSavedPlaces)}>
+                      <ButtonText>
+                        <Trans>Check other device</Trans>
+                      </ButtonText>
+                    </Button>
+                  </>
+                )}
+              </View>
+              {hasNew && (
+                <View role="status" testID="skyanchor-new">
+                  <Text style={a.text_sm}>
+                    <Trans>New posts above.</Trans>
+                  </Text>
                 </View>
               )}
-              <Text testID="skyanchor-source-state" role="status">
-                {localSaveError ? (
-                  <Trans>
-                    Your visible place is not saved locally or confirmed shared.
-                    Keep this tab open and retry saving; do not replace it with
-                    an older device's place.
-                  </Trans>
-                ) : restoredLocal ? (
-                  <Trans>
-                    Restored saved place is local only. Latest shared is
-                    unchanged. Scrolling, Return, and reopening do not share it.
-                    Choose Save my place or Keep mine explicitly, or Resume
-                    other device to return to latest shared.
-                  </Trans>
-                ) : !csrf ? (
-                  <Trans>
-                    Saved only on this device. Connect to check the shared
-                    place.
-                  </Trans>
-                ) : other?.state ? (
-                  <Trans>
-                    New scrolling is saved only on this device until you Resume
-                    or Keep mine. Choose Keep mine only on the browser whose
-                    current place you want to share.
-                  </Trans>
-                ) : other ? (
-                  <Trans>
-                    There is no shared place to resume. Your local place stays
-                    saved only on this device. Save my place or Keep mine
-                    explicitly shares this view.
-                  </Trans>
-                ) : attention ? (
-                  <Trans>
-                    Your current local place is not confirmed shared. Automatic
-                    saving needs attention; resolve the error and Check other
-                    device or reconnect.
-                  </Trans>
-                ) : checking ? (
-                  <Trans>
-                    Checking the shared place. Local scrolling is pending until
-                    this check completes.
-                  </Trans>
-                ) : sharedPlace && !sharedPlace.state && !userMoved.current ? (
-                  <Trans>
-                    There is no shared place to resume. Your local place is
-                    unchanged. Save my place explicitly shares this view; a
-                    deleted shared place stays cleared until an explicit save.
-                  </Trans>
-                ) : unsaved ? (
-                  <Trans>
-                    Your current local place is not confirmed shared. Keep this
-                    browser open for automatic saving; wait for confirmation
-                    before resuming elsewhere.
-                  </Trans>
-                ) : sharedPlace?.state &&
-                  lastCaptured.current === JSON.stringify(sharedPlace.state) ? (
-                  <Trans>
-                    Current local place confirmed shared. Further scrolling
-                    saves automatically while this browser is active. Fetched
-                    posts are not marked read.
-                  </Trans>
-                ) : (
-                  <Trans>
-                    No current local place has been confirmed shared for this
-                    feed.
-                  </Trans>
-                )}
-              </Text>
+              {!!loading && <Text role="status">{loading}</Text>}
+              {notice && (
+                <Text role="status" testID="skyanchor-fallback">
+                  {notice}
+                </Text>
+              )}
+              {status && status !== result?.message && (
+                <Text role="status" style={a.text_xs}>
+                  {status}
+                </Text>
+              )}
+              {result && (
+                <Text
+                  role={result.error ? 'alert' : 'status'}
+                  style={a.text_sm}>
+                  {result.message}
+                </Text>
+              )}
+              {restoring && (
+                <Button
+                  label={l`Cancel Resume`}
+                  size="small"
+                  color="secondary"
+                  onPress={() => resumeController.current?.abort()}>
+                  <ButtonText>
+                    <Trans>Cancel Resume</Trans>
+                  </ButtonText>
+                </Button>
+              )}
               {!!csrf && (
-                <View style={a.gap_sm}>
-                  <Text style={a.font_bold}>
+                <View style={a.gap_xs}>
+                  <Text style={[a.text_xs, a.font_bold]}>
                     <Trans>Source of saved place</Trans>
                   </Text>
                   <Select.Root
@@ -1648,9 +1830,9 @@ export function ReadingToolbar({
                         <Button
                           {...props}
                           label={l`Source of saved place`}
-                          size="large"
+                          size="small"
                           color="secondary"
-                          style={[a.w_full, {minHeight: 44}]}>
+                          style={[a.w_full, {minHeight: 36}]}>
                           <Select.ValueText style={{flexShrink: 1}} />
                           <Select.Icon />
                         </Button>
@@ -1689,12 +1871,6 @@ export function ReadingToolbar({
                       )}
                     />
                   </Select.Root>
-                  <Text>
-                    <Trans>
-                      Times show server-confirmed saves, not post age or last
-                      device use. Saved recently can point to an older post.
-                    </Trans>
-                  </Text>
                   {source !== 'shared' && (
                     <>
                       {historyLoading ? (
@@ -1711,9 +1887,9 @@ export function ReadingToolbar({
                               <Button
                                 {...props}
                                 label={l`Saved place`}
-                                size="large"
+                                size="small"
                                 color="secondary"
-                                style={[a.w_full, {minHeight: 44}]}>
+                                style={[a.w_full, {minHeight: 36}]}>
                                 <Select.ValueText style={{flexShrink: 1}} />
                                 <Select.Icon />
                               </Button>
@@ -1745,10 +1921,7 @@ export function ReadingToolbar({
                         </Select.Root>
                       ) : (
                         <Text role="status">
-                          <Trans>
-                            No saved places are available for this browser in
-                            this feed. Check saved places to refresh.
-                          </Trans>
+                          <Trans>No saved places for this browser.</Trans>
                         </Text>
                       )}
                       {!!saves.length &&
@@ -1757,14 +1930,13 @@ export function ReadingToolbar({
                         ) && (
                           <Text role="alert">
                             <Trans>
-                              The selected save expired. Choose an available
-                              saved place.
+                              Selected save expired. Choose another.
                             </Trans>
                           </Text>
                         )}
                       <Button
                         label={l`Resume saved place`}
-                        size="large"
+                        size="small"
                         color="primary"
                         disabled={
                           busy ||
@@ -1787,297 +1959,114 @@ export function ReadingToolbar({
                       </Button>
                     </>
                   )}
-                  <Button
-                    label={l`Check saved places`}
-                    size="large"
-                    color="secondary"
-                    disabled={busy}
-                    onPress={() => void run(checkSavedPlaces)}>
-                    <ButtonText>
-                      <Trans>Check saved places</Trans>
-                    </ButtonText>
-                  </Button>
-                  <TextField.LabelText>
-                    <Trans>Name this browser profile</Trans>
-                  </TextField.LabelText>
-                  <TextField.Root>
-                    <TextField.Input
-                      label={l`Name this browser profile`}
-                      value={deviceName}
-                      onChangeText={setDeviceName}
-                      editable={!busy}
-                      maxLength={128}
-                      autoComplete="off"
-                    />
-                  </TextField.Root>
-                  <Button
-                    label={l`Save browser name`}
-                    size="large"
-                    color="secondary"
-                    disabled={busy || !deviceName.trim()}
-                    onPress={() => void run(renameBrowser)}>
-                    <ButtonText>
-                      <Trans>Save browser name</Trans>
-                    </ButtonText>
-                  </Button>
-                  <Text>
-                    <Trans>
-                      Names are private to this account. A browser profile is
-                      not a physical machine; websites cannot read your computer
-                      name. Different profiles or installed apps may have
-                      different IDs.
-                    </Trans>
-                  </Text>
-                </View>
-              )}
-              {sharedPlace && (
-                <Text emoji testID="skyanchor-shared-save">
-                  {sharedPlace.state && sharedPlace.updated
-                    ? l`Shared checkpoint last saved` +
-                      ': ' +
-                      formatDateTime(i18n, sharedPlace.updated, {
-                        dateStyle: 'medium',
-                        timeStyle: 'medium',
-                      }) +
-                      '. ' +
-                      (devices.find(item => item.device === sharedPlace.device)
-                        ?.label ??
-                        defaultDeviceName(sharedPlace.device ?? '')) +
-                      ' [' +
-                      sharedPlace.device?.slice(0, 4) +
-                      ']' +
-                      ' - ' +
-                      (sharedPlace.device === device.current
-                        ? l`This browser`
-                        : l`Another browser`)
-                    : l`No server-confirmed save time is available for this feed.`}
-                </Text>
-              )}
-              {verifiedAt && (
-                <Text testID="skyanchor-last-verified">
-                  {l`Shared place last checked` +
-                    ': ' +
-                    formatDateTime(i18n, verifiedAt, {
-                      dateStyle: 'medium',
-                      timeStyle: 'medium',
-                    }) +
-                    '. ' +
-                    l`A browser label does not prove that its current view matches. If the source's recent view is not confirmed shared, it is not available here yet.`}
-                </Text>
-              )}
-              <Text testID="skyanchor-connection-status" style={a.font_bold}>
-                {localSaveError
-                  ? l`On-device save needs attention`
-                  : connectionLabel}
-              </Text>
-              <Text>
-                <Trans>Account</Trans>: @{account.handle}.{' '}
-                <Trans>
-                  This browser has its own local place and sync consent.
-                </Trans>
-              </Text>
-              <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-                <Button
-                  label={l`Refresh`}
-                  size="large"
-                  color="secondary"
-                  disabled={busy}
-                  onPress={() => navigateFromPanel(onRefresh)}>
-                  <ButtonText>
-                    <Trans>Refresh</Trans>
-                  </ButtonText>
-                </Button>
-                <Button
-                  label={
-                    loading
-                      ? l`Cancel loading new posts`
-                      : l`Load new posts without moving your place`
-                  }
-                  size="large"
-                  color="secondary"
-                  disabled={busy && !loading}
-                  onPress={() => navigateFromPanel(onLatest)}>
-                  <ButtonText>
-                    {loading ? (
-                      <Trans>Cancel loading new posts</Trans>
-                    ) : (
-                      <Trans>Load new posts</Trans>
-                    )}
-                  </ButtonText>
-                </Button>
-                {canReturn && (
-                  <Button
-                    label={l`Return to my place`}
-                    size="large"
-                    color="primary"
-                    disabled={busy}
-                    onPress={() => navigateFromPanel(onReturn)}>
-                    <ButtonText>
-                      <Trans>Return to my place</Trans>
-                    </ButtonText>
-                  </Button>
-                )}
-                {!csrf ? (
-                  <Button
-                    label={l`Connect private sync`}
-                    size="large"
-                    color="secondary"
-                    disabled={busy}
-                    onPress={() => void run(connect)}>
-                    <ButtonText>
-                      <Trans>Connect private sync</Trans>
-                    </ButtonText>
-                  </Button>
-                ) : (
-                  <>
+                  <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+                    <View style={a.flex_1}>
+                      <TextField.Root>
+                        <TextField.Input
+                          label={l`Name this browser profile`}
+                          placeholder={l`Name this browser profile`}
+                          value={deviceName}
+                          onChangeText={setDeviceName}
+                          editable={!busy}
+                          maxLength={128}
+                          autoComplete="off"
+                        />
+                      </TextField.Root>
+                    </View>
                     <Button
-                      label={l`Save my place`}
-                      size="large"
+                      label={l`Save browser name`}
+                      size="small"
                       color="secondary"
-                      disabled={busy}
-                      onPress={() => void run(() => save())}>
+                      disabled={busy || !deviceName.trim()}
+                      onPress={() => void run(renameBrowser)}>
                       <ButtonText>
-                        <Trans>Save my place</Trans>
+                        <Trans>Save name</Trans>
                       </ButtonText>
                     </Button>
+                  </View>
+                  <View style={[a.flex_row, a.flex_wrap, a.gap_xs]}>
                     <Button
-                      label={l`Check other device`}
-                      size="large"
+                      label={l`Check saved places`}
+                      size="small"
                       color="secondary"
                       disabled={busy}
                       onPress={() => void run(checkSavedPlaces)}>
                       <ButtonText>
-                        <Trans>Check other device</Trans>
+                        <Trans>Check saved places</Trans>
                       </ButtonText>
                     </Button>
-                  </>
-                )}
-              </View>
-              <Text>
-                <Trans>
-                  Loading new posts keeps your place. Scroll up to read them.
-                </Trans>
-              </Text>
-              <Text>
-                <Trans>
-                  On the source device, wait for the confirmed-shared caption
-                  after scrolling, or use Save my place and wait for
-                  confirmation. In this browser, open the same feed, Connect,
-                  then Resume other device. Following and each profile tab keep
-                  separate places.
-                </Trans>
-              </Text>
-              <Text>
-                <Trans>
-                  Dot legend: red means an error, reading notice, or
-                  other-device decision; open this panel for the reason. Blue
-                  means loading, not yet synced, new posts above, or Return
-                  available, in that order. Errors and notices take priority
-                  over other-device offers. No dot only means none of these
-                  applies: it does not prove a connection or a confirmed save.
-                </Trans>
-              </Text>
-              {hasNew && (
-                <View role="status" testID="skyanchor-new">
-                  <Text>
-                    <Trans>
-                      New posts above. Your reading window has not moved.
-                    </Trans>
-                  </Text>
-                </View>
-              )}
-              {!!loading && <Text role="status">{loading}</Text>}
-              {notice && (
-                <Text role="status" testID="skyanchor-fallback">
-                  {notice}
-                </Text>
-              )}
-              {status && status !== result?.message && (
-                <Text role="status">{status}</Text>
-              )}
-              {result && (
-                <Text role={result.error ? 'alert' : 'status'}>
-                  {result.message}
-                </Text>
-              )}
-              {restoring && (
-                <Button
-                  label={l`Cancel Resume`}
-                  size="large"
-                  color="secondary"
-                  onPress={() => resumeController.current?.abort()}>
-                  <ButtonText>
-                    <Trans>Cancel Resume</Trans>
-                  </ButtonText>
-                </Button>
-              )}
-              {csrf && (
-                <View style={a.gap_sm}>
-                  <Button
-                    label={l`Reconnect private sync`}
-                    size="large"
-                    color="secondary"
-                    disabled={busy}
-                    onPress={() => void run(renew)}>
-                    <ButtonText>
-                      <Trans>Reconnect private sync</Trans>
-                    </ButtonText>
-                  </Button>
-                  <Button
-                    label={l`Delete cloud progress and disconnect`}
-                    size="large"
-                    color="negative"
-                    disabled={busy}
-                    onPress={() =>
-                      void run(async () => {
-                        automatic.current = false
-                        pending.current = false
-                        const current = await request('place', {
-                          method: 'DELETE',
-                          body: JSON.stringify({revision: revision.current}),
-                        })
-                        acceptRevision(current.revision)
-                        localStorage.removeItem(
-                          readingStorageKey(SHARING_PREFIX, account.did, feed),
-                        )
-                        const started = generation.current
-                        const response = await syncSessionRequest(
-                          {
+                    <Button
+                      label={l`Reconnect private sync`}
+                      size="small"
+                      color="secondary"
+                      disabled={busy}
+                      onPress={() => void run(renew)}>
+                      <ButtonText>
+                        <Trans>Reconnect</Trans>
+                      </ButtonText>
+                    </Button>
+                    <Button
+                      label={l`Delete cloud progress and disconnect`}
+                      size="small"
+                      color="negative"
+                      disabled={busy}
+                      onPress={() =>
+                        void run(async () => {
+                          automatic.current = false
+                          pending.current = false
+                          const current = await request('place', {
                             method: 'DELETE',
-                            headers: {'x-skyanchor-csrf': session.current.csrf},
-                          },
-                          () => started === generation.current,
-                        )
-                        if (started !== generation.current)
-                          throw new Error(
-                            l`Account changed; sync response discarded.`,
+                            body: JSON.stringify({revision: revision.current}),
+                          })
+                          acceptRevision(current.revision)
+                          localStorage.removeItem(
+                            readingStorageKey(
+                              SHARING_PREFIX,
+                              account.did,
+                              feed,
+                            ),
                           )
-                        if (!response.ok)
-                          throw new Error(
-                            l`Private sync sign-out could not be confirmed.`,
+                          const started = generation.current
+                          const response = await syncSessionRequest(
+                            {
+                              method: 'DELETE',
+                              headers: {
+                                'x-skyanchor-csrf': session.current.csrf,
+                              },
+                            },
+                            () => started === generation.current,
                           )
-                        session.current = {csrf: '', expires: 0}
-                        setSyncSession(account.did, session.current)
-                        localStorage.removeItem(
-                          'skyanchor:sync-enabled:' + account.did,
-                        )
-                        reconnecting.current = false
-                        setCsrf('')
-                        setOther(undefined)
-                        setDevices([])
-                        setSaves([])
-                        setSelectedSave('')
-                        setSource('shared')
-                        setDeviceName('')
-                        setStatus(
-                          l`Cloud progress deleted and sync disconnected. Your local reading place is unchanged.`,
-                        )
-                      })
-                    }>
-                    <ButtonText>
-                      <Trans>Delete cloud progress and disconnect</Trans>
-                    </ButtonText>
-                  </Button>
+                          if (started !== generation.current)
+                            throw new Error(
+                              l`Account changed; sync response discarded.`,
+                            )
+                          if (!response.ok)
+                            throw new Error(
+                              l`Private sync sign-out could not be confirmed.`,
+                            )
+                          session.current = {csrf: '', expires: 0}
+                          setSyncSession(account.did, session.current)
+                          localStorage.removeItem(
+                            'skyanchor:sync-enabled:' + account.did,
+                          )
+                          reconnecting.current = false
+                          setCsrf('')
+                          setOther(undefined)
+                          setDevices([])
+                          setSaves([])
+                          setSelectedSave('')
+                          setSource('shared')
+                          setDeviceName('')
+                          setStatus(
+                            l`Cloud progress deleted and sync disconnected. Your local reading place is unchanged.`,
+                          )
+                        })
+                      }>
+                      <ButtonText>
+                        <Trans>Delete cloud & disconnect</Trans>
+                      </ButtonText>
+                    </Button>
+                  </View>
                 </View>
               )}
               {other && (

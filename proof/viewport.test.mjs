@@ -229,6 +229,16 @@ function readingFixture({
               error() {},
             },
           }
+        if (name === './update')
+          return {
+            isUpdateSaveRequest: value =>
+              !!value &&
+              typeof value === 'object' &&
+              'saves' in value &&
+              Array.isArray(value.saves) &&
+              'signal' in value &&
+              value.signal instanceof AbortSignal,
+          }
         assert.equal(name, './domain')
         return {
           chooseAnchor: place => ({key: place.anchor, fallback: false}),

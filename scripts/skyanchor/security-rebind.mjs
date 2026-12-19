@@ -6,7 +6,7 @@ import {verifyZodFiles} from './zod-fixture.mjs'
 
 verifyZodFiles(path.resolve('node_modules', 'zod'), 'patched')
 const reviewedLock =
-  '24ae25d43e0e31c80ee7fa393d888a20699fc65745629eb86b0a099d28508ef3'
+  'db4af0173bc711977aeb43390219ab5dbd140bbff8999d41b31dcb8d72c12cb1'
 if (textHash('pnpm-lock.yaml') !== reviewedLock)
   throw new Error(
     'Frozen public supplier lock changed; separate security review required',

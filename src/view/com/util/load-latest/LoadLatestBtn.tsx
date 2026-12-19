@@ -13,6 +13,7 @@ import {atoms as a, useLayoutBreakpoints, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {ArrowTop_Stroke2_Corner0_Rounded as ArrowIcon} from '#/components/icons/Arrow'
 import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
+import {Loader} from '#/components/Loader'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
@@ -37,6 +38,7 @@ export function LoadLatestBtn({
   })
   const insets = useSafeAreaInsets()
   const t = useTheme()
+  const Icon = status ? Loader : ArrowIcon
   const {
     state: hovered,
     onIn: onHoverIn,
@@ -95,12 +97,13 @@ export function LoadLatestBtn({
         onPress={onPress}
         hitSlop={HITSLOP_20}
         accessibilityLabel={label}
+        aria-busy={!!status}
         accessibilityHint=""
         targetScale={0.9}
         onPointerEnter={onHoverIn}
         onPointerLeave={onHoverOut}>
         <SubtleHover hover={hovered} style={[a.rounded_full]} />
-        <ArrowIcon
+        <Icon
           size="md"
           style={[
             a.z_10,
