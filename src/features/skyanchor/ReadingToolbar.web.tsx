@@ -483,8 +483,18 @@ export function ReadingToolbar({
         )
         return current
       }
+      const sameBrowserLocal =
+        typeof device !== 'undefined' &&
+        current.device === device.current &&
+        !!place &&
+        !!current.state
       // Revision and last-writer identity are CAS metadata, not viewport evidence.
-      if (!matches && !pendingMovement && !initialShare.current) {
+      if (
+        !matches &&
+        !pendingMovement &&
+        !sameBrowserLocal &&
+        !initialShare.current
+      ) {
         setOther(current)
         setAttention(false)
         setStatus(
@@ -503,7 +513,7 @@ export function ReadingToolbar({
             current.revision,
             current.state,
           )
-        if (pendingMovement) {
+        if (pendingMovement || (sameBrowserLocal && !matches)) {
           userMoved.current = true
           pendingPlace.current = place
         }
