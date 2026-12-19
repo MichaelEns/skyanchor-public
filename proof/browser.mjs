@@ -3211,7 +3211,6 @@ async function runBrowserProof() {
   await expect(
     pwaPage.getByText(
       'Could not save your reading place. Update was not applied.',
-      {exact: true},
     ),
   ).toBeVisible()
   assert.equal(

@@ -237,7 +237,9 @@ export async function verifyProfileLatest({
       )
       await expect(
         current.getByTestId('skyanchor-reading-button'),
-      ).toHaveAccessibleName(/Could not connect all newer history/)
+      ).toHaveAccessibleName(
+        /The service did not return continuous history connecting to this saved window/,
+      )
       assert.deepEqual(
         await bytes(),
         baseline,

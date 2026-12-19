@@ -21,12 +21,19 @@ export {type ToastType} from '#/components/Toast/types'
  * component tree.
  */
 export function ToastOutlet() {
+  /** Keep feedback above the fixed feed, compose and navigation controls. */
+  const offset = {
+    top: a.p_xl.padding,
+    left: a.p_xl.padding,
+    right: a.p_xl.padding,
+    bottom: 'calc(var(--skyanchor-viewport-bottom, 0px) + 96px)',
+  }
   return (
     <Toaster
       position="bottom-left"
       gap={a.gap_sm.gap}
-      offset={a.p_xl.padding}
-      mobileOffset={a.p_xl.padding}
+      offset={offset}
+      mobileOffset={offset}
     />
   )
 }

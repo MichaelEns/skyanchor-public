@@ -17,6 +17,7 @@ import {
   readSnapshot,
   recordReadingCapture,
 } from './domain'
+import {isUpdateSaveRequest} from './update'
 
 const departures = new Map<string, {place: ReadingPlace; epoch: number}>()
 
@@ -132,6 +133,14 @@ export function useReadingPlace({
   }, [did, feed, enabled])
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
+  useEffect(() => {
+    setNotice('')
+  }, [did, feed])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 30_000)
+    return () => clearTimeout(timer)
+  }, [notice])
   const latest = useRef({keys, save, headerOffset, enabled, onJump, onRead})
   latest.current = {keys, save, headerOffset, enabled, onJump, onRead}
   const keySignature = keys.join('\n')
@@ -231,6 +240,86 @@ export function useReadingPlace({
         : desired.current
   }
 
+  function saveBeforeUpdate(signal: AbortSignal): Promise<void> {
+    const active = lifetime.current
+    return new Promise((resolve, reject) => {
+      let frame = 0
+      const finish = (error?: Error) => {
+        clearTimeout(timeout)
+        cancelAnimationFrame(frame)
+        signal.removeEventListener('abort', cancel)
+        if (error) reject(error)
+        else resolve()
+      }
+      const cancel = () =>
+        finish(new Error(l`Update cancelled. Your saved places were kept.`))
+      const timeout = setTimeout(
+        () =>
+          finish(
+            new Error(
+              l`Your reading place is still being restored. Wait for the feed to settle, then retry the update.`,
+            ),
+          ),
+        5000,
+      )
+      const settle = () => {
+        if (
+          signal.aborted ||
+          lifetime.current !== active ||
+          !active.alive ||
+          !latest.current.enabled ||
+          (did && active.epoch !== readingEpoch(did)) ||
+          leaving.current
+        ) {
+          cancel()
+          return
+        }
+        if (
+          pendingTarget.current ||
+          switching.current ||
+          correcting.current ||
+          isElastic()
+        ) {
+          frame = requestAnimationFrame(settle)
+          return
+        }
+        try {
+          const place = snapshot()
+          if (place) {
+            const saved = savePlace(place, false, false)
+            if (!saved)
+              throw new Error(l`Local reading-place storage is unavailable.`)
+          } else {
+            const viewportBottom = window.visualViewport
+              ? window.visualViewport.offsetTop + window.visualViewport.height
+              : window.innerHeight
+            const visible = getNodes().some(node => {
+              const rect = node.getBoundingClientRect()
+              return (
+                rect.bottom > visibleHeaderBottom() + 1 &&
+                rect.top < viewportBottom
+              )
+            })
+            if (visible || localSaveFailed.current)
+              throw new Error(
+                l`No visible reading place is ready to save. Close Reading place and wait for the feed, then retry the update.`,
+              )
+            if (did) readSnapshot(localStorage, did, feed)
+          }
+          finish()
+        } catch (error) {
+          finish(
+            error instanceof Error
+              ? error
+              : new Error(l`Local reading-place storage is unavailable.`),
+          )
+        }
+      }
+      signal.addEventListener('abort', cancel, {once: true})
+      settle()
+    })
+  }
+
   function savePlace(
     place: ReadingPlace,
     intentional = false,
@@ -245,7 +334,10 @@ export function useReadingPlace({
       desired.current = place
       localSaveFailed.current = false
       setSaveError('')
-      if (changed && intentional && reading) latest.current.onRead?.()
+      if (changed && intentional && reading) {
+        setNotice('')
+        latest.current.onRead?.()
+      }
       if (changed)
         window.dispatchEvent(
           new CustomEvent('skyanchor-place', {
@@ -273,12 +365,12 @@ export function useReadingPlace({
     return place
   }
 
-  function correct() {
+  function correct(ignoreElastic = false, allowFollowUp = true) {
     if (
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      isElastic()
+      (ignoreElastic !== true && isElastic())
     )
       return
     if (Date.now() < panningUntil.current) return
@@ -313,11 +405,30 @@ export function useReadingPlace({
     if (Math.abs(delta) > READING_POSITION_TOLERANCE) {
       clearScrollIntent()
       correcting.current = true
+      const beforeY = window.scrollY
       window.scrollBy({top: delta, behavior: 'instant'})
       correctedScrollY.current = window.scrollY
+      const moved = Math.abs(window.scrollY - beforeY) > 0.5
       cancelAnimationFrame(correctionFrame.current)
       correctionFrame.current = requestAnimationFrame(() => {
         correcting.current = false
+        if (
+          allowFollowUp &&
+          moved &&
+          exactTarget.current &&
+          !switching.current &&
+          !leaving.current &&
+          !suspended.current &&
+          scrollContact.current === undefined &&
+          Date.now() >= userScrollUntil.current
+        ) {
+          const remaining = correct(false, false)
+          if (
+            remaining !== undefined &&
+            Math.abs(remaining) <= READING_POSITION_TOLERANCE
+          )
+            exactTarget.current = false
+        }
       })
     }
     return delta
@@ -333,6 +444,7 @@ export function useReadingPlace({
     lifetime.current.alive = true
     const departure = !activated.current ? departures.get(entry) : undefined
     activated.current = true
+    let restoredDeparture = false
     if (departure) {
       departures.delete(entry)
       if (departure.epoch === readingEpoch(did)) {
@@ -340,8 +452,9 @@ export function useReadingPlace({
         desired.current = departure.place
         exactTarget.current = true
         initialized.current = true
-        capturePaused.current = false
+        capturePaused.current = true
         panningUntil.current = 0
+        restoredDeparture = true
       }
     }
     if (!initialized.current) {
@@ -353,7 +466,25 @@ export function useReadingPlace({
       }
       initialized.current = true
     }
-    correct()
+    const delta = correct(restoredDeparture)
+    if (restoredDeparture) {
+      if (delta !== undefined) {
+        capturePaused.current = false
+      } else {
+        cancelAnimationFrame(correctionFrame.current)
+        correctionFrame.current = requestAnimationFrame(() => {
+          if (
+            !leaving.current &&
+            !suspended.current &&
+            scrollContact.current === undefined &&
+            Date.now() >= userScrollUntil.current
+          ) {
+            correct(true)
+          }
+          capturePaused.current = false
+        })
+      }
+    }
   }, [enabled, did, feed, entry, headerOffset, keySignature])
 
   useEffect(() => {
@@ -377,7 +508,12 @@ export function useReadingPlace({
         leaving.current
       )
         return
-      if (window.scrollY === correctedScrollY.current) return
+      if (
+        correctedScrollY.current !== undefined &&
+        Math.abs(window.scrollY - correctedScrollY.current) <=
+          READING_POSITION_TOLERANCE
+      )
+        return
       // Explicit placement owns layout scrolls; its input handlers cancel it.
       if (switching.current) return
       if (correcting.current) {
@@ -443,8 +579,8 @@ export function useReadingPlace({
       // Flush real pending reading locally, without granting sharing intent.
       capture()
     }
-    const observer = new ResizeObserver(correct)
-    const mutations = new MutationObserver(correct)
+    const observer = new ResizeObserver(() => correct())
+    const mutations = new MutationObserver(() => correct())
     getNodes().forEach(node => observer.observe(node))
     const root = getNodes()[0]?.closest('[data-skyanchor-feed]')
     if (root) {
@@ -459,14 +595,18 @@ export function useReadingPlace({
     const onPanStart = (event?: TouchEvent) => {
       if (
         event?.target instanceof HTMLElement &&
-        !getRoot()?.contains(event.target) &&
-        event.target.closest(
-          'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
-        )
+        !getRoot()?.contains(event.target)
       ) {
-        clearScrollIntent()
-        rememberJumpStart()
-        return
+        if (event.target.closest('[data-testid="skyanchor-pwa"]')) return
+        if (
+          event.target.closest(
+            'input, textarea, select, button, a, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]',
+          )
+        ) {
+          clearScrollIntent()
+          rememberJumpStart()
+          return
+        }
       }
       rememberJumpStart()
       departures.delete(entry)
@@ -639,9 +779,13 @@ export function useReadingPlace({
     window.addEventListener('focus', onForeground, true)
     window.addEventListener('pageshow', onForeground, true)
     const saveNow = (event: Event) => {
-      const place = capture()
       const detail: unknown =
         event instanceof CustomEvent ? event.detail : undefined
+      if (isUpdateSaveRequest(detail)) {
+        detail.saves.push(saveBeforeUpdate(detail.signal))
+        return
+      }
+      const place = capture()
       if (
         initialized.current &&
         !place &&
@@ -685,7 +829,10 @@ export function useReadingPlace({
         return
       if (!desired.current || !lifetime.current.alive) return
       cancelIntent()
-      if (correct() !== undefined) detail.handled = true
+      if (correct(true) !== undefined) {
+        capturePaused.current = false
+        detail.handled = true
+      }
     }
     window.addEventListener('skyanchor-restore-navigation', onRestoreEntry)
     const onHidden = () => {
@@ -693,7 +840,7 @@ export function useReadingPlace({
       else onForeground()
     }
     document.addEventListener('visibilitychange', onHidden, true)
-    void document.fonts.ready.then(correct)
+    void document.fonts.ready.then(() => correct())
     return () => {
       observer.disconnect()
       mutations.disconnect()
