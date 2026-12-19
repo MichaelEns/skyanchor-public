@@ -422,13 +422,14 @@ export function useReadingPlace({
           scrollContact.current === undefined &&
           Date.now() >= userScrollUntil.current
         ) {
-          const remaining = correct(false, false)
+          const remaining = correct(ignoreElastic, false)
           if (
             remaining !== undefined &&
             Math.abs(remaining) <= READING_POSITION_TOLERANCE
           )
             exactTarget.current = false
         }
+        if (ignoreElastic && !correcting.current) capturePaused.current = false
       })
     }
     return delta
@@ -442,20 +443,29 @@ export function useReadingPlace({
     }
     if (!did || !keys.length) return
     lifetime.current.alive = true
-    const departure = !activated.current ? departures.get(entry) : undefined
+    const wasActivated = activated.current
+    const departure = !wasActivated ? departures.get(entry) : undefined
     activated.current = true
-    let restoredDeparture = false
+    if (document.visibilityState !== 'hidden') {
+      suspended.current = false
+    }
+    leaving.current = false
+    let restoringFocus = false
     if (departure) {
       departures.delete(entry)
       if (departure.epoch === readingEpoch(did)) {
-        leaving.current = false
         desired.current = departure.place
         exactTarget.current = true
         initialized.current = true
         capturePaused.current = true
         panningUntil.current = 0
-        restoredDeparture = true
+        restoringFocus = true
       }
+    } else if (!wasActivated && initialized.current && desired.current) {
+      exactTarget.current = true
+      capturePaused.current = true
+      panningUntil.current = 0
+      restoringFocus = true
     }
     if (!initialized.current) {
       try {
@@ -466,8 +476,8 @@ export function useReadingPlace({
       }
       initialized.current = true
     }
-    const delta = correct(restoredDeparture)
-    if (restoredDeparture) {
+    const delta = correct(restoringFocus)
+    if (restoringFocus) {
       if (delta !== undefined) {
         capturePaused.current = false
       } else {
@@ -516,13 +526,14 @@ export function useReadingPlace({
         return
       // Explicit placement owns layout scrolls; its input handlers cancel it.
       if (switching.current) return
+      const intentional =
+        scrollContact.current !== undefined ||
+        Date.now() < userScrollUntil.current
+      if (capturePaused.current && !intentional) return
       if (correcting.current) {
         cancelAnimationFrame(correctionFrame.current)
         correcting.current = false
       }
-      const intentional =
-        scrollContact.current !== undefined ||
-        Date.now() < userScrollUntil.current
       const reading = intentional && readingInput.current
       const start =
         jumpStart.current ??
@@ -616,6 +627,7 @@ export function useReadingPlace({
       touchStartY.current = window.scrollY
       continueScrollIntent()
       leaving.current = false
+      capturePaused.current = false
       pendingTarget.current?.cancel()
       panningUntil.current = Infinity
     }
@@ -646,6 +658,7 @@ export function useReadingPlace({
       continueScrollIntent()
       readingInput.current = true
       leaving.current = false
+      capturePaused.current = false
       pendingTarget.current?.cancel()
       panningUntil.current = Date.now() + 150
     }
