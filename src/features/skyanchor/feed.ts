@@ -267,11 +267,18 @@ function compactOtherReadingCaches(did: string, currentKey: string) {
     typeof localStorage.key !== 'function'
   )
     return false
-  let freed = false
   const prefix = STORAGE_PREFIX + did
+  const followingKey = readingStorageKey(STORAGE_PREFIX, did, 'following')
+  const keys: string[] = []
   for (let index = 0; index < localStorage.length; index++) {
     const key = localStorage.key(index)
     if (!key || key === currentKey || !key.startsWith(prefix)) continue
+    keys.push(key)
+  }
+  // Compact profile caches before touching Following.
+  keys.sort((a, b) => (a === followingKey ? 1 : b === followingKey ? -1 : 0))
+  let freed = false
+  for (const key of keys) {
     try {
       const raw = localStorage.getItem(key)
       if (!raw || raw.length < 16_384) continue
@@ -282,11 +289,11 @@ function compactOtherReadingCaches(did: string, currentKey: string) {
       if (
         !parsed?.place?.anchor ||
         !Array.isArray(parsed.feed) ||
-        parsed.feed.length <= 1
+        parsed.feed.length <= 5
       )
         continue
       const contextUri = parsed.place.anchor.split('|context:')[1]
-      const anchorItem = parsed.feed.find(
+      const anchorIndex = parsed.feed.findIndex(
         item =>
           item &&
           typeof item === 'object' &&
@@ -296,9 +303,12 @@ function compactOtherReadingCaches(did: string, currentKey: string) {
           'uri' in item.post &&
           item.post.uri === contextUri,
       )
+      if (anchorIndex === -1) continue
+      const start = Math.max(0, anchorIndex - 2)
+      const end = Math.min(parsed.feed.length, start + 5)
       const compacted = JSON.stringify({
         place: parsed.place,
-        feed: anchorItem ? [anchorItem] : parsed.feed.slice(0, 1),
+        feed: parsed.feed.slice(start, end),
       })
       if (compacted.length < raw.length) {
         localStorage.setItem(key, compacted)
