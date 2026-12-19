@@ -118,7 +118,13 @@ function InnerApp() {
     async function onLaunch(account?: SessionAccount) {
       try {
         if (account) {
-          if (!(await resumeSession(account))) return
+          if (!(await resumeSession(account))) {
+            if (active) {
+              setFailed({})
+              startupPhase('blocked')
+            }
+            return
+          }
         } else {
           await features.init
         }
@@ -266,14 +272,20 @@ function App() {
   useEffect(() => {
     let active = true
     startupPhase('storage')
-    void Promise.all([initPersistedState(), Geo.resolve(), setupDeviceId]).then(
-      () => {
-        if (active) setIsReady(true)
-      },
-      error => {
-        logger.error('startup: local initialization failed', {message: error})
-      },
-    )
+    void Promise.allSettled([
+      initPersistedState(),
+      Geo.resolve(),
+      setupDeviceId,
+    ]).then(results => {
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          logger.error('startup: local initialization failed', {
+            message: result.reason,
+          })
+        }
+      }
+      if (active) setIsReady(true)
+    })
     return () => {
       active = false
     }

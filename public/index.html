@@ -242,15 +242,32 @@
           window.location.reload()
         })
         const check = () => {
-          if (!blocked && Date.now() - started >= 15000) fallback.hidden = false
+          if (blocked) return
+          const remaining = 15000 - (Date.now() - started)
+          if (remaining <= 0) {
+            fallback.hidden = false
+          } else {
+            clearTimeout(timer)
+            timer = setTimeout(check, remaining)
+          }
         }
-        const arm = () => { timer = setTimeout(check, 15000) }
+        const arm = () => {
+          clearTimeout(timer)
+          timer = setTimeout(check, 15000)
+        }
+        const onError = event => {
+          if (!blocked && event.target && event.target.tagName === 'SCRIPT') {
+            clearTimeout(timer)
+            fallback.hidden = false
+          }
+        }
         const phase = event => {
           if (event.detail === 'ready') {
             clearTimeout(timer)
             fallback.remove()
             window.removeEventListener('skyanchor-startup', phase)
             window.removeEventListener('pageshow', check)
+            window.removeEventListener('error', onError, true)
             document.removeEventListener('visibilitychange', check)
           } else if (event.detail === 'blocked') {
             blocked = true
@@ -265,6 +282,7 @@
         }
         window.addEventListener('skyanchor-startup', phase)
         window.addEventListener('pageshow', check)
+        window.addEventListener('error', onError, true)
         document.addEventListener('visibilitychange', check)
         arm()
       })()

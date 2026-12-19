@@ -365,7 +365,7 @@ export function useReadingPlace({
     return place
   }
 
-  function correct(ignoreElastic = false) {
+  function correct(ignoreElastic = false, allowFollowUp = true) {
     if (
       suspended.current ||
       document.visibilityState === 'hidden' ||
@@ -405,12 +405,16 @@ export function useReadingPlace({
     if (Math.abs(delta) > READING_POSITION_TOLERANCE) {
       clearScrollIntent()
       correcting.current = true
+      const beforeY = window.scrollY
       window.scrollBy({top: delta, behavior: 'instant'})
       correctedScrollY.current = window.scrollY
+      const moved = Math.abs(window.scrollY - beforeY) > 0.5
       cancelAnimationFrame(correctionFrame.current)
       correctionFrame.current = requestAnimationFrame(() => {
         correcting.current = false
         if (
+          allowFollowUp &&
+          moved &&
           exactTarget.current &&
           !switching.current &&
           !leaving.current &&
@@ -418,7 +422,7 @@ export function useReadingPlace({
           scrollContact.current === undefined &&
           Date.now() >= userScrollUntil.current
         ) {
-          const remaining = correct()
+          const remaining = correct(false, false)
           if (
             remaining !== undefined &&
             Math.abs(remaining) <= READING_POSITION_TOLERANCE
