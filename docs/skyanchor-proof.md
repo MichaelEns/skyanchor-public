@@ -254,6 +254,13 @@ normally without Save or Keep mine. A passively moved receiver still requires
 an explicit decision. Owning tests execute both sides of the actual toolbar
 handler; the production continuity proof retains its separate newer-writer,
 historical, failed-save, cold-reopen and exact-viewport contrasts.
+Foreground checks retain that active-source behavior only against the exact
+previously acknowledged revision and cloud state. Same-browser identity alone
+cannot authorize a new save or make a different within-post offset confirmed.
+Owning contrasts include passive same-anchor and different-anchor movement,
+same-writer revision drift, receiving views and subpixel agreement. Profile
+mounts retain their bounded wait when the durable place really matches cloud;
+invalid local storage fails explicitly instead of silently supplying no place.
 Header-control touch exclusion is scoped outside the actual reading-feed root:
 feed cards are links, and swiping them must still authorize deliberate reading.
 The owning regression fails on the overly broad prospective exclusion, and the

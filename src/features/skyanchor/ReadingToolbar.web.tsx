@@ -387,6 +387,7 @@ export function ReadingToolbar({
     // Only the latest check may reopen saving or replace an explicit decision.
     const sequence = ++checkSequence.current
     activeCheck.current = sequence
+    const wasAutomatic = automatic.current
     automatic.current = false
     setChecking(true)
     try {
@@ -415,32 +416,12 @@ export function ReadingToolbar({
       )
       setSharedPlace(current)
       setVerifiedAt(Date.now())
-      const sameBrowserSameAnchor = (candidate: ReadingPlace | undefined) =>
-        typeof device !== 'undefined' &&
-        current.device === device.current &&
-        !!candidate &&
-        !!current.state &&
-        candidate.anchor === current.state.anchor
       let place = live.current.snapshot()
-      let matches =
-        sameReadingPlace(place, current.state) || sameBrowserSameAnchor(place)
-      if (
-        !matches &&
-        current.state &&
-        !historicLocal.current &&
-        typeof readSnapshot === 'function'
-      ) {
-        let savedLocal: ReadingPlace | undefined
-        try {
-          savedLocal = readSnapshot(localStorage, account.did, feed)?.place
-        } catch {
-          savedLocal = undefined
-        }
-        // If localStorage already matches the cloud save, let profile mount/scroll finish settling.
-        if (
-          sameReadingPlace(savedLocal, current.state) ||
-          sameBrowserSameAnchor(savedLocal)
-        ) {
+      let matches = sameReadingPlace(place, current.state)
+      if (!matches && current.state && !historicLocal.current) {
+        const savedLocal = readSnapshot(localStorage, account.did, feed)?.place
+        // A matching durable place may precede the profile's visible settlement.
+        if (sameReadingPlace(savedLocal, current.state)) {
           for (let attempt = 0; attempt < 12 && !matches; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 50))
             if (
@@ -451,9 +432,7 @@ export function ReadingToolbar({
             )
               return
             place = live.current.snapshot()
-            matches =
-              sameReadingPlace(place, current.state) ||
-              sameBrowserSameAnchor(place)
+            matches = sameReadingPlace(place, current.state)
           }
         }
       }
@@ -483,16 +462,18 @@ export function ReadingToolbar({
         )
         return current
       }
-      const sameBrowserLocal =
-        typeof device !== 'undefined' &&
+      const activeSource =
+        wasAutomatic &&
         current.device === device.current &&
         !!place &&
-        !!current.state
+        !!current.state &&
+        current.revision === revision.current &&
+        lastSaved.current === JSON.stringify(current.state)
       // Revision and last-writer identity are CAS metadata, not viewport evidence.
       if (
         !matches &&
         !pendingMovement &&
-        !sameBrowserLocal &&
+        !activeSource &&
         !initialShare.current
       ) {
         setOther(current)
@@ -513,7 +494,7 @@ export function ReadingToolbar({
             current.revision,
             current.state,
           )
-        if (pendingMovement || (sameBrowserLocal && !matches)) {
+        if (pendingMovement) {
           userMoved.current = true
           pendingPlace.current = place
         }
@@ -532,7 +513,9 @@ export function ReadingToolbar({
           current.state
             ? matches
               ? l`Already at the shared place. Your visible position was checked; your viewport has not moved.`
-              : l`Your scrolling is pending automatic saving. Wait for the confirmed-shared caption before resuming elsewhere.`
+              : pendingMovement
+                ? l`Your scrolling is pending automatic saving. Wait for the confirmed-shared caption before resuming elsewhere.`
+                : l`Current local place is not yet confirmed shared.`
             : l`Connected. There is no shared saved place for this feed. Confirm Save my place on the source device before trying Resume here.`,
         )
         scheduleSave.current()

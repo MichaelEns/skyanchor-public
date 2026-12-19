@@ -8,6 +8,7 @@ import {
   hasPendingSharedReading,
   occurrenceKey,
   recordReadingCapture,
+  readSnapshot,
   sameReadingPlace,
   SHARING_PREFIX,
 } from '../src/features/skyanchor/domain.ts'
@@ -237,10 +238,24 @@ test('The actual foreground check resumes pending reading after process-memory l
     'newer',
     'historic',
     'passive',
+    'same-writer-newer',
+    'passive-other-anchor',
+    'active-source-passive',
+    'receiving-passive',
+    'matching-subpixel',
     'hidden',
   ]) {
     const ref = current => ({current})
     const storage = pendingStore()
+    const visible =
+      scenario === 'passive-other-anchor'
+        ? {
+            ...reading,
+            anchor: occurrenceKey(`at://${did}/app.bsky.feed.post/next`),
+          }
+        : scenario === 'matching-subpixel'
+          ? {...shared, offset: shared.offset - 0.5}
+          : reading
     if (scenario === 'passive')
       recordReadingCapture(
         storage,
@@ -249,12 +264,23 @@ test('The actual foreground check resumes pending reading after process-memory l
         {...reading, offset: -140},
         false,
       )
-    const automatic = ref(false)
+    if (scenario.includes('passive') && scenario !== 'passive') {
+      recordReadingCapture(storage, did, 'following', shared, false)
+      recordReadingCapture(storage, did, 'following', visible, false)
+    }
+    const automatic = ref(scenario === 'active-source-passive')
     const remote = {
       did,
-      revision: scenario === 'newer' ? 24 : 23,
+      revision:
+        scenario === 'newer' || scenario === 'same-writer-newer' ? 24 : 23,
       state: shared,
+      device:
+        scenario === 'newer' || scenario === 'receiving-passive'
+          ? 'synthetic-other-source'
+          : 'synthetic-source',
     }
+    const statuses = []
+    const offers = []
     const context = {
       session: ref({csrf: 'synthetic-only'}),
       document: {visibilityState: scenario === 'hidden' ? 'hidden' : 'visible'},
@@ -265,12 +291,15 @@ test('The actual foreground check resumes pending reading after process-memory l
       activeCheck: ref(0),
       automatic,
       writeSettled: ref(),
-      live: ref({enabled: true, snapshot: () => reading}),
+      live: ref({enabled: true, snapshot: () => visible}),
+      device: ref('synthetic-source'),
       request: async () => remote,
       revision: ref(23),
       observedRevision: ref(0),
       lastCaptured: ref(''),
-      lastSaved: ref(''),
+      lastSaved: ref(
+        scenario === 'active-source-passive' ? JSON.stringify(shared) : '',
+      ),
       userMoved: ref(false),
       pendingPlace: ref(),
       initialShare: ref(false),
@@ -279,9 +308,9 @@ test('The actual foreground check resumes pending reading after process-memory l
       setSharedPlace() {},
       setVerifiedAt() {},
       setUnsaved() {},
-      setOther() {},
+      setOther: value => offers.push(value),
       setAttention() {},
-      setStatus() {},
+      setStatus: value => statuses.push(value),
       acceptRevision() {},
       scheduleSave: ref(() => {}),
       localStorage: storage,
@@ -294,12 +323,32 @@ test('The actual foreground check resumes pending reading after process-memory l
         Math.abs(a.offset - b.offset) <= 1,
       hasPendingSharedReading,
       confirmSharedPlace,
+      readSnapshot,
       l: strings => strings[0],
     }
     const operation = ts.transpileModule(check + '\ncheckRemote()', {
       compilerOptions: {target: ts.ScriptTarget.ES2022},
     }).outputText
     await runInNewContext(operation, context)
-    assert.equal(automatic.current, scenario === 'pending', scenario)
+    const canContinue = [
+      'pending',
+      'active-source-passive',
+      'matching-subpixel',
+    ].includes(scenario)
+    assert.equal(automatic.current, canContinue, scenario)
+    assert.equal(context.userMoved.current, scenario === 'pending', scenario)
+    if (canContinue) {
+      assert.equal(offers.at(-1), undefined, scenario)
+      if (scenario === 'pending')
+        assert.deepEqual(context.pendingPlace.current, visible)
+      else assert.equal(context.pendingPlace.current, undefined, scenario)
+    } else if (scenario !== 'hidden') {
+      assert.equal(offers.at(-1), remote, scenario)
+    }
+    if (scenario === 'active-source-passive')
+      assert.ok(
+        statuses.every(status => !status.includes('Already at')),
+        'Different within-post offsets must not claim confirmed agreement',
+      )
   }
 })
