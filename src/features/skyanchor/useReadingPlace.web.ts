@@ -365,12 +365,12 @@ export function useReadingPlace({
     return place
   }
 
-  function correct() {
+  function correct(ignoreElastic = false) {
     if (
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      isElastic()
+      (ignoreElastic !== true && isElastic())
     )
       return
     if (Date.now() < panningUntil.current) return
@@ -440,6 +440,7 @@ export function useReadingPlace({
     lifetime.current.alive = true
     const departure = !activated.current ? departures.get(entry) : undefined
     activated.current = true
+    let restoredDeparture = false
     if (departure) {
       departures.delete(entry)
       if (departure.epoch === readingEpoch(did)) {
@@ -447,8 +448,9 @@ export function useReadingPlace({
         desired.current = departure.place
         exactTarget.current = true
         initialized.current = true
-        capturePaused.current = false
+        capturePaused.current = true
         panningUntil.current = 0
+        restoredDeparture = true
       }
     }
     if (!initialized.current) {
@@ -460,7 +462,25 @@ export function useReadingPlace({
       }
       initialized.current = true
     }
-    correct()
+    const delta = correct(restoredDeparture)
+    if (restoredDeparture) {
+      if (delta !== undefined) {
+        capturePaused.current = false
+      } else {
+        cancelAnimationFrame(correctionFrame.current)
+        correctionFrame.current = requestAnimationFrame(() => {
+          if (
+            !leaving.current &&
+            !suspended.current &&
+            scrollContact.current === undefined &&
+            Date.now() >= userScrollUntil.current
+          ) {
+            correct(true)
+          }
+          capturePaused.current = false
+        })
+      }
+    }
   }, [enabled, did, feed, entry, headerOffset, keySignature])
 
   useEffect(() => {
@@ -555,8 +575,8 @@ export function useReadingPlace({
       // Flush real pending reading locally, without granting sharing intent.
       capture()
     }
-    const observer = new ResizeObserver(correct)
-    const mutations = new MutationObserver(correct)
+    const observer = new ResizeObserver(() => correct())
+    const mutations = new MutationObserver(() => correct())
     getNodes().forEach(node => observer.observe(node))
     const root = getNodes()[0]?.closest('[data-skyanchor-feed]')
     if (root) {
@@ -805,7 +825,10 @@ export function useReadingPlace({
         return
       if (!desired.current || !lifetime.current.alive) return
       cancelIntent()
-      if (correct() !== undefined) detail.handled = true
+      if (correct(true) !== undefined) {
+        capturePaused.current = false
+        detail.handled = true
+      }
     }
     window.addEventListener('skyanchor-restore-navigation', onRestoreEntry)
     const onHidden = () => {
@@ -813,7 +836,7 @@ export function useReadingPlace({
       else onForeground()
     }
     document.addEventListener('visibilitychange', onHidden, true)
-    void document.fonts.ready.then(correct)
+    void document.fonts.ready.then(() => correct())
     return () => {
       observer.disconnect()
       mutations.disconnect()
