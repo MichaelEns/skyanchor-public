@@ -241,6 +241,7 @@ test('The actual foreground check resumes pending reading after process-memory l
     'same-writer-newer',
     'passive-other-anchor',
     'active-source-passive',
+    'active-source-explicit-check',
     'receiving-passive',
     'matching-subpixel',
     'hidden',
@@ -264,11 +265,14 @@ test('The actual foreground check resumes pending reading after process-memory l
         {...reading, offset: -140},
         false,
       )
-    if (scenario.includes('passive') && scenario !== 'passive') {
+    if (
+      (scenario.includes('passive') && scenario !== 'passive') ||
+      scenario === 'active-source-explicit-check'
+    ) {
       recordReadingCapture(storage, did, 'following', shared, false)
       recordReadingCapture(storage, did, 'following', visible, false)
     }
-    const automatic = ref(scenario === 'active-source-passive')
+    const automatic = ref(scenario.startsWith('active-source-'))
     const remote = {
       did,
       revision:
@@ -298,7 +302,7 @@ test('The actual foreground check resumes pending reading after process-memory l
       observedRevision: ref(0),
       lastCaptured: ref(''),
       lastSaved: ref(
-        scenario === 'active-source-passive' ? JSON.stringify(shared) : '',
+        scenario.startsWith('active-source-') ? JSON.stringify(shared) : '',
       ),
       userMoved: ref(false),
       pendingPlace: ref(),
@@ -326,9 +330,12 @@ test('The actual foreground check resumes pending reading after process-memory l
       readSnapshot,
       l: strings => strings[0],
     }
-    const operation = ts.transpileModule(check + '\ncheckRemote()', {
-      compilerOptions: {target: ts.ScriptTarget.ES2022},
-    }).outputText
+    const operation = ts.transpileModule(
+      check + `\ncheckRemote(false, ${scenario === 'active-source-passive'})`,
+      {
+        compilerOptions: {target: ts.ScriptTarget.ES2022},
+      },
+    ).outputText
     await runInNewContext(operation, context)
     const canContinue = [
       'pending',

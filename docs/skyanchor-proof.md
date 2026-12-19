@@ -261,6 +261,12 @@ Owning contrasts include passive same-anchor and different-anchor movement,
 same-writer revision drift, receiving views and subpixel agreement. Profile
 mounts retain their bounded wait when the durable place really matches cloud;
 invalid local storage fails explicitly instead of silently supplying no place.
+An automatic foreground check can retain that acknowledged source without
+inventing input; an explicit **Check other device** instead keeps the existing
+no-write shared-place offer and **Resume other device** recovery when its
+current view differs. The original both-engine passive-after-reading proof
+requires that offer. Owning checks exercise both entrypoints against the same
+acknowledged source, rather than waiving the original Resume assertion.
 Header-control touch exclusion is scoped outside the actual reading-feed root:
 feed cards are links, and swiping them must still authorize deliberate reading.
 The owning regression fails on the overly broad prospective exclusion, and the

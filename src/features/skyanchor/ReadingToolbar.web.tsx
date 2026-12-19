@@ -380,14 +380,17 @@ export function ReadingToolbar({
     await loadDevices()
     setStatus(l`This browser profile was renamed.`)
   }
-  async function checkRemote(completingResume = false) {
+  async function checkRemote(
+    completingResume = false,
+    preserveActiveSource = false,
+  ) {
     if (!session.current.csrf || !enabled) return
     if (resumeController.current && !completingResume) return
     const choice = choiceEpoch.current
     // Only the latest check may reopen saving or replace an explicit decision.
     const sequence = ++checkSequence.current
     activeCheck.current = sequence
-    const wasAutomatic = automatic.current
+    const wasAutomatic = preserveActiveSource && automatic.current
     automatic.current = false
     setChecking(true)
     try {
@@ -1024,7 +1027,7 @@ export function ReadingToolbar({
       foregroundChecking = true
       void live.current.run(async () => {
         try {
-          await live.current.checkRemote()
+          await live.current.checkRemote(false, true)
         } finally {
           foregroundChecking = false
         }
