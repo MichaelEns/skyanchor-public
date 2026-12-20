@@ -158,6 +158,18 @@ export const SHARING_PREFIX = 'skyanchor:sharing:v1:'
 export const MAX_SNAPSHOT_BYTES = 1_048_576
 export const MAX_OCCURRENCES = 90
 
+const readingTraceEntries: string[] = []
+export function recordReadingTrace(event: string, detail?: string) {
+  const ts = new Date().toTimeString().slice(0, 8)
+  readingTraceEntries.push(
+    detail ? `${ts} ${event} ${detail}` : `${ts} ${event}`,
+  )
+  if (readingTraceEntries.length > 20) readingTraceEntries.shift()
+}
+export function readReadingTrace() {
+  return [...readingTraceEntries]
+}
+
 export type ReadingSnapshot = {place: ReadingPlace; feed: unknown[]}
 
 type SharingCheckpoint = {

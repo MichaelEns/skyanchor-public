@@ -19,6 +19,7 @@ import {
   readingStorageKey,
   ReadingWindowError,
   readSnapshot,
+  recordReadingTrace,
   saveSnapshot,
   STORAGE_PREFIX,
 } from './domain'
@@ -658,6 +659,10 @@ export async function restoreWindow(
   })
   const api = readingFeedAPI(client, identity)
   if (recovery) return {...recovery.page, feed}
+  recordReadingTrace(
+    'restoreWindow',
+    `${identity === 'following' ? 'fol' : 'prof'} n=${feed.length} a=${snapshot.place.anchor.split('|')[0].slice(-6)}`,
+  )
   return {
     api,
     feed,

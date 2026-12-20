@@ -16,6 +16,7 @@ import {
   ReadingWindowError,
   readSnapshot,
   recordReadingCapture,
+  recordReadingTrace,
 } from './domain'
 import {isUpdateSaveRequest} from './update'
 
@@ -477,6 +478,12 @@ export function useReadingPlace({
       initialized.current = true
     }
     const delta = correct(restoringFocus)
+    if (restoringFocus && typeof recordReadingTrace === 'function') {
+      recordReadingTrace(
+        'focus',
+        `${feed === 'following' ? 'fol' : 'prof'} dep=${departure ? 1 : 0} y=${Math.round(window.scrollY)} d=${delta === undefined ? 'none' : Math.round(delta)} k=${keys.length} a=${desired.current?.anchor.split('|')[0].slice(-6) ?? '-'}`,
+      )
+    }
     if (restoringFocus) {
       if (delta !== undefined) {
         capturePaused.current = false
@@ -529,6 +536,15 @@ export function useReadingPlace({
       const intentional =
         scrollContact.current !== undefined ||
         Date.now() < userScrollUntil.current
+      if (
+        Math.abs(window.scrollY - previousY) > 1200 &&
+        typeof recordReadingTrace === 'function'
+      ) {
+        recordReadingTrace(
+          'jump',
+          `${feed === 'following' ? 'fol' : 'prof'} ${Math.round(previousY)}->${Math.round(window.scrollY)} int=${intentional ? 1 : 0} p=${capturePaused.current ? 1 : 0}`,
+        )
+      }
       if (capturePaused.current && !intentional) return
       if (correcting.current) {
         cancelAnimationFrame(correctionFrame.current)
@@ -822,6 +838,12 @@ export function useReadingPlace({
       savePlace(place)
       departures.delete(entry)
       departures.set(entry, {place, epoch: readingEpoch(did)})
+      if (typeof recordReadingTrace === 'function') {
+        recordReadingTrace(
+          'depart',
+          `${feed === 'following' ? 'fol' : 'prof'} y=${Math.round(window.scrollY)} a=${place.anchor.split('|')[0].slice(-6)}`,
+        )
+      }
       if (departures.size > 64)
         departures.delete(departures.keys().next().value!)
       capturePaused.current = true
@@ -842,7 +864,14 @@ export function useReadingPlace({
         return
       if (!desired.current || !lifetime.current.alive) return
       cancelIntent()
-      if (correct(true) !== undefined) {
+      const restored = correct(true)
+      if (typeof recordReadingTrace === 'function') {
+        recordReadingTrace(
+          'restoreEntry',
+          `${feed === 'following' ? 'fol' : 'prof'} y=${Math.round(window.scrollY)} d=${restored === undefined ? 'none' : Math.round(restored)}`,
+        )
+      }
+      if (restored !== undefined) {
         capturePaused.current = false
         detail.handled = true
       }

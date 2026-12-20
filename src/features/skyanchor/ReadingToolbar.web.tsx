@@ -37,6 +37,7 @@ import {
   type ReadingFeed,
   type ReadingPlace,
   readingStorageKey,
+  readReadingTrace,
   readSnapshot,
   type ResumeOptions,
   sameReadingPlace,
@@ -2117,6 +2118,26 @@ export function ReadingToolbar({
                   </Button>
                 </View>
               )}
+              <details style={{fontSize: 11, opacity: 0.75}}>
+                <summary style={{cursor: 'pointer'}}>
+                  <Text style={a.text_xs}>Debug trace</Text>
+                </summary>
+                <pre
+                  style={{
+                    margin: '6px 0 0',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}>
+                  <Text
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      lineHeight: 14,
+                    }}>
+                    {readReadingTrace().join('\n') || 'No events yet.'}
+                  </Text>
+                </pre>
+              </details>
             </View>
           </div>
           <Dialog.Close />
