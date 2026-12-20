@@ -407,7 +407,14 @@ export function useReadingPlace({
       clearScrollIntent()
       correcting.current = true
       const beforeY = window.scrollY
-      window.scrollBy({top: delta, behavior: 'instant'})
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({
+          top: Math.max(0, beforeY + delta),
+          behavior: 'instant',
+        })
+      } else {
+        window.scrollBy({top: delta, behavior: 'instant'})
+      }
       correctedScrollY.current = window.scrollY
       const moved = Math.abs(window.scrollY - beforeY) > 0.5
       cancelAnimationFrame(correctionFrame.current)
@@ -863,6 +870,13 @@ export function useReadingPlace({
       )
         return
       if (!desired.current || !lifetime.current.alive) return
+      if (
+        scrollContact.current === undefined &&
+        Date.now() >= userScrollUntil.current
+      ) {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
       cancelIntent()
       const restored = correct(true)
       if (typeof recordReadingTrace === 'function') {
