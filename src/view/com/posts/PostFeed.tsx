@@ -508,13 +508,14 @@ let PostFeed = ({
     // changing content when scrolled can trigger some UI freakouts on iOS and android
     // -sfn
     if (
+      !skyanchorEnabled &&
       !isScrolledDownRef.current &&
       (feed === 'following' ||
         feed === `author|${myDid}|posts_and_author_threads`)
     ) {
       void queryClient.invalidateQueries({queryKey: RQKEY(feed)})
     }
-  }, [queryClient, feed, myDid])
+  }, [queryClient, feed, myDid, skyanchorEnabled])
   useEffect(() => {
     return listenPostCreated(onPostCreated)
   }, [onPostCreated])

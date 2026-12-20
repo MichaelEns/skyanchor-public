@@ -339,15 +339,6 @@ export function persistWindow(
         !isStorageQuotaError(error)
       )
         throw error
-      if (snapshot.feed.length > 1) {
-        // Retry only this cache entry, retaining the exact occurrence and whole records.
-        snapshot = snapshotWindow(
-          place,
-          pages,
-          Math.max(1, Math.floor(snapshot.feed.length / 2)),
-        )
-        continue
-      }
       if (
         isStorageQuotaError(error) &&
         !compactedOthers &&
@@ -357,6 +348,15 @@ export function persistWindow(
         )
       ) {
         compactedOthers = true
+        continue
+      }
+      if (snapshot.feed.length > 1) {
+        // Retry only this cache entry, retaining the exact occurrence and whole records.
+        snapshot = snapshotWindow(
+          place,
+          pages,
+          Math.max(1, Math.floor(snapshot.feed.length / 2)),
+        )
         continue
       }
       throw error
@@ -377,7 +377,7 @@ export function snapshotWindow(
     throw new ReadingWindowError(
       'Visible occurrence is not in the active reading window',
     )
-  const start = Math.max(0, index - Math.min(15, Math.floor(limit / 2)))
+  const start = Math.max(0, index - Math.floor(limit / 2))
   return {
     place,
     feed: lexToJson(feed.slice(start, start + limit)) as unknown[],
