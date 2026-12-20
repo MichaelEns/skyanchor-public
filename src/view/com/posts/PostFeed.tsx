@@ -102,6 +102,7 @@ import {
   isNewReadingOccurrence,
   NewerHistoryError,
   persistWindow,
+  rawKey,
   readingFeedAPI,
   recoverRemoteWindow,
   RemoteRecoveryError,
@@ -1047,10 +1048,39 @@ let PostFeed = ({
       const place = reading.snapshot()
       if (!place) throw new Error('Current visible occurrence is unavailable')
       window.removeEventListener('scroll', cancel)
-      if (bridged !== raw)
-        reading.preserve(place, () => {
+      if (bridged !== raw) {
+        let target = place
+        const firstPage = raw.pages[0]?.feed ?? []
+        const isPinnedAnchor = firstPage.some(
+          item =>
+            bsky.isType(app.bsky.feed.defs.reasonPin, item.reason) &&
+            rawKey(item) === place.anchor,
+        )
+        if (isPinnedAnchor) {
+          const regular = firstPage.find(
+            item => !bsky.isType(app.bsky.feed.defs.reasonPin, item.reason),
+          )
+          if (regular) {
+            const anchor = rawKey(regular)
+            target = {
+              version: 1,
+              anchor,
+              offset: 0,
+              neighbors: firstPage
+                .filter(
+                  item =>
+                    !bsky.isType(app.bsky.feed.defs.reasonPin, item.reason) &&
+                    rawKey(item) !== anchor,
+                )
+                .slice(0, 8)
+                .map(item => rawKey(item)),
+            }
+          }
+        }
+        reading.preserve(target, () => {
           queryClient.setQueryData(RQKEY(feed, feedParams), bridged)
         })
+      }
       reportNewContent(false)
       setReadingError('')
       Toast.show(

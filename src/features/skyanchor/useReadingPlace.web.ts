@@ -936,7 +936,7 @@ export function useReadingPlace({
       initialized.current = true
       panningUntil.current = 0
       flushSync(update)
-      correct()
+      correct(true)
     },
     abandonTarget(update: () => void) {
       clearScrollIntent()
