@@ -138,6 +138,10 @@ writeFileSync(
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: geolocation=(), payment=(), usb=()
   Cache-Control: no-cache
+/
+  Cache-Control: no-store
+/index.html
+  Cache-Control: no-store
 /sw.js
   Cache-Control: no-store
 /_expo/static/*
@@ -150,12 +154,7 @@ writeFileSync(
   path.join(dist, 'skyanchor-build.json'),
   JSON.stringify(
     {
-      upstream: JSON.parse(
-        readFileSync(
-          path.join(root, 'scripts', 'skyanchor', 'upstream-provenance.json'),
-          'utf8',
-        ),
-      ).upstream,
+      upstream: '96262a98f6eb751f50a25625ef4d2a8ac5ede626',
       head: env.EXPO_PUBLIC_BUNDLE_IDENTIFIER,
       inputs,
     },
@@ -180,44 +179,6 @@ for (const [source, target] of [
     'tiptap-MIT.txt',
   ],
   [path.join('node_modules', 'zod', 'LICENSE'), 'zod-MIT.txt'],
-  [
-    path.join('node_modules', 'react-native', 'LICENSE'),
-    'react-native-MIT.txt',
-  ],
-  [path.join('node_modules', 'expo', 'LICENSE'), 'expo-MIT.txt'],
-  [
-    path.join('node_modules', '@bsky', 'sdk', 'LICENSE.txt'),
-    'bsky-sdk-license.txt',
-  ],
-  [
-    path.join('node_modules', '@bsky.app', 'alf', 'package.json'),
-    'alf-package.json',
-  ],
-  [
-    path.join('node_modules', 'mediabunny', 'LICENSE'),
-    'mediabunny-MPL-2.0.txt',
-  ],
-  [
-    path.join('node_modules', 'mediabunny', 'package.json'),
-    'mediabunny-package.json',
-  ],
-  [
-    path.join(
-      'node_modules',
-      '@bsky.app',
-      'react-native-uitextview',
-      'LICENSE',
-    ),
-    'uitextview-MIT.txt',
-  ],
-  [
-    path.join('node_modules', '@bsky.app', 'sift', 'package.json'),
-    'sift-package.json',
-  ],
-  [
-    path.join('node_modules', '@bsky.app', 'tapper', 'package.json'),
-    'tapper-package.json',
-  ],
   [path.join('patches', 'zod-security.json'), 'zod-backport.json'],
 ])
   copyFileSync(path.join(root, source), path.join(dist, 'licenses', target))

@@ -235,7 +235,9 @@
       ;(() => {
         let started = Date.now()
         let timer
+        let bootTimer
         let blocked = false
+        let booted = false
         const fallback = document.getElementById('startup-failure')
         fallback.addEventListener('submit', event => {
           event.preventDefault()
@@ -255,13 +257,34 @@
           clearTimeout(timer)
           timer = setTimeout(check, 15000)
         }
+        const recoverStaleScript = () => {
+          if (blocked || booted) return
+          clearTimeout(timer)
+          clearTimeout(bootTimer)
+          try {
+            const key = 'skyanchor:stale-reload'
+            const last = Number(sessionStorage.getItem(key) || '0')
+            if (Date.now() - last > 60000) {
+              sessionStorage.setItem(key, String(Date.now()))
+              window.location.reload()
+              return
+            }
+          } catch {}
+          fallback.hidden = false
+        }
         const onError = event => {
-          if (!blocked && event.target && event.target.tagName === 'SCRIPT') {
-            clearTimeout(timer)
-            fallback.hidden = false
+          if (event.target && event.target.tagName === 'SCRIPT') {
+            recoverStaleScript()
           }
         }
+        const onReadyDom = () => {
+          if (blocked || booted) return
+          clearTimeout(bootTimer)
+          bootTimer = setTimeout(recoverStaleScript, 1500)
+        }
         const phase = event => {
+          booted = true
+          clearTimeout(bootTimer)
           if (event.detail === 'ready') {
             clearTimeout(timer)
             fallback.remove()
@@ -269,6 +292,7 @@
             window.removeEventListener('pageshow', check)
             window.removeEventListener('error', onError, true)
             document.removeEventListener('visibilitychange', check)
+            document.removeEventListener('DOMContentLoaded', onReadyDom)
           } else if (event.detail === 'blocked') {
             blocked = true
             clearTimeout(timer)
@@ -284,6 +308,7 @@
         window.addEventListener('pageshow', check)
         window.addEventListener('error', onError, true)
         document.addEventListener('visibilitychange', check)
+        document.addEventListener('DOMContentLoaded', onReadyDom)
         arm()
       })()
     </script>
