@@ -70,7 +70,7 @@ export function useWebViewport() {
         const maxScrollY = Math.max(0, root.scrollHeight - root.clientHeight)
         const elastic = window.scrollY < 0 || window.scrollY > maxScrollY
         let fixedBottom = standaloneShell ? layoutHeight : root.clientHeight
-        if (footer?.getClientRects().length && !standaloneShell && !elastic) {
+        if (footer?.getClientRects().length && !elastic) {
           const style = getComputedStyle(footer)
           const translation =
             style.transform === 'none'
@@ -92,6 +92,19 @@ export function useWebViewport() {
           },
           fixedBottom,
         )
+        if (standaloneShell && !elastic) {
+          const header = document.querySelector<HTMLElement>(
+            '[data-testid="mobileHomeHeader"]',
+          )
+          if (header?.getClientRects().length) {
+            const headerStyle = getComputedStyle(header)
+            const currentTop = parseFloat(headerStyle.top) || 0
+            const fixedTop = header.getBoundingClientRect().top - currentTop
+            if (Number.isFinite(fixedTop) && fixedTop < -1) {
+              edges = {...edges, top: -fixedTop}
+            }
+          }
+        }
       } catch (error) {
         if (!reportedInvalid) {
           logger.error('Could not position web shell: invalid viewport', {
