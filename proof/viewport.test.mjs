@@ -15,6 +15,7 @@ function readingFixture({
   quantizedScroll = false,
   clampedScroll = false,
   scrollY = 1000,
+  rowHeight = 131,
 } = {}) {
   const frames = []
   let nextFrame = 0
@@ -95,7 +96,7 @@ function readingFixture({
   }
   const node = {
     getClientRects: () => [{}],
-    getBoundingClientRect: () => ({top: rowTop, bottom: rowTop + 131}),
+    getBoundingClientRect: () => ({top: rowTop, bottom: rowTop + rowHeight}),
     getAttribute: () => 'target',
     closest(selector) {
       if (selector === '[data-skyanchor-account]')
@@ -407,6 +408,30 @@ function readingFixture({
 
 const targetPlace = {version: 1, anchor: 'target', offset: -42, neighbors: []}
 
+test('The full production runner includes both profile and Following Back proofs outside focused selectors', () => {
+  const source = ts.createSourceFile(
+    'browser.mjs',
+    fs.readFileSync('proof/browser.mjs', 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  )
+  const runner = source.statements.find(
+    node =>
+      ts.isFunctionDeclaration(node) && node.name?.text === 'runBrowserProof',
+  )
+  assert.ok(runner?.body)
+  const calls = runner.body.statements
+    .filter(ts.isExpressionStatement)
+    .map(node => node.expression)
+    .filter(ts.isAwaitExpression)
+    .map(node => node.expression)
+    .filter(ts.isCallExpression)
+    .map(node => node.expression.getText(source))
+  assert.ok(calls.includes('verifyProfileBack'))
+  assert.ok(calls.includes('verifyThreadBack'))
+})
+
 test('App return restores the last visible reading place before a foreground snapshot, without sharing hidden movement', () => {
   for (const event of ['focus', 'pageshow', 'visibilitychange']) {
     const fixture = readingFixture({initialPlace: targetPlace})
@@ -644,7 +669,10 @@ test('Back reactivation releases correction before continued touch momentum and 
   fixture.focusAgain()
   fixture.flush()
   assert.equal(fixture.rowTop, 45)
+  fixture.events.get('touchstart')()
+  fixture.events.get('touchmove')()
   fixture.scrollBy(30)
+  fixture.events.get('touchend')()
   fixture.flush()
   assert.equal(fixture.saved.at(-1)?.offset, -128)
   fixture.advance(200)
@@ -663,7 +691,10 @@ test('Reading movement before the Back correction frame completes becomes the du
   fixture.depart()
   fixture.move(500)
   fixture.focusAgain()
+  fixture.events.get('touchstart')()
+  fixture.events.get('touchmove')()
   fixture.scrollBy(23)
+  fixture.events.get('touchend')()
   fixture.flush()
   assert.equal(fixture.saved.at(-1)?.offset, -121)
   fixture.advance(200)
@@ -689,6 +720,97 @@ test('Departure persists the actual viewport even when no scroll capture is queu
   fixture.cleanup()
 })
 
+test('A delayed native scroll after successful Back cannot replace the departure before deliberate reading', () => {
+  const fixture = readingFixture({initialPlace: targetPlace, rowHeight: 300})
+  fixture.flush()
+  fixture.move(45)
+  fixture.depart()
+  const saved = structuredClone(fixture.saved)
+  fixture.move(500)
+  fixture.focusAgain()
+  fixture.flush()
+  assert.equal(fixture.restoreEntry(), true)
+  fixture.flush()
+  fixture.advance(800)
+  fixture.scrollBy(-509)
+  fixture.flush()
+  assert.equal(
+    fixture.rowTop,
+    45,
+    'Late navigation scrolling must be corrected',
+  )
+  assert.deepEqual(
+    fixture.saved,
+    saved,
+    'Wrong viewport must never be persisted',
+  )
+  assert.equal(fixture.hook.capture().offset, -98)
+  assert.equal(
+    fixture.saved.length,
+    saved.length + 1,
+    'Same-place capture still performs a local write',
+  )
+  fixture.events.get('touchstart')()
+  fixture.events.get('touchmove')()
+  fixture.scrollBy(61)
+  fixture.events.get('touchend')()
+  fixture.flush()
+  assert.equal(
+    fixture.rowTop,
+    -16,
+    'The later real pan owns only its own delta',
+  )
+  assert.equal(fixture.saved.at(-1)?.offset, -159)
+  assert.equal(fixture.dispatched.at(-1)?.intentional, true)
+  fixture.advance(400)
+  fixture.events.get('resize')()
+  fixture.flush()
+  assert.equal(fixture.rowTop, -16, 'Layout must not undo the later real pan')
+  fixture.cleanup()
+})
+
+test('A pan cannot adopt late Back geometry before its queued scroll event is delivered', () => {
+  const fixture = readingFixture({initialPlace: targetPlace, rowHeight: 300})
+  fixture.flush()
+  fixture.move(45)
+  fixture.depart()
+  fixture.move(500)
+  fixture.focusAgain()
+  fixture.flush()
+  assert.equal(fixture.restoreEntry(), true)
+  fixture.flush()
+  fixture.advance(800)
+  fixture.scrollBeforeEvent(-509)
+  fixture.events.get('touchstart')()
+  fixture.events.get('touchmove')()
+  fixture.scrollBy(61)
+  fixture.events.get('touchend')()
+  fixture.flush()
+  assert.equal(fixture.rowTop, -16, 'Touch must start at the departure')
+  assert.equal(fixture.saved.at(-1)?.offset, -159)
+  fixture.cleanup()
+})
+
+test('A native wheel scroll already applied before wheel delivery is not corrected back to the departure', () => {
+  const fixture = readingFixture({initialPlace: targetPlace, rowHeight: 300})
+  fixture.flush()
+  fixture.move(45)
+  fixture.depart()
+  fixture.move(500)
+  fixture.focusAgain()
+  fixture.flush()
+  assert.equal(fixture.restoreEntry(), true)
+  fixture.flush()
+  fixture.advance(800)
+  fixture.scrollBeforeEvent(61)
+  fixture.events.get('wheel')()
+  fixture.events.get('scroll')()
+  fixture.flush()
+  assert.equal(fixture.rowTop, -16)
+  assert.equal(fixture.saved.at(-1)?.offset, -159)
+  fixture.cleanup()
+})
+
 test('A remounted entry uses its exact departure rather than the older durable checkpoint and continues saving', () => {
   const fixture = readingFixture({initialPlace: targetPlace})
   fixture.flush()
@@ -700,6 +822,7 @@ test('A remounted entry uses its exact departure rather than the older durable c
   assert.equal(fixture.rowTop, 45)
   assert.equal(fixture.saved.at(-1)?.offset, -98)
   assert.ok(fixture.dispatched.every(event => !event.intentional))
+  fixture.events.get('wheel')()
   fixture.scrollBy(30)
   fixture.flush()
   assert.equal(fixture.saved.at(-1)?.offset, -128)

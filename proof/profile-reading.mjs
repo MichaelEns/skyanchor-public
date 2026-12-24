@@ -218,7 +218,7 @@ export async function verifyProfileReading({
     thresholdCSSPx: 2,
   })
   await followingUnchanged()
-  await page.evaluate(y => window.scrollTo(0, y), departure.y)
+  await scrollReading(page, departure.y - (await page.evaluate(() => scrollY)))
   await page.waitForTimeout(1000)
   await stable(
     'Profile buffered Refresh retains anchor',
@@ -286,11 +286,14 @@ export async function verifyProfileReading({
         window.fixtureDelayReturnResize = true
         window.fixtureCancelReturn = true
         const original = window.scrollBy.bind(window)
+        const originalTo = window.scrollTo.bind(window)
         window.fixtureOriginalReturnScroll = original
-        window.scrollBy = (...args) => {
+        window.fixtureOriginalReturnScrollTo = originalTo
+        const observe = (scroll, args) => {
           const tabs = document.querySelector('[data-testid="profileFeedTabs"]')
           const before = tabs.getBoundingClientRect().bottom
-          original(...args)
+          const beforeY = scrollY
+          scroll(...args)
           const after = tabs.getBoundingClientRect().bottom
           const retained = !!localStorage.getItem(key)
           if (before > after) {
@@ -299,7 +302,7 @@ export async function verifyProfileReading({
               tabs.style.transform = ''
             })
           }
-          if (window.fixtureCancelReturn) {
+          if (window.fixtureCancelReturn && Math.abs(scrollY - beforeY) > 1) {
             window.fixtureCancelReturn = false
             window.dispatchEvent(new Event('touchstart'))
             requestAnimationFrame(() =>
@@ -314,6 +317,8 @@ export async function verifyProfileReading({
             y: scrollY,
           })
         }
+        window.scrollBy = (...args) => observe(original, args)
+        window.scrollTo = (...args) => observe(originalTo, args)
         const remove = Storage.prototype.removeItem
         window.fixtureOriginalReturnRemove = remove
         window.fixtureReturnConsumption = []
@@ -418,6 +423,7 @@ export async function verifyProfileReading({
       report.returnConsumption = consumption
       await page.evaluate(() => {
         window.scrollBy = window.fixtureOriginalReturnScroll
+        window.scrollTo = window.fixtureOriginalReturnScrollTo
         Storage.prototype.removeItem = window.fixtureOriginalReturnRemove
         Storage.prototype.setItem = window.fixtureOriginalReturnWrite
         window.fixtureDelayReturnResize = false

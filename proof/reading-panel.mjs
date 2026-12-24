@@ -2167,11 +2167,25 @@ export async function verifyNewContent({
       held = controls.holdTimeline()
       await current.clock.fastForward(60_000)
       await held.reached
-      await current
+      const profileLinks = current
         .locator('[data-skyanchor-key] a[href*="/profile/"]')
         .filter({hasText: 'Fixture Reader'})
-        .first()
-        .click()
+      const profileLink = await profileLinks.evaluateAll(nodes =>
+        nodes.findIndex(node => {
+          const rect = node.getBoundingClientRect()
+          if (!rect.width || !rect.height) return false
+          const hit = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          )
+          return hit === node || node.contains(hit)
+        }),
+      )
+      assert.ok(
+        profileLink >= 0,
+        'Profile navigation requires an unobscured link',
+      )
+      await profileLinks.nth(profileLink).click()
       held.release()
       held = undefined
       await current.waitForTimeout(200)

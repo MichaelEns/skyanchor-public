@@ -34,6 +34,7 @@ import {
   verifySyncRecovery,
 } from './handoff.mjs'
 import {verifyProfileReading} from './profile-reading.mjs'
+import {verifyProfileBack} from './profile-back.mjs'
 import {verifyAuthContrast} from './auth-contrast.mjs'
 import {verifyStartup} from './startup.mjs'
 import {installViewportFixture, verifyViewport} from './viewport.mjs'
@@ -1667,6 +1668,21 @@ async function runBrowserProof() {
     report.passed = true
     return
   }
+  if (process.argv.includes('--profile-thread-back-only')) {
+    await verifyProfileBack({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      author: didSharon,
+      origin,
+      worker,
+      report,
+    })
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--thread-back-only')) {
     await verifyThreadBack({
       desktopBrowser,
@@ -1862,6 +1878,8 @@ async function runBrowserProof() {
   }
   if (
     process.argv.includes('--startup-only') ||
+    process.argv.includes('--startup-watchdog-only') ||
+    process.argv.includes('--startup-attribution-only') ||
     process.argv.includes('--startup-foreground-only') ||
     process.argv.includes('--startup-cached-adult-only')
   ) {
@@ -2675,10 +2693,11 @@ async function runBrowserProof() {
     await trendLink.click({button: 'middle'})
     const trendPage = await opened
     const verifyTrendPage = async current => {
-      await expect(current.getByTestId('customFeedScreen')).toBeVisible()
+      const screen = current.getByTestId('customFeedScreen')
+      await expect(screen).toBeVisible()
       try {
         await expect(
-          current.getByText('Fixture post 1.', {exact: false}).first(),
+          screen.getByText('Fixture post 1.', {exact: false}).first(),
         ).toBeVisible()
       } finally {
         report.trendRouteSurface = {
@@ -3050,6 +3069,16 @@ async function runBrowserProof() {
     worker,
     report,
     entries,
+  })
+  await verifyProfileBack({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    author: didSharon,
+    origin,
+    worker,
+    report,
   })
   await verifyThreadBack({
     desktopBrowser,

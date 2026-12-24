@@ -2775,10 +2775,12 @@ export async function verifyHandoff({
       assert.ok(newer.revision > third.revision)
       await a.evaluate(() => {
         const scroll = window.scrollBy
+        const scrollTo = window.scrollTo
         window.fixtureResumeLayoutShift = undefined
-        window.scrollBy = function (...args) {
+        const observe = (original, args) => {
           window.scrollBy = scroll
-          scroll.apply(window, args)
+          window.scrollTo = scrollTo
+          original.apply(window, args)
           requestAnimationFrame(() => {
             const before = scrollY
             scroll.call(window, 0, 3)
@@ -2786,6 +2788,8 @@ export async function verifyHandoff({
             window.fixtureResumeLayoutShift = {before, after: scrollY}
           })
         }
+        window.scrollBy = (...args) => observe(scroll, args)
+        window.scrollTo = (...args) => observe(scrollTo, args)
       })
       held.release()
       try {
@@ -2843,13 +2847,19 @@ export async function verifyHandoff({
         await a.evaluate(() => {
           window.fixturePlacementCancel = {armedAt: performance.now(), calls: 0}
           window.fixtureResumeScroll = window.scrollBy
-          window.scrollBy = function (...args) {
+          window.fixtureResumeScrollTo = window.scrollTo
+          const observe = (original, args) => {
             window.scrollBy = window.fixtureResumeScroll
-            window.fixtureResumeScroll.apply(window, args)
+            window.scrollTo = window.fixtureResumeScrollTo
+            original.apply(window, args)
             window.fixturePlacementCancel.calls++
             window.fixturePlacementCancel.inputAt = performance.now()
             window.dispatchEvent(new WheelEvent('wheel', {deltaY: 1}))
           }
+          window.scrollBy = (...args) =>
+            observe(window.fixtureResumeScroll, args)
+          window.scrollTo = (...args) =>
+            observe(window.fixtureResumeScrollTo, args)
         })
         held.release()
         await expect(a.getByTestId('skyanchor-resume-result')).toContainText(
@@ -2883,6 +2893,8 @@ export async function verifyHandoff({
         await a.evaluate(() => {
           if (window.fixtureResumeScroll)
             window.scrollBy = window.fixtureResumeScroll
+          if (window.fixtureResumeScrollTo)
+            window.scrollTo = window.fixtureResumeScrollTo
         })
       }
     } finally {

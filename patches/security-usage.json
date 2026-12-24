@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
   "lockSha256": "db4af0173bc711977aeb43390219ab5dbd140bbff8999d41b31dcb8d72c12cb1",
-  "boundarySha256": "28202c8bd46c6e4c393204f18491024d17936887c721b5f99c92694d6e3cdeca",
+  "boundarySha256": "23706d003838a2f066f8ff21d2bdbc9b39e665b2fcc819f20fe62a63a9304a16",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -292,6 +292,102 @@
         }
       ]
     },
+    "parse5": {
+      "inventorySha256": "10b454f6cd119aced7b2671f415c86c27d70dd9ccadd10b96cec121748e631d4",
+      "assessment": "The only installed parse5 7.3.0 consumers are jsdom 26.1.0 and @types/jsdom 21.1.7. jsdom browser/parser/html.js passes local markup to parse/parseFragment; the installed preprocessor wrongly pairs consecutive low surrogates, so the supplier remains vulnerable and is not claimed patched. This release uses jsdom only for checked-in Jest/component fixtures, including a fixed empty document in useSessionActivity.test.ts, not a production HTML, feed, upload or request parser. Actual browser/Worker inventories exclude parse5 and jsdom. The fixed parse5 8.1.1 is outside jsdom's declared 7.x range and is not forced into that consumer. Exact complete supplier/consumer trees, frozen lock and release commands are bound; new input paths, consumer changes, advisory facts or runtime bundling fail closed. This is not permission to expose jsdom as an untrusted parsing service.",
+      "advisories": [
+        {
+          "id": "GHSA-wp8c-jm64-5g84",
+          "supplierId": 1253787,
+          "cwe": "CWE-248",
+          "url": "https://github.com/advisories/GHSA-wp8c-jm64-5g84",
+          "package": "parse5",
+          "severity": "high",
+          "title": "parse5: denial of service through incorrect low-surrogate pairing",
+          "vulnerable": ">=7.0.0 <8.1.1",
+          "patched": ">=8.1.1",
+          "versions": ["7.3.0"]
+        }
+      ]
+    },
+    "domutils": {
+      "inventorySha256": "eef6e5c698db89d65e43c633212189830f4883de08ad38da31f9d9c60d0e6e63",
+      "assessment": "The installed domutils 3.2.2 has only css-select 5.2.2 and svgo's css-select 6.0.0 as direct consumers. Their defaults can reach removeSubsets, find/findAll, findOne/existsOne and text extraction, whose installed implementations retain quadratic traversal or recursive stack exhaustion. compareDocumentPosition/uniqueSort and getFeed are not called by either consumer; nested RSS/Atom parsing is not an app path. react-native-svg's css helper supplies its own adapter, and the app imports none of its SvgCss/SvgCssUri/SvgFromXml helpers. svgo also uses its own XAST adapter; local icon hooks process reviewed committed assets, not remote uploads. These adapters are not claimed generally safe. Neither domutils nor css-select is shipped in browser/Worker inventories. There is no 3.x vendor fix; forcing incompatible domutils 4.1.0 is not part of this client repair. All copies and complete consumer trees, frozen lock and release commands are pinned. New consumers, changed source/advisory/version facts, untrusted document tooling or runtime bundling invalidate this restricted-use review; raw findings remain visible.",
+      "advisories": [
+        {
+          "id": "GHSA-42h4-gpjh-8xhf",
+          "supplierId": 1254456,
+          "cwe": "CWE-407",
+          "url": "https://github.com/advisories/GHSA-42h4-gpjh-8xhf",
+          "package": "domutils",
+          "severity": "high",
+          "title": "domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets()",
+          "vulnerable": ">=1.3.0 <=4.0.2",
+          "patched": ">=4.1.0",
+          "versions": ["3.2.2"]
+        },
+        {
+          "id": "GHSA-qx47-vpjg-465w",
+          "supplierId": 1254457,
+          "cwe": "CWE-407",
+          "url": "https://github.com/advisories/GHSA-qx47-vpjg-465w",
+          "package": "domutils",
+          "severity": "moderate",
+          "title": "domutils: Deeply nested documents make find() and findAll() take quadratic time",
+          "vulnerable": ">=3.1.0 <=4.0.2",
+          "patched": ">=4.1.0",
+          "versions": ["3.2.2"]
+        },
+        {
+          "id": "GHSA-f3vc-4w2g-4762",
+          "supplierId": 1254458,
+          "cwe": "CWE-674",
+          "url": "https://github.com/advisories/GHSA-f3vc-4w2g-4762",
+          "package": "domutils",
+          "severity": "moderate",
+          "title": "domutils: Deeply nested documents overflow the call stack during text extraction",
+          "vulnerable": ">=1.1.0 <=4.0.2",
+          "patched": ">=4.1.0",
+          "versions": ["3.2.2"]
+        },
+        {
+          "id": "GHSA-5pwf-qwq7-cwxj",
+          "supplierId": 1254459,
+          "cwe": "CWE-674",
+          "url": "https://github.com/advisories/GHSA-5pwf-qwq7-cwxj",
+          "package": "domutils",
+          "severity": "moderate",
+          "title": "domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById()",
+          "vulnerable": ">=1.0.0 <=4.0.2",
+          "patched": ">=4.1.0",
+          "versions": ["3.2.2"]
+        },
+        {
+          "id": "GHSA-pvqx-4ghw-x6gp",
+          "supplierId": 1254460,
+          "cwe": "CWE-407",
+          "url": "https://github.com/advisories/GHSA-pvqx-4ghw-x6gp",
+          "package": "domutils",
+          "severity": "moderate",
+          "title": "domutils: Comparing the positions of deeply nested nodes takes quadratic time",
+          "vulnerable": ">=1.5.0 <=4.0.2",
+          "patched": ">=4.1.0",
+          "versions": ["3.2.2"]
+        },
+        {
+          "id": "GHSA-67qx-9g9r-35qr",
+          "supplierId": 1254538,
+          "cwe": "CWE-770",
+          "url": "https://github.com/advisories/GHSA-67qx-9g9r-35qr",
+          "package": "domutils",
+          "severity": "high",
+          "title": "domutils: Nested feed items multiply media objects in getFeed()",
+          "vulnerable": ">=2.8.0 <=4.0.2",
+          "patched": ">=4.1.0",
+          "versions": ["3.2.2"]
+        }
+      ]
+    },
     "css-what": {
       "inventorySha256": "b968f0fbbc01e794d3a92ab214f42f57d067fcae05de54e073ac20be9ace9a86",
       "assessment": "Both complete installed parser copies (6.2.2 under css-select 5.2.2 and 7.0.0), css-select 5.2.2/6.0.0 and SVGO 4.1.0 source trees were inventoried. Actual parseSelector pseudo recursion and stringify recursive token.data calls, and missing structural delimiters in both name-escape sets, were reviewed against all three primary advisories. These suppliers remain vulnerable for arbitrary hostile selectors, not patched or generally safe. The only other consumer of css-select 5 is react-native-svg's native CSS middleware: inlineStyles generates selectors from css-tree then applies them to XML, and SvgCss/SvgCssUri/SvgWithCss can accept external CSS; SyntaxError-only handling is NOT a recursion mitigation. This app imports none of those CSS helpers. Both css-what and css-select must remain absent from the actual static-web/Worker runtime inventory. SVGO lib/style.js includesAttrSelector and plugins/removeDeprecatedAttrs parse stylesheet selectors, and xast selection uses css-select 6; accepted hook input is reviewed checked-in artwork only, not uploaded SVG, remote styles or a public selector service. General native CSS rendering, the downloader, or unreviewed SVG optimization is outside this exact static-web release boundary. Full copies/consumer source trees, lock, hook tasks and release commands are bound; any runtime bundling, new advisory or source/config drift fails closed.",
@@ -336,7 +432,7 @@
     },
     "tar": {
       "inventorySha256": "fa9fe7ebe60942b016eccca84105c14d8c0a9aae60870a63e10f2615a4d360fa",
-      "assessment": "The only installed direct consumer of tar 7.5.21 is @crowdin/cli 4.14.2 jdeploy-bundle/jdeploy.js extractTarGz, used by optional Java-runtime downloading when Crowdin is explicitly invoked. Its download/extract path and package manifest were reviewed: no install lifecycle exists. Accepted postinstall and prepare run only the bound lexicons/catalogs scripts; none of the exact release commands invokes Crowdin or accepts archive uploads. The downloader is not claimed safe: symlink containment, PAX framing/injection/NUL and resource-exhaustion vulnerabilities remain real, including its non-checksummed Zulu-download path. The December 2 findings additionally cover quadratic parent-prefix allocation from unchecked symlink linkpath depth and synchronous decompression/zero-size-entry queues without effective consumer backpressure. The installed getDirs/reserve, unpack CHECKPATH/CHECKFS and parser UNZIP/QUEUE paths were inspected; neither a catch handler nor a decompression-ratio limit is accepted as mitigation. Complete tar and Crowdin source inventories, the frozen lock and every accepted command remain unchanged. Crowdin sync, native/archive services and general package extraction are not accepted operations. A blind tar 8 override is not used because upstream documents incompatible stream/API/option changes. Any new caller, lifecycle, Crowdin invocation, configuration/lock drift or browser/Worker bundling invalidates this exact bounded assessment. Raw supplier findings remain visible; no vendor fix is claimed.",
+      "assessment": "The only installed direct consumer of tar 7.5.21 is @crowdin/cli 4.14.2 jdeploy-bundle/jdeploy.js extractTarGz, used by optional Java-runtime downloading when Crowdin is explicitly invoked. Its download/extract path and package manifest were reviewed: no install lifecycle exists. Accepted postinstall and prepare run only the bound lexicons/catalogs scripts; none of the exact release commands invokes Crowdin or accepts archive uploads. The downloader is not claimed safe: symlink containment, PAX framing/injection/NUL and resource-exhaustion vulnerabilities remain real, including its non-checksummed Zulu-download path. The December findings additionally cover quadratic parent-prefix allocation from unchecked symlink linkpath depth, synchronous decompression/zero-size-entry queues without effective consumer backpressure, and GHSA-9239-v992-p74f post-inflation maxDecompressionRatio bypass and post-SAW_EOF BUFFERCONCAT unbounded buffering. The installed getDirs/reserve, unpack CHECKPATH/CHECKFS and parser UNZIP/QUEUE/BUFFERCONCAT paths were inspected; neither a catch handler nor a decompression-ratio limit is accepted as mitigation. Complete tar and Crowdin source inventories, the frozen lock and every accepted command remain unchanged. Crowdin sync, native/archive services and general package extraction are not accepted operations. A blind tar 8 override is not used because upstream documents incompatible stream/API/option changes. Any new caller, lifecycle, Crowdin invocation, configuration/lock drift or browser/Worker bundling invalidates this exact bounded assessment. Raw supplier findings remain visible; no vendor fix is claimed.",
       "advisories": [
         {
           "id": "GHSA-mhqm-9wj8-w7r4",
@@ -562,6 +658,18 @@
           "package": "tar",
           "severity": "high",
           "title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
+          "vulnerable": "<8.0.0",
+          "patched": ">=8.0.0",
+          "versions": ["7.5.21"]
+        },
+        {
+          "id": "GHSA-9239-v992-p74f",
+          "supplierId": 1253684,
+          "cwe": "CWE-770",
+          "url": "https://github.com/advisories/GHSA-9239-v992-p74f",
+          "package": "tar",
+          "severity": "high",
+          "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
           "versions": ["7.5.21"]
