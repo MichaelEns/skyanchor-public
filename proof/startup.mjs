@@ -33,7 +33,7 @@ export async function verifyStartup({
     anchor,
   )
 
-  for (const scenario of [
+  const scenarios = [
     'geo',
     'geo-cached-adult',
     'refresh',
@@ -48,7 +48,23 @@ export async function verifyStartup({
     'fade-cancel',
     'fade-pause',
     'cached-geo',
-  ]) {
+    'boot-signal-delay',
+  ]
+  const attribution = process.argv.includes('--startup-attribution-only')
+  const selected = attribution
+    ? scenarios.filter(scenario =>
+        ['foreground', 'aborted-refresh', 'fade-pause'].includes(scenario),
+      )
+    : scenarios
+  for (const scenario of Array.from(
+    {length: attribution ? 8 : 1},
+    () => selected,
+  ).flat()) {
+    if (
+      process.argv.includes('--startup-watchdog-only') &&
+      scenario !== 'boot-signal-delay'
+    )
+      continue
     if (
       process.argv.includes('--startup-foreground-only') &&
       scenario !== 'foreground'
@@ -198,6 +214,9 @@ export async function verifyStartup({
     const timelineRequests = new Map()
     const savedWindowRequests = new Map()
     const bootRequests = new Map()
+    const documentRequests = []
+    const xrpcRequests = []
+    const consoleMarkers = new Set()
     const transitions = []
     let phase = 'boot'
     let current
@@ -207,6 +226,81 @@ export async function verifyStartup({
       .first()
     try {
       await mockUpstream(context)
+      await context.addInitScript(
+        expected => {
+          const get = Storage.prototype.getItem
+          const set = Storage.prototype.setItem
+          const samples = []
+          const record = (operation, value) => {
+            if (samples.length < 80)
+              samples.push({
+                operation,
+                at: performance.now(),
+                ...(value === undefined
+                  ? {}
+                  : {
+                      present: value !== null,
+                      characters: value?.length ?? 0,
+                      matchesSeed: value === expected,
+                      currentReference: /"currentAccount"\s*:\s*\{/.test(
+                        value ?? '',
+                      ),
+                    }),
+                visibility: document.visibilityState,
+                focused: document.hasFocus(),
+                online: navigator.onLine,
+              })
+          }
+          window.fixtureStartupRootStorage = samples
+          Storage.prototype.getItem = function (key) {
+            const value = get.call(this, key)
+            if (key === 'BSKY_STORAGE' && this === window.localStorage)
+              record('read', value)
+            return value
+          }
+          Storage.prototype.setItem = function (key, value) {
+            const result = set.call(this, key, value)
+            if (key === 'BSKY_STORAGE' && this === window.localStorage)
+              record('write', value)
+            return result
+          }
+          window.addEventListener('skyanchor-startup', event => {
+            if (
+              ['storage', 'session', 'ready', 'blocked', 'retry'].includes(
+                event.detail,
+              )
+            )
+              record('phase:' + event.detail)
+          })
+        },
+        entries.find(entry => entry.name === 'BSKY_STORAGE').value,
+      )
+      if (scenario === 'boot-signal-delay') {
+        await context.addInitScript(() => {
+          const dispatch = window.dispatchEvent
+          const pending = []
+          let released = false
+          window.dispatchEvent = function (event) {
+            if (!released && event.type === 'skyanchor-startup') {
+              pending.push(event)
+              return true
+            }
+            return dispatch.call(this, event)
+          }
+          document.addEventListener(
+            'DOMContentLoaded',
+            () => {
+              setTimeout(() => {
+                released = true
+                for (const event of pending) dispatch.call(window, event)
+                window.dispatchEvent = dispatch
+                window.fixtureStartupSignalReleased = true
+              }, 2500)
+            },
+            {once: true},
+          )
+        })
+      }
       if (scenario.startsWith('fade-')) {
         await context.addInitScript(scenario => {
           const animate = Element.prototype.animate
@@ -276,8 +370,28 @@ export async function verifyStartup({
         await route.fallback()
       })
       current = await context.newPage()
+      current.on('console', message => {
+        for (const [needle, category] of [
+          ['data failed validation on read', 'persisted-validation-failed'],
+          ['failed to parse root state', 'persisted-json-parse-failed'],
+          ['local initialization failed', 'local-initialization-rejected'],
+          ['resumeSession failed', 'session-resume-rejected'],
+        ])
+          if (message.text().includes(needle)) consoleMarkers.add(category)
+      })
       current.on('request', request => {
         const url = new URL(request.url())
+        if (url.pathname.startsWith('/xrpc/') && xrpcRequests.length < 100)
+          xrpcRequests.push({path: url.pathname, phase, started: Date.now()})
+        if (
+          request.isNavigationRequest() &&
+          request.frame() === current.mainFrame()
+        )
+          documentRequests.push({
+            phase,
+            path: url.pathname,
+            started: Date.now(),
+          })
         if (url.pathname === '/xrpc/app.bsky.feed.getPosts')
           savedWindowRequests.set(request, {phase, started: Date.now()})
         if (
@@ -365,8 +479,30 @@ export async function verifyStartup({
         origin + (scenario === 'geo-cached-adult' ? '/moderation' : '/'),
         {waitUntil: 'commit'},
       )
-      if (!scenario.startsWith('fade-'))
+      if (!scenario.startsWith('fade-') && scenario !== 'boot-signal-delay')
         await expect.poll(() => reached, {timeout: 5000}).toBeGreaterThan(0)
+      if (scenario === 'boot-signal-delay') {
+        await current.waitForFunction(
+          () => window.fixtureStartupSignalReleased,
+          undefined,
+          {timeout: 10_000},
+        )
+        assert.equal(
+          await current.evaluate(() => typeof window.__BUNDLE_START_TIME__),
+          'number',
+        )
+        assert.equal(
+          documentRequests.length,
+          1,
+          'A running bundle must not be automatically reloaded while its phase signal is pending',
+        )
+        assert.equal(
+          await current.evaluate(() =>
+            sessionStorage.getItem('skyanchor:stale-reload'),
+          ),
+          null,
+        )
+      }
       if (scenario === 'foreground') {
         await current.clock.setSystemTime(new Date(Date.now() + 3_600_000))
         await current.evaluate(() => {
@@ -735,6 +871,12 @@ export async function verifyStartup({
         timelineRequests: [...timelineRequests.values()],
         savedWindowRequests: [...savedWindowRequests.values()],
         bootRequests: [...bootRequests.values()],
+        documentRequests,
+        rootStorage: await current.evaluate(
+          () => window.fixtureStartupRootStorage,
+        ),
+        xrpcRequests,
+        consoleMarkers: [...consoleMarkers],
         reached,
         transitions,
       })
@@ -749,12 +891,24 @@ export async function verifyStartup({
         unexpectedFailures,
         pageErrors,
         bootRequests: [...bootRequests.values()],
+        documentRequests,
+        xrpcRequests,
+        consoleMarkers: [...consoleMarkers],
         reached,
         bootState: await current.evaluate(() => ({
           phase:
             document.documentElement.dataset.skyanchorStartupPhase ?? 'scripts',
           ready: document.readyState,
           visibleRows: document.querySelectorAll('[data-skyanchor-key]').length,
+          path: location.pathname,
+          bundleStarted: typeof window.__BUNDLE_START_TIME__ === 'number',
+          staleReloadAt: sessionStorage.getItem('skyanchor:stale-reload'),
+          rootStorage: window.fixtureStartupRootStorage,
+          visibility: document.visibilityState,
+          focused: document.hasFocus(),
+          online: navigator.onLine,
+          progressBars: document.querySelectorAll('[role="progressbar"]')
+            .length,
           hasCachedGeo: Object.keys(localStorage).some(key =>
             /bsky_device\\geolocationServiceResponse$/.test(key),
           ),

@@ -49,6 +49,7 @@ export function useReadingPlace({
   const exactTarget = useRef(false)
   const initialized = useRef(false)
   const activated = useRef(false)
+  const restoringEntry = useRef(false)
   const suspended = useRef(false)
   const leaving = useRef(false)
   const correcting = useRef(false)
@@ -114,6 +115,7 @@ export function useReadingPlace({
     exactTarget.current = false
     initialized.current = false
     activated.current = false
+    restoringEntry.current = false
     suspended.current = false
     leaving.current = false
     localSaveFailed.current = false
@@ -230,6 +232,12 @@ export function useReadingPlace({
   function capture(intentional = false, reading = false) {
     if (leaving.current || switching.current || capturePaused.current)
       return undefined
+    if (restoringEntry.current && !intentional) {
+      const delta = correct(true)
+      if (delta === undefined || Math.abs(delta) > READING_POSITION_TOLERANCE)
+        return localSaveFailed.current ? undefined : desired.current
+      return desired.current ? savePlace(desired.current) : undefined
+    }
     if (correcting.current || !initialized.current)
       return localSaveFailed.current ? undefined : desired.current
     const place = snapshot()
@@ -388,7 +396,8 @@ export function useReadingPlace({
     )
       return
     const chosen = chooseAnchor(desired.current, latest.current.keys)
-    if (exactTarget.current && chosen.fallback) return
+    if ((exactTarget.current || restoringEntry.current) && chosen.fallback)
+      return
     if (chosen.fallback)
       setNotice(
         chosen.key
@@ -406,7 +415,14 @@ export function useReadingPlace({
       clearScrollIntent()
       correcting.current = true
       const beforeY = window.scrollY
-      window.scrollBy({top: delta, behavior: 'instant'})
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({
+          top: Math.max(0, beforeY + delta),
+          behavior: 'instant',
+        })
+      } else {
+        window.scrollBy({top: delta, behavior: 'instant'})
+      }
       correctedScrollY.current = window.scrollY
       const moved = Math.abs(window.scrollY - beforeY) > 0.5
       cancelAnimationFrame(correctionFrame.current)
@@ -435,6 +451,13 @@ export function useReadingPlace({
     return delta
   }
 
+  /** Native scrolling can change geometry before its scroll event is delivered. */
+  function finishEntryRestoreBeforeTouch() {
+    if (!restoringEntry.current) return
+    correct(true)
+    restoringEntry.current = false
+  }
+
   useLayoutEffect(() => {
     if (!enabled) {
       activated.current = false
@@ -460,12 +483,14 @@ export function useReadingPlace({
         capturePaused.current = true
         panningUntil.current = 0
         restoringFocus = true
+        restoringEntry.current = true
       }
     } else if (!wasActivated && initialized.current && desired.current) {
       exactTarget.current = true
       capturePaused.current = true
       panningUntil.current = 0
       restoringFocus = true
+      restoringEntry.current = true
     }
     if (!initialized.current) {
       try {
@@ -529,6 +554,12 @@ export function useReadingPlace({
       const intentional =
         scrollContact.current !== undefined ||
         Date.now() < userScrollUntil.current
+      if (restoringEntry.current && !intentional) {
+        cancelAnimationFrame(frame)
+        frame = 0
+        correct(true)
+        return
+      }
       if (capturePaused.current && !intentional) return
       if (correcting.current) {
         cancelAnimationFrame(correctionFrame.current)
@@ -619,6 +650,7 @@ export function useReadingPlace({
           return
         }
       }
+      finishEntryRestoreBeforeTouch()
       rememberJumpStart()
       departures.delete(entry)
       scrollContact.current = 'touch'
@@ -652,6 +684,8 @@ export function useReadingPlace({
       panningUntil.current = Date.now() + 150
     }
     const onWheel = () => {
+      // Trusted wheel delivery can follow its native scroll; do not replay it.
+      restoringEntry.current = false
       touchScrolling.current = false
       if (Date.now() >= userScrollUntil.current) rememberJumpStart()
       departures.delete(entry)
@@ -841,6 +875,14 @@ export function useReadingPlace({
       )
         return
       if (!desired.current || !lifetime.current.alive) return
+      restoringEntry.current = true
+      if (
+        scrollContact.current === undefined &&
+        Date.now() >= userScrollUntil.current
+      ) {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
       cancelIntent()
       if (correct(true) !== undefined) {
         capturePaused.current = false
@@ -893,10 +935,11 @@ export function useReadingPlace({
       initialized.current = true
       panningUntil.current = 0
       flushSync(update)
-      correct()
+      correct(true)
     },
     abandonTarget(update: () => void) {
       clearScrollIntent()
+      restoringEntry.current = false
       pendingTarget.current?.cancel()
       desired.current = undefined
       capturePaused.current = true
@@ -909,6 +952,7 @@ export function useReadingPlace({
       signal?: AbortSignal,
     ): Promise<void> {
       pendingTarget.current?.cancel()
+      restoringEntry.current = false
       panningUntil.current = 0
       clearScrollIntent()
       capturePaused.current = false
