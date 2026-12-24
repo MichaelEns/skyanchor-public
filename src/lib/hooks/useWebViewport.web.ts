@@ -43,6 +43,8 @@ export function useWebViewport() {
     const viewport = window.visualViewport
     const root = document.documentElement
     let frame = 0
+    let repaintFrame = 0
+    let wasHidden = false
     let settling: ReturnType<typeof setTimeout>[] = []
     let reportedInvalid = false
     const update = () => {
@@ -70,7 +72,7 @@ export function useWebViewport() {
         const maxScrollY = Math.max(0, root.scrollHeight - root.clientHeight)
         const elastic = window.scrollY < 0 || window.scrollY > maxScrollY
         let fixedBottom = standaloneShell ? layoutHeight : root.clientHeight
-        if (footer?.getClientRects().length && !standaloneShell && !elastic) {
+        if (footer?.getClientRects().length && !elastic) {
           const style = getComputedStyle(footer)
           const translation =
             style.transform === 'none'
@@ -92,6 +94,19 @@ export function useWebViewport() {
           },
           fixedBottom,
         )
+        if (standaloneShell && !elastic) {
+          const header = document.querySelector<HTMLElement>(
+            '[data-testid="mobileHomeHeader"]',
+          )
+          if (header?.getClientRects().length) {
+            const headerStyle = getComputedStyle(header)
+            const currentTop = parseFloat(headerStyle.top) || 0
+            const fixedTop = header.getBoundingClientRect().top - currentTop
+            if (Number.isFinite(fixedTop) && fixedTop < -1) {
+              edges = {...edges, top: -fixedTop}
+            }
+          }
+        }
       } catch (error) {
         if (!reportedInvalid) {
           logger.error('Could not position web shell: invalid viewport', {
@@ -121,12 +136,38 @@ export function useWebViewport() {
       for (const timer of settling) clearTimeout(timer)
       settling = []
     }
-    const reconcile = () => {
+    const reconcile = (event?: Event) => {
       stopSettling()
       // A suspended frame or the first restored viewport reading may be stale.
       cancelAnimationFrame(frame)
       frame = 0
-      if (document.visibilityState === 'hidden') return
+      if (document.visibilityState === 'hidden') {
+        wasHidden = true
+        return
+      }
+      const returned =
+        wasHidden || Boolean(event && 'persisted' in event && event.persisted)
+      wasHidden = false
+      const standalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        ('standalone' in navigator && navigator.standalone === true)
+      if (
+        returned &&
+        standalone &&
+        typeof document.getElementById === 'function'
+      ) {
+        const appRoot = document.getElementById('root')
+        if (appRoot) {
+          cancelAnimationFrame(repaintFrame)
+          // Force WebKit to re-composite #root if it dropped the backing store while in SFSafariViewController.
+          appRoot.style.opacity = '0.9999'
+          void appRoot.offsetHeight
+          repaintFrame = requestAnimationFrame(() => {
+            repaintFrame = 0
+            appRoot.style.opacity = ''
+          })
+        }
+      }
       update()
       settling = [50, 150, 300, 600, 1000, 1500].map(delay =>
         setTimeout(schedule, delay),
@@ -147,6 +188,7 @@ export function useWebViewport() {
     return () => {
       stopSettling()
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(repaintFrame)
       resizeObserver.disconnect()
       viewport?.removeEventListener('resize', schedule)
       viewport?.removeEventListener('scroll', schedule)
