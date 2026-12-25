@@ -36,7 +36,7 @@ import {
 import {verifyProfileReading} from './profile-reading.mjs'
 import {verifyProfileBack} from './profile-back.mjs'
 import {verifyAuthContrast} from './auth-contrast.mjs'
-import {verifyStartup} from './startup.mjs'
+import {scrollPostIntoView, verifyStartup} from './startup.mjs'
 import {installViewportFixture, verifyViewport} from './viewport.mjs'
 import {
   readingPanel,
@@ -1912,11 +1912,7 @@ async function runBrowserProof() {
   await page.screenshot({path: 'proof-desktop.png', fullPage: false})
   await phonePage.screenshot({path: 'proof-phone.png', fullPage: false})
   if (process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-    await phonePage
-      .locator('[data-skyanchor-key]')
-      .filter({hasText: 'Fixture post 20.'})
-      .first()
-      .scrollIntoViewIfNeeded()
+    await scrollPostIntoView(phonePage, 'Fixture post 20.')
     await phonePage.evaluate(() => window.scrollBy(0, 80))
     await phonePage.waitForTimeout(250)
     const phonePlace = await phonePage.evaluate(
@@ -2103,11 +2099,7 @@ async function runBrowserProof() {
       report.passed = true
       return
     }
-    const row = page
-      .locator('[data-skyanchor-key]')
-      .filter({hasText: 'Fixture post 20.'})
-      .first()
-    await row.scrollIntoViewIfNeeded()
+    const row = await scrollPostIntoView(page, 'Fixture post 20.')
     await page.evaluate(() => window.scrollBy(0, 160))
     await page.waitForTimeout(250)
     const saved = await page.evaluate(

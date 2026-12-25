@@ -31,6 +31,9 @@ export function useReadingPlace({
   save,
   onJump,
   onRead,
+  ensureKeyMounted,
+  onPreserveAnchor,
+  onUserScroll,
 }: {
   did: string | undefined
   feed?: ReadingFeed
@@ -41,6 +44,9 @@ export function useReadingPlace({
   save: (place: ReadingPlace) => void
   onJump?: (place: ReadingPlace) => void
   onRead?: () => void
+  ensureKeyMounted?: (key: string) => boolean
+  onPreserveAnchor?: (key: string | undefined) => void
+  onUserScroll?: () => void
 }) {
   const {t: l} = useLingui()
   const route = useRoute()
@@ -60,6 +66,7 @@ export function useReadingPlace({
   const scrollContact = useRef<'touch' | number | undefined>(undefined)
   const touchScrolling = useRef(false)
   const touchStartY = useRef(0)
+  const cancelledPendingOnTouch = useRef(false)
   const readingInput = useRef(false)
   const intentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -143,8 +150,28 @@ export function useReadingPlace({
     const timer = setTimeout(() => setNotice(''), 30_000)
     return () => clearTimeout(timer)
   }, [notice])
-  const latest = useRef({keys, save, headerOffset, enabled, onJump, onRead})
-  latest.current = {keys, save, headerOffset, enabled, onJump, onRead}
+  const latest = useRef({
+    keys,
+    save,
+    headerOffset,
+    enabled,
+    onJump,
+    onRead,
+    ensureKeyMounted,
+    onPreserveAnchor,
+    onUserScroll,
+  })
+  latest.current = {
+    keys,
+    save,
+    headerOffset,
+    enabled,
+    onJump,
+    onRead,
+    ensureKeyMounted,
+    onPreserveAnchor,
+    onUserScroll,
+  }
   const keySignature = keys.join('\n')
   const getRoot = () =>
     document.querySelector<HTMLElement>(
@@ -185,12 +212,46 @@ export function useReadingPlace({
             ?.getAttribute('data-skyanchor-feed') === feed,
       )
 
+  const getNodeByKey = (key: string) => {
+    const root = getRoot()
+    if (!root) return undefined
+    const selector =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? `[data-skyanchor-key="${CSS.escape(key)}"]`
+        : '[data-skyanchor-key]'
+    const nodes = root.querySelectorAll<HTMLElement>(selector)
+    for (const node of nodes) {
+      if (
+        node.getAttribute('data-skyanchor-key') === key &&
+        node.getClientRects().length &&
+        node
+          .closest('[data-skyanchor-account]')
+          ?.getAttribute('data-skyanchor-account') === did &&
+        node
+          .closest('[data-skyanchor-feed]')
+          ?.getAttribute('data-skyanchor-feed') === feed
+      ) {
+        return node
+      }
+    }
+    return undefined
+  }
+
   const isElastic = () =>
     window.scrollY < 0 ||
     window.scrollY >
       document.documentElement.scrollHeight -
         document.documentElement.clientHeight +
         1
+
+  const hasExposedTopSpacer = () => {
+    const spacer = getRoot()?.querySelector?.<HTMLElement>(
+      '[data-skyanchor-virtual-spacer="top"]',
+    )
+    if (!spacer) return false
+    const rect = spacer.getBoundingClientRect()
+    return rect.height > 0 && rect.bottom > visibleHeaderBottom() + 1
+  }
 
   function snapshot() {
     if (
@@ -202,9 +263,11 @@ export function useReadingPlace({
       return undefined
     if (!latest.current.enabled || suspended.current || !did || isElastic())
       return undefined
+    if (hasExposedTopSpacer()) return undefined
+    const headerBottom = visibleHeaderBottom()
     const nodes = getNodes()
     const node = nodes.find(
-      node => node.getBoundingClientRect().bottom > visibleHeaderBottom() + 1,
+      node => node.getBoundingClientRect().bottom > headerBottom + 1,
     )
     if (
       !node ||
@@ -223,8 +286,27 @@ export function useReadingPlace({
     const place: ReadingPlace = {
       version: 1,
       anchor: key,
-      offset: node.getBoundingClientRect().top - visibleHeaderBottom(),
+      offset: node.getBoundingClientRect().top - headerBottom,
       neighbors,
+    }
+    return place
+  }
+
+  function preserveSubpixelPlace(
+    place: ReadingPlace,
+    intentional = false,
+    reading = false,
+  ) {
+    if (
+      !intentional &&
+      !reading &&
+      desired.current &&
+      Math.abs(desired.current.offset % 1) > 0.001 &&
+      place.anchor === desired.current.anchor &&
+      Math.abs(place.offset - desired.current.offset) <=
+        READING_POSITION_TOLERANCE
+    ) {
+      return desired.current
     }
     return place
   }
@@ -240,7 +322,13 @@ export function useReadingPlace({
     }
     if (correcting.current || !initialized.current)
       return localSaveFailed.current ? undefined : desired.current
-    const place = snapshot()
+    const rawPlace = snapshot()
+    const place = rawPlace
+      ? preserveSubpixelPlace(rawPlace, intentional, reading)
+      : undefined
+    if (place && place === desired.current && !intentional && !reading) {
+      return localSaveFailed.current ? undefined : desired.current
+    }
     return place
       ? savePlace(place, intentional, reading)
       : localSaveFailed.current
@@ -292,7 +380,8 @@ export function useReadingPlace({
           return
         }
         try {
-          const place = snapshot()
+          const rawPlace = snapshot()
+          const place = rawPlace ? preserveSubpixelPlace(rawPlace) : undefined
           if (place) {
             const saved = savePlace(place, false, false)
             if (!saved)
@@ -382,6 +471,7 @@ export function useReadingPlace({
     )
       return
     if (Date.now() < panningUntil.current) return
+    if (jumpStart.current && Date.now() - jumpStart.current.at <= 250) return
     if (
       !lifetime.current.alive ||
       lifetime.current.did !== did ||
@@ -404,10 +494,26 @@ export function useReadingPlace({
           ? l`Saved post is missing or moderated. Resumed at a nearby post; intervening history may be missing.`
           : l`Saved place is unavailable in this window. Load new posts to try connecting current history.`,
       )
-    const node = getNodes().find(
-      node => node.getAttribute('data-skyanchor-key') === chosen.key,
-    )
-    if (!node) return
+    const node = chosen.key ? getNodeByKey(chosen.key) : undefined
+    if (!node) {
+      if (chosen.key && latest.current.ensureKeyMounted?.(chosen.key)) {
+        if (allowFollowUp) {
+          cancelAnimationFrame(correctionFrame.current)
+          correctionFrame.current = requestAnimationFrame(() => {
+            if (
+              !switching.current &&
+              !leaving.current &&
+              !suspended.current &&
+              scrollContact.current === undefined &&
+              Date.now() >= userScrollUntil.current
+            ) {
+              correct(ignoreElastic, false)
+            }
+          })
+        }
+      }
+      return
+    }
     const offset = chosen.fallback ? 0 : desired.current.offset
     const delta =
       node.getBoundingClientRect().top - visibleHeaderBottom() - offset
@@ -500,6 +606,13 @@ export function useReadingPlace({
         setNotice(l`Saved place is invalid. It was not restored.`)
       }
       initialized.current = true
+      if (
+        desired.current &&
+        scrollContact.current === undefined &&
+        Date.now() >= userScrollUntil.current
+      ) {
+        panningUntil.current = 0
+      }
     }
     const delta = correct(restoringFocus)
     if (restoringFocus) {
@@ -527,6 +640,8 @@ export function useReadingPlace({
     let frame = 0
     let viewportWidth = window.innerWidth
     let viewportHeight = window.innerHeight
+    let visualViewportHeight =
+      window.visualViewport?.height ?? window.innerHeight
     lastScrollY.current = window.scrollY
     const rememberJumpStart = () => {
       const place = snapshot()
@@ -551,6 +666,7 @@ export function useReadingPlace({
         return
       // Explicit placement owns layout scrolls; its input handlers cancel it.
       if (switching.current) return
+      if (cancelledPendingOnTouch.current && !readingInput.current) return
       const intentional =
         scrollContact.current !== undefined ||
         Date.now() < userScrollUntil.current
@@ -574,18 +690,19 @@ export function useReadingPlace({
       if (
         !reading &&
         start &&
-        Date.now() - start.at <= 250 &&
+        Date.now() - start.at <= 600 &&
         window.scrollY <= READING_POSITION_TOLERANCE &&
         start.y - Math.max(0, window.scrollY) >=
           (window.visualViewport?.height ?? window.innerHeight)
       ) {
         jumpStart.current = undefined
+        latest.current.onUserScroll?.()
         latest.current.onJump?.(start.place)
       }
       if (isElastic()) return
       if (
         window.scrollY > previousY ||
-        (jumpStart.current && Date.now() - jumpStart.current.at > 250)
+        (jumpStart.current && Date.now() - jumpStart.current.at > 600)
       )
         jumpStart.current = undefined
       if (window.scrollY < previousY && !jumpStart.current && desired.current)
@@ -606,13 +723,27 @@ export function useReadingPlace({
       cancelAnimationFrame(frame)
       if (intentional) continueScrollIntent()
       const epoch = intentEpoch.current
-      frame = requestAnimationFrame(() => {
+      const runCapture = (retriesLeft: number) => {
         frame = 0
-        capture(
-          intentional && epoch === intentEpoch.current,
-          reading && epoch === intentEpoch.current,
-        )
-      })
+        const allowIntent = intentional && epoch === intentEpoch.current
+        const allowReading = reading && epoch === intentEpoch.current
+        if (
+          latest.current.enabled &&
+          !suspended.current &&
+          !isElastic() &&
+          !snapshot() &&
+          retriesLeft > 0
+        ) {
+          panningUntil.current = Math.max(
+            panningUntil.current,
+            Date.now() + 150,
+          )
+          frame = requestAnimationFrame(() => runCapture(retriesLeft - 1))
+          return
+        }
+        capture(allowIntent, allowReading)
+      }
+      frame = requestAnimationFrame(() => runCapture(5))
     }
     const flushCapture = () => {
       if (!frame) return
@@ -621,16 +752,19 @@ export function useReadingPlace({
       // Flush real pending reading locally, without granting sharing intent.
       capture()
     }
-    const observer = new ResizeObserver(() => correct())
-    const mutations = new MutationObserver(() => correct())
-    getNodes().forEach(node => observer.observe(node))
-    const root = getNodes()[0]?.closest('[data-skyanchor-feed]')
+    const observer = new ResizeObserver(() => {
+      if (!frame) correct()
+    })
+    const mutations = new MutationObserver(() => {
+      if (!frame) correct()
+    })
+    const root = getRoot()
     if (root) {
       observer.observe(root)
       // Async content can move the anchor before ResizeObserver is delivered.
       mutations.observe(root, {childList: true, subtree: true})
       if (root.parentElement) observer.observe(root.parentElement)
-      const profile = root.closest('[data-testid="profileScreen"]')
+      const profile = root.closest?.('[data-testid="profileScreen"]')
       if (profile) observer.observe(profile)
     }
     window.addEventListener('scroll', onScroll, {passive: true})
@@ -657,10 +791,14 @@ export function useReadingPlace({
       touchScrolling.current = true
       readingInput.current = false
       touchStartY.current = window.scrollY
+      cancelledPendingOnTouch.current = Boolean(pendingTarget.current)
       continueScrollIntent()
       leaving.current = false
       capturePaused.current = false
+      cancelAnimationFrame(correctionFrame.current)
+      correcting.current = false
       pendingTarget.current?.cancel()
+      latest.current.onUserScroll?.()
       panningUntil.current = Infinity
     }
     const onPanMove = () => {
@@ -668,18 +806,51 @@ export function useReadingPlace({
     }
     const onPanEnd = () => {
       if (scrollContact.current !== 'touch') return
+      const cancelledPending = cancelledPendingOnTouch.current
+      cancelledPendingOnTouch.current = false
       const topJump =
         !readingInput.current &&
         window.scrollY <= READING_POSITION_TOLERANCE &&
         touchStartY.current - Math.max(0, window.scrollY) >=
           (window.visualViewport?.height ?? window.innerHeight)
       // The final native scroll event can arrive after touchend and layout.
-      if (window.scrollY !== touchStartY.current && !topJump) {
-        capture(true, readingInput.current)
+      if (
+        window.scrollY !== touchStartY.current &&
+        !topJump &&
+        (!cancelledPending || readingInput.current)
+      ) {
+        if (!snapshot()) {
+          const reading = readingInput.current
+          const epoch = intentEpoch.current
+          cancelAnimationFrame(frame)
+          const retry = (retriesLeft: number) => {
+            frame = 0
+            if (epoch !== intentEpoch.current) return
+            if (
+              latest.current.enabled &&
+              !suspended.current &&
+              !isElastic() &&
+              !snapshot() &&
+              retriesLeft > 0
+            ) {
+              frame = requestAnimationFrame(() => retry(retriesLeft - 1))
+              return
+            }
+            capture(true, reading)
+          }
+          frame = requestAnimationFrame(() => retry(5))
+        } else {
+          capture(true, readingInput.current)
+        }
         if (readingInput.current) lastScrollY.current = window.scrollY
       }
       scrollContact.current = undefined
-      continueScrollIntent()
+      if (cancelledPending && !readingInput.current) {
+        clearScrollIntent()
+        capturePaused.current = true
+      } else {
+        continueScrollIntent()
+      }
       pendingTarget.current?.cancel()
       panningUntil.current = Date.now() + 150
     }
@@ -693,7 +864,10 @@ export function useReadingPlace({
       readingInput.current = true
       leaving.current = false
       capturePaused.current = false
+      cancelAnimationFrame(correctionFrame.current)
+      correcting.current = false
       pendingTarget.current?.cancel()
+      latest.current.onUserScroll?.()
       panningUntil.current = Date.now() + 150
     }
     window.addEventListener('touchstart', onPanStart, {passive: true})
@@ -783,18 +957,23 @@ export function useReadingPlace({
     }
     const onResize = () => {
       if (suspended.current || document.visibilityState === 'hidden') return
+      const nextVisualViewportHeight =
+        window.visualViewport?.height ?? window.innerHeight
       const heightChangedDuringTouch =
         touchScrolling.current &&
         window.innerWidth === viewportWidth &&
-        window.innerHeight !== viewportHeight
+        (window.innerHeight !== viewportHeight ||
+          nextVisualViewportHeight !== visualViewportHeight)
       viewportWidth = window.innerWidth
       viewportHeight = window.innerHeight
+      visualViewportHeight = nextVisualViewportHeight
       // Mobile browser bars can resize the viewport during the same swipe.
       if (heightChangedDuringTouch) return
       const jump = jumpStart.current
+      const hadPendingScroll = Boolean(frame)
       cancelIntent()
       flushCapture()
-      correct()
+      if (!hadPendingScroll || snapshot()) correct()
       if (!correcting.current && jump && window.scrollY < jump.y)
         jumpStart.current = jump
     }
@@ -849,8 +1028,9 @@ export function useReadingPlace({
       if (!detail || typeof detail !== 'object' || !('target' in detail)) return
       const target = detail.target
       if (!(target instanceof Node) || !getRoot()?.contains(target)) return
-      const place = snapshot()
-      if (!place) return
+      const rawPlace = snapshot()
+      if (!rawPlace) return
+      const place = preserveSubpixelPlace(rawPlace)
       cancelIntent()
       flushCapture()
       savePlace(place)
@@ -934,7 +1114,12 @@ export function useReadingPlace({
       exactTarget.current = true
       initialized.current = true
       panningUntil.current = 0
-      flushSync(update)
+      latest.current.onPreserveAnchor?.(place.anchor)
+      try {
+        flushSync(update)
+      } finally {
+        latest.current.onPreserveAnchor?.(undefined)
+      }
       correct(true)
     },
     abandonTarget(update: () => void) {
@@ -943,6 +1128,7 @@ export function useReadingPlace({
       pendingTarget.current?.cancel()
       desired.current = undefined
       capturePaused.current = true
+      latest.current.onUserScroll?.()
       flushSync(update)
       correctedScrollY.current = window.scrollY
     },

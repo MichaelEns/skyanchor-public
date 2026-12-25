@@ -157,15 +157,15 @@ export async function verifyProfileLatest({
       const root = current
         .locator(`[data-skyanchor-feed="${identity}"]`)
         .filter({visible: true})
-      await root.locator('[data-skyanchor-key]').nth(14).waitFor()
+      await root.locator('[data-skyanchor-key]').first().waitFor()
       const following = await current.evaluate(
         key => localStorage.getItem(key),
         followingKey,
       )
-      await root
-        .locator('[data-skyanchor-key]')
-        .nth(14)
-        .scrollIntoViewIfNeeded()
+      for (let step = 0; step < 3; step++) {
+        await scrollReading(current, 600)
+        await current.waitForTimeout(120)
+      }
       await scrollReading(current, 70)
       await expect
         .poll(() => current.evaluate(key => localStorage.getItem(key), key))

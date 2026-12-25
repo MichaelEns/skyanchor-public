@@ -82,7 +82,17 @@ export async function verifyProfileReading({
   const move = async (current, identity, index, movement = 85) => {
     await closeReadingPanel(current)
     const rows = root(current, identity).locator('[data-skyanchor-key]')
-    const distance = await rows.nth(index).evaluate(node => {
+    await rows.first().waitFor()
+    let count = await rows.count()
+    if (count <= index) {
+      for (let step = 0; step < Math.ceil(index / 4); step++) {
+        await scrollReading(current, 500)
+        await current.waitForTimeout(120)
+      }
+      count = await rows.count()
+    }
+    const targetIndex = Math.min(index, Math.max(0, count - 1))
+    const distance = await rows.nth(targetIndex).evaluate(node => {
       const tabs = document.querySelector('[data-testid="profileFeedTabs"]')
       return (
         node.getBoundingClientRect().top - tabs.getBoundingClientRect().height
@@ -663,7 +673,7 @@ export async function verifyProfileReading({
       .first()
     await root(phonePage, sharon)
       .locator('[data-skyanchor-key]')
-      .nth(10)
+      .first()
       .scrollIntoViewIfNeeded()
     await expect
       .poll(async () => JSON.parse(await snapshot(phonePage, sharon)).place)

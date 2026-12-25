@@ -61,6 +61,15 @@ export type ListProps<ItemT = any> = Omit<
   desktopFixedHeight?: number | boolean
   // Web only prop to contain the scroll to the container rather than the window
   disableFullWindowScroll?: boolean
+  /** Web only: enable list virtualization regardless of feature gate. */
+  forceVirtualization?: boolean
+  /** Web only: row key to keep mounted across synchronous list updates. */
+  virtualizationAnchorKey?: string
+  /** Web only: imperative handle to mount or release a pinned virtualized row. */
+  virtualizerControlRef?: React.RefObject<{
+    ensureKeyMounted: (key: string) => boolean
+    clearPinnedKey: () => void
+  } | null>
   /**
    * @deprecated Should be using Layout components
    */
@@ -104,6 +113,9 @@ function ListImpl<ItemT>(
     extraData,
     style,
     disableVirtualization,
+    forceVirtualization,
+    virtualizationAnchorKey,
+    virtualizerControlRef,
     initialNumToRender,
     ...props
   }: ListProps<ItemT>,
@@ -197,16 +209,29 @@ function ListImpl<ItemT>(
     markerRef,
     observeRow,
     getScrollOffsetForIndex,
+    ensureKeyMounted,
+    clearPinnedKey,
   } = useListVirtualizer({
     enabled:
       !disableVirtualization &&
-      ax.features.enabled(ax.features.WebListVirtualizationEnable),
+      (Boolean(forceVirtualization) ||
+        ax.features.enabled(ax.features.WebListVirtualizationEnable)),
     keys,
     initialNumToRender,
     scrollRootRef: disableFullWindowScroll ? nativeRef : null,
     isActive: isInsideVisibleTree,
     textCacheScope: moderationOpts,
+    anchorKey: virtualizationAnchorKey,
   })
+
+  useImperativeHandle(
+    virtualizerControlRef,
+    () => ({
+      ensureKeyMounted,
+      clearPinnedKey,
+    }),
+    [ensureKeyMounted, clearPinnedKey],
+  )
 
   useImperativeHandle(
     ref,
@@ -421,15 +446,24 @@ function ListImpl<ItemT>(
                   }
                 />
               )}
-              {placeholders
-                ? placeholders.before.map(placeholder => (
+              {placeholders ? (
+                <div data-skyanchor-virtual-spacer="top">
+                  {placeholders.before.map(placeholder => (
                     <FindablePlaceholder
                       key={placeholder.key}
                       height={placeholder.height}
                       text={placeholder.text}
                     />
-                  ))
-                : observeRow && <View style={{height: topSpacerHeight}} />}
+                  ))}
+                </div>
+              ) : (
+                observeRow && (
+                  <div
+                    data-skyanchor-virtual-spacer="top"
+                    style={{height: topSpacerHeight}}
+                  />
+                )
+              )}
               {(data as Array<ItemT>)
                 .slice(windowStart, windowEnd)
                 .map((item, i) => {
