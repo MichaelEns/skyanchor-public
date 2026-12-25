@@ -474,12 +474,21 @@ export async function verifyThreadBack({
           name: 'Keep mine',
           exact: true,
         })
-        await panel
-          .getByRole('button', {
-            name: (await keepMine.isVisible()) ? 'Keep mine' : 'Save my place',
-            exact: true,
-          })
-          .click()
+        const saveButton = panel.getByRole('button', {
+          name: (await keepMine.isVisible()) ? 'Keep mine' : 'Save my place',
+          exact: true,
+        })
+        await expect(saveButton).toBeEnabled()
+        const saveResponse = page.waitForResponse(
+          response =>
+            response.request().method() === 'PUT' &&
+            new URL(response.url()).pathname === '/api/skyanchor/place',
+        )
+        await saveButton.click()
+        await saveResponse
+        await expect(
+          panel.getByRole('button', {name: 'Save my place', exact: true}),
+        ).toBeEnabled()
         await expect
           .poll(
             async () => {
@@ -2166,7 +2175,24 @@ export async function verifyNewContent({
       await expect
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(discoveryTopKey)
-      await activateReading('Save my place')
+      await current.bringToFront()
+      await expect
+        .poll(() => current.evaluate(() => document.hasFocus()))
+        .toBe(true)
+      const savePanel = await readingPanel(current)
+      const saveButton = savePanel.getByRole('button', {
+        name: 'Save my place',
+        exact: true,
+      })
+      await expect(saveButton).toBeEnabled()
+      const saveResponse = current.waitForResponse(
+        response =>
+          response.request().method() === 'PUT' &&
+          new URL(response.url()).pathname === '/api/skyanchor/place',
+      )
+      await readingAction(current, 'Save my place')
+      await saveResponse
+      await expect(saveButton).toBeEnabled()
       await expect
         .poll(async () => (await cloud()).state)
         .toBe(JSON.stringify((await snapshot()).place))
