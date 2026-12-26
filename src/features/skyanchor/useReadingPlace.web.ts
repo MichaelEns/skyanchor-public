@@ -701,7 +701,10 @@ export function useReadingPlace({
       }
       if (isElastic()) return
       if (
-        window.scrollY > previousY ||
+        (window.scrollY > previousY &&
+          (reading ||
+            !jumpStart.current ||
+            window.scrollY >= jumpStart.current.y)) ||
         (jumpStart.current && Date.now() - jumpStart.current.at > 600)
       )
         jumpStart.current = undefined
@@ -713,7 +716,7 @@ export function useReadingPlace({
         }
       const jump = jumpStart.current
       if (jump) {
-        jump.at = Date.now()
+        if (window.scrollY < previousY) jump.at = Date.now()
         if (window.scrollY <= READING_POSITION_TOLERANCE)
           jumpStart.current = undefined
       }
