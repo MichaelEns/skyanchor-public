@@ -18,7 +18,9 @@ export function useReadingPlace(_options: {
     notice: '',
     saveError: '',
     capture: (): ReadingPlace | undefined => undefined,
-    snapshot: (): ReadingPlace | undefined => undefined,
+    snapshot: (_options?: {
+      forUserAction?: boolean
+    }): ReadingPlace | undefined => undefined,
     preserve: (_place: ReadingPlace, update: () => void) => update(),
     abandonTarget: (update: () => void) => update(),
     setTarget: async (

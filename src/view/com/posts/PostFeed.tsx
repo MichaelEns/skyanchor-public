@@ -1037,7 +1037,7 @@ let PostFeed = ({
       cancel()
     }, 90_000)
     const y = window.scrollY
-    const initialPlace = reading.snapshot()
+    const initialPlace = reading.snapshot({forUserAction: true})
     const stillActive = () =>
       readingScope.current === started &&
       started.active &&
@@ -1075,10 +1075,30 @@ let PostFeed = ({
       if (!stillActive()) throw new NewerHistoryError('window-changed', 0)
       window.removeEventListener('scroll', cancel)
       if (bridged !== raw) {
-        const place = reading.snapshot() ?? initialPlace
+        const firstPage = raw.pages[0]?.feed ?? []
+        const fallbackTopPlace = (): ReadingPlace | undefined => {
+          const item =
+            firstPage.find(
+              entry => !bsky.isType(app.bsky.feed.defs.reasonPin, entry.reason),
+            ) ?? firstPage[0]
+          if (!item) return undefined
+          const anchor = rawKey(item)
+          return {
+            version: 1,
+            anchor,
+            offset: 0,
+            neighbors: firstPage
+              .filter(entry => rawKey(entry) !== anchor)
+              .slice(0, 8)
+              .map(entry => rawKey(entry)),
+          }
+        }
+        const place =
+          reading.snapshot({forUserAction: true}) ??
+          initialPlace ??
+          fallbackTopPlace()
         if (!place) throw new Error('Current visible occurrence is unavailable')
         let target = place
-        const firstPage = raw.pages[0]?.feed ?? []
         const isPinnedAnchor = firstPage.some(
           item =>
             bsky.isType(app.bsky.feed.defs.reasonPin, item.reason) &&
@@ -1161,6 +1181,9 @@ let PostFeed = ({
             message = l`The reading window changed during retrieval. No partial history was inserted.`
             break
         }
+      } else if (error instanceof Error && error.message) {
+        const detail = error.message.replace(/\s+/g, ' ').trim().slice(0, 120)
+        if (detail) message = `${message}\n${detail}`
       }
       setReadingError(message)
       Toast.show(message)

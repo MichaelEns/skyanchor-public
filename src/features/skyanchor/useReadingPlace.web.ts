@@ -253,7 +253,8 @@ export function useReadingPlace({
     return rect.height > 0 && rect.bottom > visibleHeaderBottom() + 1
   }
 
-  function snapshot() {
+  function snapshot(options?: {forUserAction?: boolean}) {
+    const forUserAction = options?.forUserAction === true
     if (
       !lifetime.current.alive ||
       lifetime.current.did !== did ||
@@ -261,9 +262,27 @@ export function useReadingPlace({
       (did && lifetime.current.epoch !== readingEpoch(did))
     )
       return undefined
-    if (!latest.current.enabled || suspended.current || !did || isElastic())
+    if (
+      forUserAction &&
+      suspended.current &&
+      document.visibilityState !== 'hidden'
+    ) {
+      suspended.current = false
+    }
+    if (
+      !latest.current.enabled ||
+      suspended.current ||
+      !did ||
+      (!forUserAction && isElastic())
+    )
       return undefined
-    if (hasExposedTopSpacer()) return undefined
+    const fallbackDesired = () =>
+      forUserAction &&
+      desired.current &&
+      latest.current.keys.includes(desired.current.anchor)
+        ? desired.current
+        : undefined
+    if (hasExposedTopSpacer()) return fallbackDesired()
     const headerBottom = visibleHeaderBottom()
     const nodes = getNodes()
     const node = nodes.find(
@@ -276,7 +295,7 @@ export function useReadingPlace({
           ? window.visualViewport.offsetTop + window.visualViewport.height
           : window.innerHeight)
     )
-      return undefined
+      return fallbackDesired()
     const key = node.getAttribute('data-skyanchor-key')!
     const index = latest.current.keys.indexOf(key)
     const neighbors = latest.current.keys
@@ -1122,6 +1141,9 @@ export function useReadingPlace({
     capture,
     snapshot,
     preserve(place: ReadingPlace, update: () => void) {
+      if (suspended.current && document.visibilityState !== 'hidden') {
+        suspended.current = false
+      }
       clearScrollIntent()
       desired.current = place
       exactTarget.current = true
