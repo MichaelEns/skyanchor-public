@@ -1743,3 +1743,26 @@ test('Web viewport lifecycle batches events, reconciles foreground, and cleans e
   assert.equal(observing, false)
   assert.equal(viewport.count() + window.count() + document.count(), 0)
 })
+
+test('Visible user interaction resumes reading snapshot after a blur without focus on iOS', () => {
+  const fixture = readingFixture({initialPlace: targetPlace})
+  fixture.flush()
+  assert.equal(fixture.hook.snapshot()?.anchor, 'target')
+  fixture.events.get('blur')()
+  assert.equal(fixture.hook.snapshot(), undefined)
+  fixture.events.get('touchstart')({
+    target: fixture.keyTarget(true, false, false),
+  })
+  assert.equal(fixture.hook.snapshot()?.anchor, 'target')
+  fixture.cleanup()
+})
+
+test('Subpixel negative scrollY at the top of the feed does not invalidate snapshot while real elastic overscroll does', () => {
+  const fixture = readingFixture({scrollY: 0})
+  fixture.move(120)
+  fixture.scrollBeforeEvent(-0.5)
+  assert.equal(fixture.hook.snapshot()?.anchor, 'target')
+  fixture.scrollBeforeEvent(-19.5)
+  assert.equal(fixture.hook.snapshot(), undefined)
+  fixture.cleanup()
+})

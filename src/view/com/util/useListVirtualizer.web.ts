@@ -243,9 +243,10 @@ export function useListVirtualizer({
   } | null>(null)
   const recomputeFrameRef = useRef<number | null>(null)
   const touchingRef = useRef(false)
-  const lastScrollAtRef = useRef(0)
+  const touchStartYRef = useRef<number | null>(null)
+  const userScrollDirectionRef = useRef<'up' | 'down' | null>(null)
   const lastScrollPosRef = useRef(0)
-  const lastScrollDeltaRef = useRef(0)
+  const programmaticUpwardScrollAtRef = useRef(0)
   useLayoutEffect(() => {
     keysRef.current = keys
     heightsRef.current = heights
@@ -290,8 +291,28 @@ export function useListVirtualizer({
       document.documentElement.scrollHeight -
         document.documentElement.clientHeight,
     )
-    return window.scrollY < 0 || window.scrollY > maxScroll + 1
+    return window.scrollY < -1 || window.scrollY > maxScroll + 1
   }, [scrollRootRef])
+
+  const captureAnchor = useCallback(() => {
+    anchorRef.current = null
+    const viewport = getViewport()
+    const {start: rangeStart, end: rangeEnd} = rangeRef.current
+    const currentKeys = keysRef.current
+    for (let i = rangeStart; i < rangeEnd; i++) {
+      const node = keyToNodeRef.current.get(currentKeys[i])
+      if (!node || isHidden(node)) continue
+      const rect = node.getBoundingClientRect()
+      if (rect.bottom > viewport.top) {
+        anchorRef.current = {
+          key: currentKeys[i],
+          top: rect.top,
+          scrollPos: viewport.scrollPos,
+        }
+        return
+      }
+    }
+  }, [getViewport])
 
   /*
    * Without native scroll anchoring, rows above the viewport changing size
@@ -312,16 +333,14 @@ export function useListVirtualizer({
     const viewport = getViewport()
     const anchor = anchorRef.current
     const anchorNode = anchor && keyToNodeRef.current.get(anchor.key)
+    const inProgrammaticUpwardScroll =
+      Date.now() - programmaticUpwardScrollAtRef.current < 500
     if (
       anchor &&
       anchorNode &&
       !isHidden(anchorNode) &&
       viewport.scrollPos > 0 &&
-      Math.abs(viewport.scrollPos - anchor.scrollPos) <= 1 &&
-      !(
-        lastScrollDeltaRef.current < 0 &&
-        Date.now() - lastScrollAtRef.current < 750
-      )
+      !inProgrammaticUpwardScroll
     ) {
       const expectedTop = anchor.top - (viewport.scrollPos - anchor.scrollPos)
       const delta = anchorNode.getBoundingClientRect().top - expectedTop
@@ -337,20 +356,8 @@ export function useListVirtualizer({
       }
     }
 
-    anchorRef.current = null
-    const {start: rangeStart, end: rangeEnd} = rangeRef.current
-    const currentKeys = keysRef.current
-    const scrollPos = getViewport().scrollPos
-    for (let i = rangeStart; i < rangeEnd; i++) {
-      const node = keyToNodeRef.current.get(currentKeys[i])
-      if (!node || isHidden(node)) continue
-      const rect = node.getBoundingClientRect()
-      if (rect.bottom > viewport.top) {
-        anchorRef.current = {key: currentKeys[i], top: rect.top, scrollPos}
-        return
-      }
-    }
-  }, [getViewport, isElasticWindow, scrollRootRef])
+    captureAnchor()
+  }, [captureAnchor, getViewport, isElasticWindow, scrollRootRef])
 
   const recompute = useCallback(() => {
     const marker = markerRef.current
@@ -601,14 +608,48 @@ export function useListVirtualizer({
   useEffect(() => {
     if (!enabled || !isActive) return
     const target = scrollRootRef?.current ?? window
-    const onTouchStart = () => {
+    const onTouchStart = (event: TouchEvent) => {
       touchingRef.current = true
+      touchStartYRef.current = event.touches?.[0]?.clientY ?? null
+      userScrollDirectionRef.current = null
+      programmaticUpwardScrollAtRef.current = 0
       anchorRef.current = null
+    }
+    const onTouchMove = (event: TouchEvent) => {
+      const clientY = event.touches?.[0]?.clientY
+      if (clientY == null) return
+      if (touchStartYRef.current == null) {
+        touchStartYRef.current = clientY
+        return
+      }
+      const deltaY = clientY - touchStartYRef.current
+      if (deltaY > 2) {
+        userScrollDirectionRef.current = 'up'
+        programmaticUpwardScrollAtRef.current = 0
+      } else if (deltaY < -2) {
+        userScrollDirectionRef.current = 'down'
+      }
     }
     const onTouchEnd = () => {
       touchingRef.current = false
-      anchorRef.current = null
+      touchStartYRef.current = null
+      if (manualAnchoringRef.current && !isElasticWindow()) {
+        captureAnchor()
+      } else {
+        anchorRef.current = null
+      }
       recompute()
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY < 0) {
+        userScrollDirectionRef.current = 'up'
+        programmaticUpwardScrollAtRef.current = 0
+      } else if (event.deltaY > 0) {
+        userScrollDirectionRef.current = 'down'
+      }
+    }
+    const onScrollEnd = () => {
+      userScrollDirectionRef.current = null
     }
     lastScrollPosRef.current = scrollRootRef?.current
       ? scrollRootRef.current.scrollTop
@@ -617,28 +658,48 @@ export function useListVirtualizer({
       const nextPos = scrollRootRef?.current
         ? scrollRootRef.current.scrollTop
         : window.scrollY
-      lastScrollDeltaRef.current = nextPos - lastScrollPosRef.current
+      const delta = nextPos - lastScrollPosRef.current
       lastScrollPosRef.current = nextPos
-      lastScrollAtRef.current = Date.now()
+      if (nextPos <= 0) {
+        userScrollDirectionRef.current = null
+      } else if (delta < -1 && userScrollDirectionRef.current !== 'up') {
+        programmaticUpwardScrollAtRef.current = Date.now()
+      } else if (delta > 1 || userScrollDirectionRef.current === 'up') {
+        programmaticUpwardScrollAtRef.current = 0
+      }
       scheduleRecompute()
     }
     const onResize = () => {
       if (!touchingRef.current) scheduleRecompute()
     }
     target.addEventListener('scroll', onScroll, {passive: true})
+    document.addEventListener('scrollend', onScrollEnd, {passive: true})
     window.addEventListener('resize', onResize)
+    window.addEventListener('wheel', onWheel, {passive: true})
     window.addEventListener('touchstart', onTouchStart, {passive: true})
+    window.addEventListener('touchmove', onTouchMove, {passive: true})
     window.addEventListener('touchend', onTouchEnd, {passive: true})
     window.addEventListener('touchcancel', onTouchEnd, {passive: true})
     scheduleRecompute()
     return () => {
       target.removeEventListener('scroll', onScroll)
+      document.removeEventListener('scrollend', onScrollEnd)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('wheel', onWheel)
       window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchEnd)
     }
-  }, [enabled, isActive, recompute, scheduleRecompute, scrollRootRef])
+  }, [
+    captureAnchor,
+    enabled,
+    isActive,
+    isElasticWindow,
+    recompute,
+    scheduleRecompute,
+    scrollRootRef,
+  ])
 
   /**
    * Scroll offset that would center the row at `index` in the viewport, from

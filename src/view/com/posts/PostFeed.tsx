@@ -1037,11 +1037,12 @@ let PostFeed = ({
       cancel()
     }, 90_000)
     const y = window.scrollY
+    const initialPlace = reading.snapshot()
     const stillActive = () =>
       readingScope.current === started &&
       started.active &&
       readingEpoch(currentAccount.did) === epoch &&
-      window.scrollY === y &&
+      Math.abs(window.scrollY - y) <= 1 &&
       queryClient.getQueryData(RQKEY(feed, feedParams)) === raw
     const updateStatus = (status: string) => {
       setNewerStatus(status)
@@ -1071,12 +1072,11 @@ let PostFeed = ({
           ),
       )
       controller.signal.throwIfAborted()
-      if (!stillActive())
-        throw new Error('Reading window changed before integration')
-      const place = reading.snapshot()
-      if (!place) throw new Error('Current visible occurrence is unavailable')
+      if (!stillActive()) throw new NewerHistoryError('window-changed', 0)
       window.removeEventListener('scroll', cancel)
       if (bridged !== raw) {
+        const place = reading.snapshot() ?? initialPlace
+        if (!place) throw new Error('Current visible occurrence is unavailable')
         let target = place
         const firstPage = raw.pages[0]?.feed ?? []
         const isPinnedAnchor = firstPage.some(

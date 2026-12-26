@@ -238,7 +238,7 @@ export function useReadingPlace({
   }
 
   const isElastic = () =>
-    window.scrollY < 0 ||
+    window.scrollY < -1 ||
     window.scrollY >
       document.documentElement.scrollHeight -
         document.documentElement.clientHeight +
@@ -770,8 +770,15 @@ export function useReadingPlace({
       const profile = root.closest?.('[data-testid="profileScreen"]')
       if (profile) observer.observe(profile)
     }
+    const resumeIfVisible = () => {
+      if (suspended.current && document.visibilityState !== 'hidden') {
+        suspended.current = false
+        lastScrollY.current = window.scrollY
+      }
+    }
     window.addEventListener('scroll', onScroll, {passive: true})
     const onPanStart = (event?: TouchEvent) => {
+      resumeIfVisible()
       if (
         event?.target instanceof HTMLElement &&
         !getRoot()?.contains(event.target)
@@ -858,6 +865,7 @@ export function useReadingPlace({
       panningUntil.current = Date.now() + 150
     }
     const onWheel = () => {
+      resumeIfVisible()
       // Trusted wheel delivery can follow its native scroll; do not replay it.
       restoringEntry.current = false
       touchScrolling.current = false
@@ -878,6 +886,7 @@ export function useReadingPlace({
     window.addEventListener('touchend', onPanEnd, {passive: true})
     window.addEventListener('wheel', onWheel, {passive: true})
     const onKey = (event: KeyboardEvent) => {
+      resumeIfVisible()
       if (
         !event.defaultPrevented &&
         !event.altKey &&
@@ -908,6 +917,7 @@ export function useReadingPlace({
     }
     window.addEventListener('keydown', onKey)
     const onPointerDown = (event: PointerEvent) => {
+      resumeIfVisible()
       const root = document.documentElement
       if (
         event.pointerType !== 'mouse' ||
