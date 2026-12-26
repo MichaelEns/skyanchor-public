@@ -126,3 +126,83 @@ it('forwards web row indices after the visibility dwell time', () => {
     jest.useRealTimers()
   }
 })
+
+it('virtualizes web lists when forceVirtualization is set and mounts off-window anchors on demand', () => {
+  const ioDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'IntersectionObserver',
+  )
+  const roDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'ResizeObserver',
+  )
+  Object.defineProperty(globalThis, 'IntersectionObserver', {
+    configurable: true,
+    value: jest.fn(() => ({
+      observe: jest.fn(),
+      unobserve: jest.fn(),
+      disconnect: jest.fn(),
+    })),
+  })
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: jest.fn(() => ({
+      observe: jest.fn(),
+      unobserve: jest.fn(),
+      disconnect: jest.fn(),
+    })),
+  })
+
+  try {
+    const manyItems = Array.from({length: 60}, (_, index) => ({
+      key: `item-${index}`,
+    }))
+    const virtualizerControlRef: {
+      current: {
+        ensureKeyMounted: (key: string) => boolean
+        clearPinnedKey: () => void
+      } | null
+    } = {current: null}
+
+    const screen = render(
+      <WebList
+        data={manyItems}
+        keyExtractor={item => item.key}
+        renderItem={({item}) => <View testID={`row-${item.key}`} />}
+        initialNumToRender={6}
+        forceVirtualization
+        virtualizerControlRef={virtualizerControlRef}
+      />,
+    )
+
+    expect(screen.queryAllByTestId(/^row-item-/)).toHaveLength(6)
+    expect(screen.queryByTestId('row-item-42')).toBeNull()
+
+    let mounted = false
+    act(() => {
+      mounted =
+        virtualizerControlRef.current?.ensureKeyMounted('item-42') ?? false
+    })
+    expect(mounted).toBe(true)
+    expect(screen.queryByTestId('row-item-42')).not.toBeNull()
+    expect(screen.queryAllByTestId(/^row-item-/).length).toBeLessThan(
+      manyItems.length,
+    )
+
+    act(() => {
+      virtualizerControlRef.current?.clearPinnedKey()
+    })
+    screen.unmount()
+  } finally {
+    if (ioDescriptor) {
+      Object.defineProperty(globalThis, 'IntersectionObserver', ioDescriptor)
+    } else {
+      Reflect.deleteProperty(globalThis, 'IntersectionObserver')
+    }
+    if (roDescriptor) {
+      Object.defineProperty(globalThis, 'ResizeObserver', roDescriptor)
+    } else {
+      Reflect.deleteProperty(globalThis, 'ResizeObserver')
+    }
+  }
+})

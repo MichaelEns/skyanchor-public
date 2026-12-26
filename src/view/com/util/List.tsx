@@ -50,6 +50,15 @@ export type ListProps<ItemT = any> = Omit<
   desktopFixedHeight?: number | boolean
   // Web only prop to contain the scroll to the container rather than the window
   disableFullWindowScroll?: boolean
+  /** Web only: enable list virtualization regardless of feature gate. */
+  forceVirtualization?: boolean
+  /** Web only: row key to keep mounted across synchronous list updates. */
+  virtualizationAnchorKey?: string
+  /** Web only: imperative handle to mount or release a pinned virtualized row. */
+  virtualizerControlRef?: React.RefObject<{
+    ensureKeyMounted: (key: string) => boolean
+    clearPinnedKey: () => void
+  } | null>
   /** Disable the centered native tablet column for full-bleed content. */
   disableTabletLayout?: boolean
   sideBorders?: boolean
@@ -69,6 +78,9 @@ let List = forwardRef<ListMethods, ListProps>(
       headerOffset,
       sideBorders,
       disableTabletLayout = false,
+      forceVirtualization: _forceVirtualization,
+      virtualizationAnchorKey: _virtualizationAnchorKey,
+      virtualizerControlRef: _virtualizerControlRef,
       style,
       contentContainerStyle,
       progressViewOffset,

@@ -10,6 +10,9 @@ export function useReadingPlace(_options: {
   save: (place: ReadingPlace) => void
   onJump?: (place: ReadingPlace) => void
   onRead?: () => void
+  ensureKeyMounted?: (key: string) => boolean
+  onPreserveAnchor?: (key: string | undefined) => void
+  onUserScroll?: () => void
 }) {
   return {
     notice: '',

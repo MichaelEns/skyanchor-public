@@ -2373,12 +2373,28 @@ export async function verifyHandoff({
     const pagination = []
     let passiveCorrection
     // Load real successive timeline pages; B and C keep their different, fresh windows.
-    for (let i = 0; i < 20; i++) {
+    const post470Index = history.findIndex(item =>
+      item.post.uri.endsWith('/post470'),
+    )
+    for (let i = 0; i < 30; i++) {
       const count = await a.locator('[data-skyanchor-key]').count()
-      if (await a.locator('[data-skyanchor-key*="/post470|"]').count()) break
       const controls = contexts[0].fixture.controls
+      const loadedCount = Math.max(
+        30,
+        ...controls.timelineResponses
+          .filter(response => response.limit === 30)
+          .map(response => response.index + response.limit),
+      )
+      if (
+        (await a.locator('[data-skyanchor-key*="/post470|"]').count()) ||
+        (post470Index >= 0 && loadedCount > post470Index) ||
+        controls.timelineResponses.some(
+          response => response.limit === 30 && response.hasOlder === false,
+        )
+      )
+        break
       {
-        if (count === 180) {
+        if (!passiveCorrection && loadedCount >= 180) {
           passiveCorrection = await a.evaluate(() => {
             const before = window.fixturePaginationSample(
               'before-passive-bottom',
@@ -2440,33 +2456,34 @@ export async function verifyHandoff({
             wheel.deltaY > 0,
         )
         await expect
-          .poll(() =>
-            a.evaluate(key => {
-              const sample = window.fixturePaginationSample('owned-wheel')
-              const target = [
-                ...document.querySelectorAll('[data-skyanchor-key]'),
-              ].find(node => node.dataset.skyanchorKey === key)
-              return target?.getBoundingClientRect().bottom <= sample.height + 2
-            }, targetKey),
-          )
+          .poll(async () => {
+            const sample = await a.evaluate(() =>
+              window.fixturePaginationSample('owned-wheel'),
+            )
+            const lastIndex = history.findIndex(item =>
+              sample.last?.startsWith(item.post.uri + '|'),
+            )
+            return lastIndex > targetIndex
+          })
           .toBe(true)
-        await expect
-          .poll(() =>
-            controls.timelineResponses.some(
-              response =>
-                response.index <= targetIndex + 1 &&
-                response.index + response.limit > targetIndex + 1 &&
-                response.limit === 30,
-            ),
-          )
-          .toBe(true)
-        await expect
-          .poll(() => a.locator('[data-skyanchor-key]').count())
-          .toBeGreaterThan(readyForWheel.count)
+        if (loadedCount < history.length) {
+          await expect
+            .poll(() =>
+              controls.timelineResponses.some(
+                response =>
+                  response.limit === 30 &&
+                  response.index + response.limit > loadedCount,
+              ),
+            )
+            .toBe(true)
+        }
         const end = await a.evaluate(() =>
           window.fixturePaginationSample('owned-wheel-appended'),
         )
-        assert.ok(end.y > readyForWheel.y)
+        const endLastIndex = history.findIndex(item =>
+          end.last?.startsWith(item.post.uri + '|'),
+        )
+        assert.ok(endLastIndex > targetIndex)
         const targetBottom = await a
           .locator('[data-skyanchor-key]')
           .evaluateAll(
@@ -2478,6 +2495,7 @@ export async function verifyHandoff({
           )
         pagination.push({
           count,
+          loadedCount,
           beforeWheel,
           readyForWheel,
           wheel,
@@ -2501,6 +2519,23 @@ export async function verifyHandoff({
       http: contexts[0].fixture.timelineHttp,
     }
     await a.evaluate(() => window.fixturePaginationStop())
+    for (
+      let step = 0;
+      step < 40 &&
+      (await a.locator('[data-skyanchor-key*="/post470|repost:"]').count()) ===
+        0;
+      step++
+    ) {
+      const lastKey = await a.evaluate(() => {
+        const nodes = [...document.querySelectorAll('[data-skyanchor-key]')]
+        return nodes.at(-1)?.dataset.skyanchorKey ?? ''
+      })
+      const lastIdx = history.findIndex(item =>
+        lastKey.startsWith(item.post.uri + '|'),
+      )
+      const direction = lastIdx > post470Index ? -1 : 1
+      await scrollReading(a, direction * 900)
+    }
     const target = a.locator('[data-skyanchor-key*="/post470|repost:"]').last()
     const targetDistance = await target.evaluate(
       node => node.getBoundingClientRect().top + 37,

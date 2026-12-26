@@ -915,18 +915,46 @@ let PostFeed = ({
       row.slice.feedPostUri,
     )
   }
+  const virtualizerControlRef = useRef<{
+    ensureKeyMounted: (key: string) => boolean
+    clearPinnedKey: () => void
+  } | null>(null)
+  const preserveAnchorRef = useRef<string | undefined>(undefined)
+  const readingKeys: string[] = []
+  const rowKeyBySkyanchorKey = new Map<string, string>()
+  if (skyanchorEnabled) {
+    for (const row of feedItems) {
+      const key = getRowKey(row)
+      if (key) {
+        readingKeys.push(key)
+        if (!rowKeyBySkyanchorKey.has(key)) {
+          rowKeyBySkyanchorKey.set(key, row.key)
+        }
+      }
+    }
+  }
+  const virtualizationAnchorKey = preserveAnchorRef.current
+    ? rowKeyBySkyanchorKey.get(preserveAnchorRef.current)
+    : undefined
   const reading = useReadingPlace({
     did: currentAccount?.did,
     feed: readingFeed,
     scope: readingScopeId,
     enabled: skyanchorEnabled && enabled !== false && screenFocused,
     headerOffset,
-    keys: skyanchorEnabled
-      ? feedItems.flatMap(row => {
-          const key = getRowKey(row)
-          return key ? [key] : []
-        })
-      : [],
+    keys: readingKeys,
+    ensureKeyMounted(key) {
+      const rowKey = rowKeyBySkyanchorKey.get(key)
+      return rowKey
+        ? (virtualizerControlRef.current?.ensureKeyMounted(rowKey) ?? false)
+        : false
+    },
+    onPreserveAnchor(key) {
+      preserveAnchorRef.current = key
+    },
+    onUserScroll() {
+      virtualizerControlRef.current?.clearPinnedKey()
+    },
     save(place) {
       const raw = queryClient.getQueryData<{pages: FeedPageUnselected[]}>(
         RQKEY(feed, feedParams),
@@ -2027,7 +2055,9 @@ let PostFeed = ({
         />
       )}
       <List
-        disableVirtualization={skyanchorEnabled}
+        forceVirtualization={skyanchorEnabled}
+        virtualizationAnchorKey={virtualizationAnchorKey}
+        virtualizerControlRef={virtualizerControlRef}
         testID={testID ? `${testID}-flatlist` : undefined}
         ref={scrollElRef}
         data={feedItems}

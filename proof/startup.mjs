@@ -2,6 +2,35 @@ import assert from 'node:assert/strict'
 import {expect, devices} from '@playwright/test'
 import {installViewportFixture} from './viewport.mjs'
 
+export async function scrollPostIntoView(
+  page,
+  text,
+  selector = '[data-skyanchor-key]',
+) {
+  const target = page.locator(selector).filter({hasText: text}).first()
+  if ((await target.count()) > 0) {
+    await target.scrollIntoViewIfNeeded()
+    return target
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForTimeout(120)
+  for (let step = 0; step < 30; step++) {
+    if ((await target.count()) > 0) {
+      await target.scrollIntoViewIfNeeded()
+      return target
+    }
+    const atBottom = await page.evaluate(() => {
+      const before = window.scrollY
+      window.scrollBy(0, Math.max(300, Math.floor(window.innerHeight * 0.75)))
+      return window.scrollY === before
+    })
+    await page.waitForTimeout(120)
+    if (atBottom) break
+  }
+  await target.scrollIntoViewIfNeeded()
+  return target
+}
+
 export async function verifyStartup({
   browser,
   phone,
@@ -12,11 +41,7 @@ export async function verifyStartup({
   report,
   worker,
 }) {
-  await seedPage
-    .locator('[data-skyanchor-key]')
-    .filter({hasText: 'Fixture post 20.'})
-    .first()
-    .scrollIntoViewIfNeeded()
+  await scrollPostIntoView(seedPage, 'Fixture post 20.')
   await seedPage.evaluate(() => window.scrollBy(0, 80))
   await seedPage.waitForTimeout(500)
   const seed = await seedPage.context().storageState()

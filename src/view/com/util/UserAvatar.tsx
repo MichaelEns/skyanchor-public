@@ -327,6 +327,7 @@ let UserAvatar = ({
           testID="userAvatarImage"
           style={aviStyle}
           contentFit="cover"
+          loading="lazy"
           source={{
             uri: hackModifyThumbnailPath(avatar, size < 90),
           }}

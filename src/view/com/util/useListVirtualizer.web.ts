@@ -92,7 +92,10 @@ function hasNativeScrollAnchoring(node: HTMLElement) {
 
 /** A row is in a `display: none` tree, e.g. a hidden tab or stack screen. */
 function isHidden(node: Element) {
-  return node.getClientRects().length === 0
+  return (
+    typeof node.getClientRects !== 'function' ||
+    node.getClientRects().length === 0
+  )
 }
 
 type Range = {start: number; end: number; startKey: string | undefined}
@@ -109,6 +112,7 @@ export function useListVirtualizer({
   scrollRootRef,
   isActive,
   textCacheScope,
+  anchorKey,
 }: {
   enabled: boolean
   keys: string[]
@@ -119,11 +123,20 @@ export function useListVirtualizer({
   isActive: boolean
   /** Stable viewer/moderation identity, or an instance-local scope if omitted. */
   textCacheScope?: object
+  /**
+   * Optional row key that must remain inside the rendered window across a
+   * synchronous list update (for example prepending posts above a pinned post)
+   * until the viewport scrolls to it.
+   */
+  anchorKey?: string
 }) {
   const instanceTextScope = useRef({})
   const scope = textCacheScope ?? instanceTextScope.current
   const itemCount = keys.length
   const markerRef = useRef<HTMLElement | null>(null)
+  const pinnedKeyRef = useRef<string | undefined>(anchorKey)
+  const anchorKeyRef = useRef<string | undefined>(anchorKey)
+  anchorKeyRef.current = anchorKey
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(() =>
     seedHeights(new Map(), keys, undefined),
   )
@@ -155,6 +168,20 @@ export function useListVirtualizer({
       start = shiftedStart
     }
   }
+  const activePinnedKey =
+    pinnedKeyRef.current ?? (range === null ? anchorKey : undefined)
+  if (enabled && activePinnedKey !== undefined) {
+    const pinnedIndex = keys.indexOf(activePinnedKey)
+    if (pinnedIndex !== -1 && (pinnedIndex < start || pinnedIndex >= end)) {
+      const half = Math.max(4, Math.floor(initialNumToRender / 2))
+      const windowLen = Math.max(initialNumToRender, 16)
+      start = Math.max(0, pinnedIndex - half)
+      end = Math.min(
+        itemCount,
+        Math.max(start + windowLen, pinnedIndex + half + 1),
+      )
+    }
+  }
   start = Math.max(0, Math.min(start, itemCount))
   end = Math.max(start, Math.min(end, itemCount))
   if (!enabled) {
@@ -170,7 +197,7 @@ export function useListVirtualizer({
   const placeholdersAfter: ListPlaceholder[] = []
   if (enabled) {
     for (let i = 0; i < start; i++) {
-      const height = heights.get(keys[i]) ?? estimate
+      const height = heights.get(keys[i]) ?? DEFAULT_ESTIMATED_ROW_HEIGHT
       topSpacerHeight += height
       if (findable) {
         placeholdersBefore.push({
@@ -215,6 +242,10 @@ export function useListVirtualizer({
     scrollPos: number
   } | null>(null)
   const recomputeFrameRef = useRef<number | null>(null)
+  const touchingRef = useRef(false)
+  const lastScrollAtRef = useRef(0)
+  const lastScrollPosRef = useRef(0)
+  const lastScrollDeltaRef = useRef(0)
   useLayoutEffect(() => {
     keysRef.current = keys
     heightsRef.current = heights
@@ -240,14 +271,27 @@ export function useListVirtualizer({
     const currentKeys = keysRef.current
     const currentHeights = heightsRef.current
     const fallback = getEstimate(currentHeights)
+    const currentStart = rangeRef.current.start
     const offsets = new Array<number>(currentKeys.length + 1)
     offsets[0] = 0
     for (let i = 0; i < currentKeys.length; i++) {
       offsets[i + 1] =
-        offsets[i] + (currentHeights.get(currentKeys[i]) ?? fallback)
+        offsets[i] +
+        (currentHeights.get(currentKeys[i]) ??
+          (i < currentStart ? DEFAULT_ESTIMATED_ROW_HEIGHT : fallback))
     }
     return offsets
   }, [])
+
+  const isElasticWindow = useCallback(() => {
+    if (scrollRootRef?.current) return false
+    const maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight -
+        document.documentElement.clientHeight,
+    )
+    return window.scrollY < 0 || window.scrollY > maxScroll + 1
+  }, [scrollRootRef])
 
   /*
    * Without native scroll anchoring, rows above the viewport changing size
@@ -257,6 +301,14 @@ export function useListVirtualizer({
    */
   const maintainAnchor = useCallback(() => {
     if (!manualAnchoringRef.current) return
+    if (
+      touchingRef.current ||
+      isElasticWindow() ||
+      pinnedKeyRef.current !== undefined
+    ) {
+      anchorRef.current = null
+      return
+    }
     const viewport = getViewport()
     const anchor = anchorRef.current
     const anchorNode = anchor && keyToNodeRef.current.get(anchor.key)
@@ -264,7 +316,12 @@ export function useListVirtualizer({
       anchor &&
       anchorNode &&
       !isHidden(anchorNode) &&
-      viewport.scrollPos > 0
+      viewport.scrollPos > 0 &&
+      Math.abs(viewport.scrollPos - anchor.scrollPos) <= 1 &&
+      !(
+        lastScrollDeltaRef.current < 0 &&
+        Date.now() - lastScrollAtRef.current < 750
+      )
     ) {
       const expectedTop = anchor.top - (viewport.scrollPos - anchor.scrollPos)
       const delta = anchorNode.getBoundingClientRect().top - expectedTop
@@ -293,11 +350,18 @@ export function useListVirtualizer({
         return
       }
     }
-  }, [getViewport, scrollRootRef])
+  }, [getViewport, isElasticWindow, scrollRootRef])
 
   const recompute = useCallback(() => {
     const marker = markerRef.current
-    if (!enabledRef.current || !marker || isHidden(marker)) return
+    if (
+      !enabledRef.current ||
+      !marker ||
+      isHidden(marker) ||
+      touchingRef.current ||
+      isElasticWindow()
+    )
+      return
     if (manualAnchoringRef.current === undefined) {
       manualAnchoringRef.current = !hasNativeScrollAnchoring(marker)
     }
@@ -322,6 +386,16 @@ export function useListVirtualizer({
           coveredTop <= viewTop - viewportHeight * MIN_OVERSCAN &&
           coveredBottom >= viewBottom + viewportHeight * MIN_OVERSCAN
         ) {
+          const activePinned = pinnedKeyRef.current
+          if (activePinned !== undefined) {
+            const pinnedIndex = currentKeys.indexOf(activePinned)
+            if (
+              pinnedIndex === -1 ||
+              (pinnedIndex >= current.start && pinnedIndex < current.end)
+            ) {
+              pinnedKeyRef.current = undefined
+            }
+          }
           return prev
         }
       }
@@ -331,9 +405,38 @@ export function useListVirtualizer({
       while (nextStart < count && offsets[nextStart + 1] <= targetTop) {
         nextStart++
       }
+      if (
+        prev &&
+        (current.start === 0 ? -Infinity : offsets[current.start]) <=
+          viewTop - viewportHeight * MIN_OVERSCAN &&
+        nextStart < current.start
+      ) {
+        nextStart = current.start
+      }
       let nextEnd = nextStart
       while (nextEnd < count && offsets[nextEnd] < targetBottom) {
         nextEnd++
+      }
+      const activePinned = pinnedKeyRef.current
+      if (activePinned !== undefined) {
+        const pinnedIndex = currentKeys.indexOf(activePinned)
+        if (pinnedIndex !== -1) {
+          if (pinnedIndex < nextStart || pinnedIndex >= nextEnd) {
+            if (pinnedIndex >= current.start && pinnedIndex < current.end) {
+              return (
+                prev ?? {
+                  start: current.start,
+                  end: current.end,
+                  startKey: currentKeys[current.start],
+                }
+              )
+            }
+          } else {
+            pinnedKeyRef.current = undefined
+          }
+        } else {
+          pinnedKeyRef.current = undefined
+        }
       }
       if (
         prev &&
@@ -345,7 +448,7 @@ export function useListVirtualizer({
       }
       return {start: nextStart, end: nextEnd, startKey: currentKeys[nextStart]}
     })
-  }, [getOffsets, getViewport])
+  }, [getOffsets, getViewport, isElasticWindow])
 
   const scheduleRecompute = useCallback(() => {
     if (recomputeFrameRef.current != null) return
@@ -498,14 +601,44 @@ export function useListVirtualizer({
   useEffect(() => {
     if (!enabled || !isActive) return
     const target = scrollRootRef?.current ?? window
-    target.addEventListener('scroll', scheduleRecompute, {passive: true})
-    window.addEventListener('resize', scheduleRecompute)
+    const onTouchStart = () => {
+      touchingRef.current = true
+      anchorRef.current = null
+    }
+    const onTouchEnd = () => {
+      touchingRef.current = false
+      anchorRef.current = null
+      recompute()
+    }
+    lastScrollPosRef.current = scrollRootRef?.current
+      ? scrollRootRef.current.scrollTop
+      : window.scrollY
+    const onScroll = () => {
+      const nextPos = scrollRootRef?.current
+        ? scrollRootRef.current.scrollTop
+        : window.scrollY
+      lastScrollDeltaRef.current = nextPos - lastScrollPosRef.current
+      lastScrollPosRef.current = nextPos
+      lastScrollAtRef.current = Date.now()
+      scheduleRecompute()
+    }
+    const onResize = () => {
+      if (!touchingRef.current) scheduleRecompute()
+    }
+    target.addEventListener('scroll', onScroll, {passive: true})
+    window.addEventListener('resize', onResize)
+    window.addEventListener('touchstart', onTouchStart, {passive: true})
+    window.addEventListener('touchend', onTouchEnd, {passive: true})
+    window.addEventListener('touchcancel', onTouchEnd, {passive: true})
     scheduleRecompute()
     return () => {
-      target.removeEventListener('scroll', scheduleRecompute)
-      window.removeEventListener('resize', scheduleRecompute)
+      target.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchEnd)
     }
-  }, [enabled, isActive, scheduleRecompute, scrollRootRef])
+  }, [enabled, isActive, recompute, scheduleRecompute, scrollRootRef])
 
   /**
    * Scroll offset that would center the row at `index` in the viewport, from
@@ -528,6 +661,39 @@ export function useListVirtualizer({
     [getOffsets, getViewport],
   )
 
+  const ensureKeyMounted = useCallback(
+    (key: string) => {
+      if (!enabledRef.current) return false
+      const currentKeys = keysRef.current
+      const index = currentKeys.indexOf(key)
+      if (index === -1) return false
+      pinnedKeyRef.current = key
+      const current = rangeRef.current
+      if (index >= current.start && index < current.end) {
+        return true
+      }
+      const half = Math.max(4, Math.floor(initialNumToRender / 2))
+      const windowLen = Math.max(initialNumToRender, 16)
+      const nextStart = Math.max(0, index - half)
+      const nextEnd = Math.min(
+        currentKeys.length,
+        Math.max(nextStart + windowLen, index + half + 1),
+      )
+      rangeRef.current = {start: nextStart, end: nextEnd}
+      setRange({
+        start: nextStart,
+        end: nextEnd,
+        startKey: currentKeys[nextStart],
+      })
+      return true
+    },
+    [initialNumToRender],
+  )
+
+  const clearPinnedKey = useCallback(() => {
+    pinnedKeyRef.current = undefined
+  }, [])
+
   return {
     start,
     end,
@@ -543,6 +709,8 @@ export function useListVirtualizer({
     markerRef,
     observeRow: enabled ? observeRow : undefined,
     getScrollOffsetForIndex,
+    ensureKeyMounted,
+    clearPinnedKey,
   }
 }
 
@@ -550,7 +718,7 @@ function getEstimate(heights: ReadonlyMap<string, number>) {
   if (heights.size === 0) return DEFAULT_ESTIMATED_ROW_HEIGHT
   let total = 0
   for (const height of heights.values()) total += height
-  return total / heights.size
+  return Math.round(total / heights.size)
 }
 
 /**

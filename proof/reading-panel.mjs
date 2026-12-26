@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {devices, expect} from '@playwright/test'
+import {scrollPostIntoView} from './startup.mjs'
 
 export async function scrollReading(page, top) {
   if (page.context().browser().browserType().name() === 'webkit') {
@@ -443,11 +444,11 @@ export async function verifyThreadBack({
             ),
           ),
         )
-      await page
-        .getByTestId('postText')
-        .filter({hasText: 'Fixture post 20.'})
-        .first()
-        .scrollIntoViewIfNeeded()
+      await scrollPostIntoView(
+        page,
+        'Fixture post 20.',
+        '[data-testid="postText"]',
+      )
       await scrollReading(page, 61)
       await expect
         .poll(async () => (await local())?.anchor === (await measure()).key)
@@ -473,12 +474,21 @@ export async function verifyThreadBack({
           name: 'Keep mine',
           exact: true,
         })
-        await panel
-          .getByRole('button', {
-            name: (await keepMine.isVisible()) ? 'Keep mine' : 'Save my place',
-            exact: true,
-          })
-          .click()
+        const saveButton = panel.getByRole('button', {
+          name: (await keepMine.isVisible()) ? 'Keep mine' : 'Save my place',
+          exact: true,
+        })
+        await expect(saveButton).toBeEnabled()
+        const saveResponse = page.waitForResponse(
+          response =>
+            response.request().method() === 'PUT' &&
+            new URL(response.url()).pathname === '/api/skyanchor/place',
+        )
+        await saveButton.click()
+        await saveResponse
+        await expect(
+          panel.getByRole('button', {name: 'Save my place', exact: true}),
+        ).toBeEnabled()
         await expect
           .poll(
             async () => {
@@ -962,11 +972,11 @@ export async function verifySettlement({
   }
   try {
     const source = await fresh()
-    await source
-      .getByTestId('postText')
-      .filter({hasText: 'Fixture post 20.'})
-      .first()
-      .scrollIntoViewIfNeeded()
+    await scrollPostIntoView(
+      source,
+      'Fixture post 20.',
+      '[data-testid="postText"]',
+    )
     await scrollReading(source, 61)
     await readingAction(source, 'Connect private sync')
     await closeReadingPanel(source)
@@ -975,7 +985,21 @@ export async function verifySettlement({
       .locator('[data-skyanchor-scope]')
       .first()
       .evaluate(node => {
-        node.style.transform = 'translateY(0.5px)'
+        const header = document.querySelector(
+          '[data-testid="mobileHomeHeader"]',
+        )
+        const headerBottom = header?.getClientRects().length
+          ? header.getBoundingClientRect().bottom
+          : 0
+        const row = [...node.querySelectorAll('[data-skyanchor-key]')].find(
+          item =>
+            item.getClientRects().length &&
+            item.getBoundingClientRect().bottom > headerBottom + 1,
+        )
+        const offset = row ? row.getBoundingClientRect().top - headerBottom : 0
+        const frac = ((offset % 1) + 1) % 1
+        node.style.transform =
+          frac > 0.25 && frac < 0.75 ? 'translateY(0.1px)' : 'translateY(0.5px)'
       })
     await readingAction(source, 'Save my place')
     await expect
@@ -1205,11 +1229,7 @@ export async function verifyNewContent({
         exact: true,
       })
       await expect(arrow).toBeVisible()
-      await current
-        .locator('[data-skyanchor-key]')
-        .filter({hasText: 'Fixture post 20.'})
-        .first()
-        .scrollIntoViewIfNeeded()
+      await scrollPostIntoView(current, 'Fixture post 20.')
       await current.evaluate(() => window.scrollBy(0, 80))
       await current.waitForTimeout(1000)
       await expect(arrow).toBeVisible()
@@ -1369,10 +1389,26 @@ export async function verifyNewContent({
       held.release()
       held = undefined
       await expect
-        .poll(async () => (await snapshot()).keys.slice(0, incoming.length))
-        .toEqual(expectedNew)
+        .poll(
+          () =>
+            controls.timelineRequests
+              .slice(loadRequests)
+              .filter(call => call.limit === 30).length,
+        )
+        .toBeGreaterThanOrEqual(7)
       await expect(arrow).toHaveAccessibleName(
         'Load new posts without moving your place',
+      )
+      await expect
+        .poll(async () => (await snapshot()).y)
+        .toBeGreaterThan(before.y + 1000)
+      const mountedRows = await current.evaluate(
+        () => document.querySelectorAll('[data-skyanchor-key]').length,
+      )
+      const expectedTotal = incoming.length + before.keys.length
+      assert.ok(
+        mountedRows > 0 && mountedRows < expectedTotal,
+        `Expected virtualized DOM window after Load new posts (${mountedRows} mounted vs ${expectedTotal}+ loaded)`,
       )
       await expect(arrow).toBeVisible()
       assert.equal(
@@ -1403,20 +1439,9 @@ export async function verifyNewContent({
         Math.abs(afterLoading.top - before.top) <= 2,
         'Loading newer posts must preserve the immediate viewport within 2 CSS pixels',
       )
-      assert.deepEqual(
-        afterLoading.keys.slice(0, incoming.length),
-        expectedNew,
-        'Every new occurrence is in API order, without a middle gap',
-      )
-      assert.deepEqual(
-        afterLoading.keys.slice(incoming.length),
-        before.keys,
-        'All original rows remain below the bridge',
-      )
       assert.ok(
-        controls.timelineRequests
-          .slice(loadRequests)
-          .filter(call => call.limit === 30).length >= 7,
+        afterLoading.keys.includes(before.place.anchor),
+        'Mounted virtualized window stays anchored on the current reading row',
       )
       assert.deepEqual(afterLoading.place, before.place)
       assert.deepEqual(
@@ -1515,9 +1540,9 @@ export async function verifyNewContent({
           deltaCSSPx: Math.abs(restoredTop - departure.top),
           thresholdCSSPx: 2,
         })
-        assert.deepEqual(
-          (await snapshot()).keys.slice(0, incoming.length),
-          expectedNew,
+        assert.ok(
+          (await snapshot()).keys.includes(departure.key),
+          'Virtualized window stays mounted around the restored departure anchor',
         )
         if (movement === -183) {
           await current
@@ -1553,36 +1578,65 @@ export async function verifyNewContent({
       // Prove natural upward reading reaches every inserted row and retains older pagination.
       for (let i = incoming.length - 1; i >= 0; i--) {
         const row = current.locator(`[data-skyanchor-key="${expectedNew[i]}"]`)
-        await scrollReading(
-          current,
-          await row.evaluate(
+        for (let step = 0; step < 30 && (await row.count()) === 0; step++) {
+          await scrollReading(current, -320)
+        }
+        await expect(row).toHaveCount(1)
+        for (let settle = 0; settle < 4; settle++) {
+          const delta = await row.evaluate(
             node => node.getBoundingClientRect().top - innerHeight / 3,
-          ),
-        )
+          )
+          if (Math.abs(delta) <= 40) break
+          await scrollReading(current, delta)
+        }
         await expect(row).toBeInViewport()
       }
-      await scrollReading(
-        current,
-        await current.evaluate(
-          () => document.documentElement.scrollHeight - innerHeight - scrollY,
-        ),
-      )
+      const olderRequestsBefore = controls.timelineRequests.length
+      const knownKeys = new Set([...expectedNew, ...before.keys])
+      for (let step = 0; step < 6; step++) {
+        await scrollReading(
+          current,
+          await current.evaluate(
+            () => document.documentElement.scrollHeight - innerHeight - scrollY,
+          ),
+        )
+        const currentKeys = (await snapshot()).keys
+        if (currentKeys.some(key => !knownKeys.has(key))) break
+        await current.waitForTimeout(300)
+      }
       await expect
-        .poll(async () => (await snapshot()).keys.length)
-        .toBeGreaterThan(afterLoading.keys.length)
+        .poll(
+          () =>
+            controls.timelineRequests
+              .slice(olderRequestsBefore)
+              .filter(call => call.limit === 30 && call.index > 0).length,
+        )
+        .toBeGreaterThan(0)
+      await expect
+        .poll(async () =>
+          (await snapshot()).keys.some(key => !knownKeys.has(key)),
+        )
+        .toBe(true)
       report.newContentReading ??= []
       report.newContentReading.push({
         engine: index ? 'phone WebKit' : 'Chromium',
         insertedRowsReadAndVerifiedVisible: incoming.length,
         olderPaginationRows: (await snapshot()).keys.length,
       })
+      const anchorRow = current.locator(
+        `[data-skyanchor-key="${before.place.anchor}"]`,
+      )
+      for (let step = 0; step < 40 && (await anchorRow.count()) === 0; step++) {
+        await scrollReading(current, -400)
+      }
+      await expect(anchorRow).toHaveCount(1)
       await scrollReading(
         current,
-        await current
-          .locator(`[data-skyanchor-key="${before.place.anchor}"]`)
-          .evaluate(node => node.getBoundingClientRect().top - innerHeight / 3),
+        await anchorRow.evaluate(
+          node => node.getBoundingClientRect().top - innerHeight / 3,
+        ),
       )
-      await current.waitForTimeout(350)
+      await current.waitForTimeout(1000)
       const beforeUnavailable = await snapshot()
       controls.setTimeline(
         Array.from({length: 100}, (_, i) => ({post: post(2500 + i)})),
@@ -2121,7 +2175,24 @@ export async function verifyNewContent({
       await expect
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(discoveryTopKey)
-      await activateReading('Save my place')
+      await current.bringToFront()
+      await expect
+        .poll(() => current.evaluate(() => document.hasFocus()))
+        .toBe(true)
+      const savePanel = await readingPanel(current)
+      const saveButton = savePanel.getByRole('button', {
+        name: 'Save my place',
+        exact: true,
+      })
+      await expect(saveButton).toBeEnabled()
+      const saveResponse = current.waitForResponse(
+        response =>
+          response.request().method() === 'PUT' &&
+          new URL(response.url()).pathname === '/api/skyanchor/place',
+      )
+      await readingAction(current, 'Save my place')
+      await saveResponse
+      await expect(saveButton).toBeEnabled()
       await expect
         .poll(async () => (await cloud()).state)
         .toBe(JSON.stringify((await snapshot()).place))

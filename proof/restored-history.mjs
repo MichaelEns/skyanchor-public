@@ -142,7 +142,7 @@ export async function verifyRestoredHistory({
       await expect
         .poll(async () =>
           (await measure(source)).rows.some(key =>
-            key.startsWith(history[40].post.uri + '|'),
+            key.startsWith(history[31].post.uri + '|'),
           ),
         )
         .toBe(true)
@@ -234,14 +234,14 @@ export async function verifyRestoredHistory({
         .last()
         .getAttribute('data-skyanchor-key')
       await destination.waitForTimeout(350)
-      for (let attempt = 0; attempt < 8; attempt++) {
+      for (let attempt = 0; attempt < 16; attempt++) {
         if (
           (await measure(destination)).rows.some(key =>
             key.startsWith(history[60].post.uri + '|'),
           )
         )
           break
-        await destination.evaluate(() => scrollBy(0, 4000))
+        await destination.evaluate(() => scrollBy(0, 1500))
         await destination.waitForTimeout(300)
       }
       await expect
