@@ -1766,3 +1766,25 @@ test('Subpixel negative scrollY at the top of the feed does not invalidate snaps
   assert.equal(fixture.hook.snapshot(), undefined)
   fixture.cleanup()
 })
+
+test('User-initiated snapshot and preserve recover from blur and elastic overscroll while visible', () => {
+  const fixture = readingFixture({scrollY: 0, initialPlace: targetPlace})
+  fixture.flush()
+  fixture.events.get('blur')()
+  assert.equal(fixture.hook.snapshot(), undefined)
+  assert.equal(fixture.hook.snapshot({forUserAction: true})?.anchor, 'target')
+
+  fixture.events.get('blur')()
+  fixture.hook.preserve(targetPlace, () => {
+    fixture.move(280)
+  })
+  assert.equal(fixture.hook.snapshot()?.offset, targetPlace.offset)
+  fixture.cleanup()
+
+  const elastic = readingFixture({scrollY: 0})
+  elastic.move(120)
+  elastic.scrollBeforeEvent(-19.5)
+  assert.equal(elastic.hook.snapshot(), undefined)
+  assert.equal(elastic.hook.snapshot({forUserAction: true})?.anchor, 'target')
+  elastic.cleanup()
+})
