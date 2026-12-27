@@ -718,7 +718,10 @@ export function useReadingPlace({
         latest.current.onUserScroll?.()
         latest.current.onJump?.(start.place)
       }
-      if (isElastic()) return
+      if (isElastic()) {
+        if (intentional) continueScrollIntent()
+        return
+      }
       if (
         (window.scrollY > previousY &&
           (reading ||

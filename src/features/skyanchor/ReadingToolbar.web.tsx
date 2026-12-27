@@ -408,7 +408,10 @@ export function ReadingToolbar({
         (resumeController.current && !completingResume)
       )
         return
-      if (document.visibilityState === 'hidden') return
+      if (document.visibilityState === 'hidden') {
+        automatic.current = wasAutomatic
+        return
+      }
       if (
         current.revision < Math.max(revision.current, observedRevision.current)
       )
@@ -423,9 +426,25 @@ export function ReadingToolbar({
       let matches = sameReadingPlace(place, current.state)
       if (!matches && current.state && !historicLocal.current) {
         const savedLocal = readSnapshot(localStorage, account.did, feed)?.place
-        // A matching durable place may precede the profile's visible settlement.
-        if (sameReadingPlace(savedLocal, current.state)) {
-          for (let attempt = 0; attempt < 12 && !matches; attempt++) {
+        const isActiveSource =
+          wasAutomatic &&
+          current.device === device.current &&
+          current.revision === revision.current &&
+          lastSaved.current === JSON.stringify(current.state)
+        const shouldWaitForSnapshot =
+          sameReadingPlace(savedLocal, current.state) ||
+          (!place &&
+            (hasPendingSharedReading(
+              localStorage,
+              account.did,
+              feed,
+              current,
+              savedLocal,
+            ) ||
+              isActiveSource))
+        // A matching or pending durable place may precede visible settlement.
+        if (shouldWaitForSnapshot) {
+          for (let attempt = 0; attempt < 12; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 50))
             if (
               sequence !== checkSequence.current ||
@@ -436,6 +455,19 @@ export function ReadingToolbar({
               return
             place = live.current.snapshot()
             matches = sameReadingPlace(place, current.state)
+            if (
+              matches ||
+              (place &&
+                (hasPendingSharedReading(
+                  localStorage,
+                  account.did,
+                  feed,
+                  current,
+                  place,
+                ) ||
+                  isActiveSource))
+            )
+              break
           }
         }
       }
@@ -861,6 +893,7 @@ export function ReadingToolbar({
       if (
         shared &&
         !(automatic.current && shared.device === device.current) &&
+        !activeCheck.current &&
         !detail.intentional &&
         !userMoved.current &&
         !initialShare.current &&
@@ -1019,8 +1052,9 @@ export function ReadingToolbar({
       document.removeEventListener('visibilitychange', retry)
     }
   }, [account.did])
+  const connected = !!csrf
   useEffect(() => {
-    if (!csrf || !enabled) return
+    if (!connected || !enabled) return
     let foregroundChecking = false
     const foreground = () => {
       if (document.visibilityState !== 'visible' || foregroundChecking) return
@@ -1045,7 +1079,7 @@ export function ReadingToolbar({
       window.removeEventListener('pageshow', foreground)
       document.removeEventListener('visibilitychange', foreground)
     }
-  }, [csrf, enabled])
+  }, [connected, enabled])
   useEffect(() => {
     return () => {
       session.current = {csrf: '', expires: 0}
