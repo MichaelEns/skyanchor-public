@@ -5,6 +5,8 @@ import {logger} from '#/logger'
 import {Text} from '#/components/Typography'
 import {type UpdateSaveRequest} from './update'
 
+const UPDATE_CHECK_MIN_INTERVAL_MS = 15_000
+
 export function PwaUpdates() {
   const {t: l} = useLingui()
   const [waiting, setWaiting] = useState<ServiceWorker>()
@@ -15,6 +17,7 @@ export function PwaUpdates() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
     let active = true
+    let removeListeners: (() => void) | undefined
     void navigator.serviceWorker.register('/sw.js').then(
       registration => {
         if (!registration || !active) return
@@ -37,6 +40,52 @@ export function PwaUpdates() {
               setWaiting(installing)
           })
         })
+        let lastCheck = Date.now()
+        let checking = false
+        const checkForUpdate = () => {
+          if (
+            !active ||
+            checking ||
+            updating.current ||
+            typeof registration.update !== 'function'
+          )
+            return
+          if (
+            typeof document !== 'undefined' &&
+            document.visibilityState === 'hidden'
+          )
+            return
+          const now = Date.now()
+          if (now - lastCheck < UPDATE_CHECK_MIN_INTERVAL_MS) return
+          lastCheck = now
+          checking = true
+          void Promise.resolve(registration.update())
+            .catch(() => {})
+            .finally(() => {
+              checking = false
+            })
+        }
+        const onVisibilityChange = () => {
+          if (
+            typeof document !== 'undefined' &&
+            document.visibilityState === 'visible'
+          )
+            checkForUpdate()
+        }
+        if (typeof document !== 'undefined')
+          document.addEventListener('visibilitychange', onVisibilityChange)
+        if (typeof window !== 'undefined') {
+          window.addEventListener('pageshow', checkForUpdate)
+          window.addEventListener('online', checkForUpdate)
+        }
+        removeListeners = () => {
+          if (typeof document !== 'undefined')
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+          if (typeof window !== 'undefined') {
+            window.removeEventListener('pageshow', checkForUpdate)
+            window.removeEventListener('online', checkForUpdate)
+          }
+        }
       },
       error => {
         logger.error('SkyAnchor PWA registration failed', {message: error})
@@ -45,6 +94,7 @@ export function PwaUpdates() {
     )
     return () => {
       active = false
+      removeListeners?.()
       updating.current?.abort()
     }
   }, [])
