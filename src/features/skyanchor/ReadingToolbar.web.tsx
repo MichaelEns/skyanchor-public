@@ -2034,7 +2034,13 @@ export function ReadingToolbar({
                       size="small"
                       color="secondary"
                       disabled={busy}
-                      onPress={() => void run(renew)}>
+                      onPress={() =>
+                        void run(async () => {
+                          await renew()
+                          await checkRemote()
+                          void run(loadDevices)
+                        })
+                      }>
                       <ButtonText>
                         <Trans>Reconnect</Trans>
                       </ButtonText>
