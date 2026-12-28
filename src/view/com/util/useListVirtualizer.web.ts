@@ -322,11 +322,7 @@ export function useListVirtualizer({
    */
   const maintainAnchor = useCallback(() => {
     if (!manualAnchoringRef.current) return
-    if (
-      touchingRef.current ||
-      isElasticWindow() ||
-      pinnedKeyRef.current !== undefined
-    ) {
+    if (isElasticWindow() || pinnedKeyRef.current !== undefined) {
       anchorRef.current = null
       return
     }
@@ -334,6 +330,7 @@ export function useListVirtualizer({
     const anchor = anchorRef.current
     const anchorNode = anchor && keyToNodeRef.current.get(anchor.key)
     const inProgrammaticUpwardScroll =
+      !touchingRef.current &&
       Date.now() - programmaticUpwardScrollAtRef.current < 500
     if (
       anchor &&
@@ -348,10 +345,12 @@ export function useListVirtualizer({
         const root = scrollRootRef?.current
         if (root) {
           root.scrollBy({top: delta, behavior: 'instant'})
+          lastScrollPosRef.current = root.scrollTop
         } else {
           // scrollBy rather than scrollTo, which MainScrollProvider treats as a
           // scroll restoration.
           window.scrollBy({top: delta, behavior: 'instant'})
+          lastScrollPosRef.current = window.scrollY
         }
       }
     }
@@ -613,7 +612,11 @@ export function useListVirtualizer({
       touchStartYRef.current = event.touches?.[0]?.clientY ?? null
       userScrollDirectionRef.current = null
       programmaticUpwardScrollAtRef.current = 0
-      anchorRef.current = null
+      if (manualAnchoringRef.current && !isElasticWindow()) {
+        maintainAnchor()
+      } else {
+        anchorRef.current = null
+      }
     }
     const onTouchMove = (event: TouchEvent) => {
       const clientY = event.touches?.[0]?.clientY
@@ -662,9 +665,17 @@ export function useListVirtualizer({
       lastScrollPosRef.current = nextPos
       if (nextPos <= 0) {
         userScrollDirectionRef.current = null
-      } else if (delta < -1 && userScrollDirectionRef.current !== 'up') {
+      } else if (
+        !touchingRef.current &&
+        delta < -1 &&
+        userScrollDirectionRef.current !== 'up'
+      ) {
         programmaticUpwardScrollAtRef.current = Date.now()
-      } else if (delta > 1 || userScrollDirectionRef.current === 'up') {
+      } else if (
+        touchingRef.current ||
+        delta > 1 ||
+        userScrollDirectionRef.current === 'up'
+      ) {
         programmaticUpwardScrollAtRef.current = 0
       }
       scheduleRecompute()
@@ -696,6 +707,7 @@ export function useListVirtualizer({
     enabled,
     isActive,
     isElasticWindow,
+    maintainAnchor,
     recompute,
     scheduleRecompute,
     scrollRootRef,
