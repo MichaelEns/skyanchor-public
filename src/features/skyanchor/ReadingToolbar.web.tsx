@@ -433,15 +433,14 @@ export function ReadingToolbar({
           lastSaved.current === JSON.stringify(current.state)
         const shouldWaitForSnapshot =
           sameReadingPlace(savedLocal, current.state) ||
-          (!place &&
-            (hasPendingSharedReading(
-              localStorage,
-              account.did,
-              feed,
-              current,
-              savedLocal,
-            ) ||
-              isActiveSource))
+          hasPendingSharedReading(
+            localStorage,
+            account.did,
+            feed,
+            current,
+            savedLocal,
+          ) ||
+          (!place && isActiveSource)
         // A matching or pending durable place may precede visible settlement.
         if (shouldWaitForSnapshot) {
           for (let attempt = 0; attempt < 12; attempt++) {
@@ -804,6 +803,8 @@ export function ReadingToolbar({
     enabled,
     csrf,
     sharedPlace,
+    other,
+    attention,
   })
   live.current = {
     capture,
@@ -814,6 +815,8 @@ export function ReadingToolbar({
     enabled,
     csrf,
     sharedPlace,
+    other,
+    attention,
   }
   useEffect(() => {
     if (lifetime.current.signal.aborted)
@@ -870,6 +873,50 @@ export function ReadingToolbar({
       timer = setTimeout(() => flush(), 750)
     }
     scheduleSave.current = schedule
+    const reconcileSettled = (candidate: ReadingPlace | undefined) => {
+      const shared = live.current.sharedPlace
+      if (
+        !candidate ||
+        !shared?.state ||
+        !live.current.other ||
+        live.current.attention ||
+        !live.current.csrf ||
+        !live.current.enabled ||
+        automatic.current ||
+        activeCheck.current ||
+        historicLocal.current ||
+        resumeController.current ||
+        document.visibilityState !== 'visible'
+      )
+        return
+      const currentPlace = live.current.snapshot()
+      if (!currentPlace) return
+      if (
+        sameReadingPlace(currentPlace, shared.state) ||
+        (shared.device === device.current &&
+          hasPendingSharedReading(
+            localStorage,
+            account.did,
+            feed,
+            shared,
+            currentPlace,
+          ))
+      ) {
+        void live.current.run(() => live.current.checkRemote())
+      }
+    }
+    const settled = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          did: string
+          feed?: ReadingFeed
+          place?: ReadingPlace
+        }>
+      ).detail
+      if (detail?.did !== account.did || (detail.feed ?? 'following') !== feed)
+        return
+      reconcileSettled(detail.place)
+    }
     const moved = (event: Event) => {
       const detail = (
         event as CustomEvent<{
@@ -935,6 +982,8 @@ export function ReadingToolbar({
           )
             await live.current.checkRemote()
         })
+      } else if (!detail.intentional) {
+        reconcileSettled(detail.place)
       }
       schedule()
     }
@@ -949,6 +998,7 @@ export function ReadingToolbar({
       flush(true)
     }
     window.addEventListener('skyanchor-place', moved)
+    window.addEventListener('skyanchor-settled', settled)
     const initial = live.current.capture()
     if (initial) {
       lastCaptured.current = JSON.stringify(initial)
@@ -970,6 +1020,7 @@ export function ReadingToolbar({
       clearTimeout(timer)
       clearInterval(retryPending)
       window.removeEventListener('skyanchor-place', moved)
+      window.removeEventListener('skyanchor-settled', settled)
       window.removeEventListener('pagehide', pagehide)
       document.removeEventListener('visibilitychange', hidden)
       pending.current = false
