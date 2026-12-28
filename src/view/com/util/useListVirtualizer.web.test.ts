@@ -140,3 +140,188 @@ it('cannot seed a reused old context from a node already updated for another con
   const returning = renderHook(() => useWindow(firstScope))
   expect(returning.result.current.placeholders?.after[0].text).toBe('')
 })
+
+it('compensates layout growth above the viewport during an active touch pan when native scroll anchoring is unavailable', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const originalCSS = Object.getOwnPropertyDescriptor(globalThis, 'CSS')
+  const originalRaf = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'requestAnimationFrame',
+  )
+  const originalCancelRaf = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'cancelAnimationFrame',
+  )
+  const originalDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const originalRO = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'ResizeObserver',
+  )
+
+  const listeners = new Map<string, Set<EventListener>>()
+  const docListeners = new Map<string, Set<EventListener>>()
+  let resizeCallback: ((entries: ResizeObserverEntry[]) => void) | undefined
+  let scrollY = 1200
+  let anchorDocTop = 1250
+  const scrollByCalls: Array<{top: number; behavior: string}> = []
+
+  const fakeWindow = {
+    innerHeight: 800,
+    get scrollY() {
+      return scrollY
+    },
+    set scrollY(value: number) {
+      scrollY = value
+    },
+    scrollBy: jest.fn(({top, behavior}: {top: number; behavior: string}) => {
+      scrollByCalls.push({top, behavior})
+      scrollY += top
+    }),
+    addEventListener(type: string, fn: EventListener) {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      listeners.get(type)!.add(fn)
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  const fakeDocument = {
+    body: {onbeforematch: null},
+    documentElement: {
+      scrollHeight: 6000,
+      clientHeight: 800,
+    },
+    addEventListener(type: string, fn: EventListener) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set())
+      docListeners.get(type)!.add(fn)
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      docListeners.get(type)?.delete(fn)
+    },
+  }
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: fakeWindow,
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: fakeDocument,
+  })
+  Object.defineProperty(globalThis, 'CSS', {
+    configurable: true,
+    value: {supports: () => false},
+  })
+  Object.defineProperty(globalThis, 'requestAnimationFrame', {
+    configurable: true,
+    value: (cb: FrameRequestCallback) => {
+      cb(0)
+      return 1
+    },
+  })
+  Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+    configurable: true,
+    value: () => {},
+  })
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: class {
+      constructor(cb: (entries: ResizeObserverEntry[]) => void) {
+        resizeCallback = cb
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  })
+
+  try {
+    const keys = Array.from({length: 10}, (_, i) => `post-${i}`)
+    const makeNode = (getDocTop: () => number, height: number) =>
+      ({
+        textContent: '',
+        offsetHeight: height,
+        offsetWidth: 390,
+        getClientRects: () => [{top: 0}],
+        getBoundingClientRect: () => ({
+          top: getDocTop() - scrollY,
+          bottom: getDocTop() - scrollY + height,
+        }),
+      }) as unknown as HTMLElement
+
+    const marker = makeNode(() => 0, 1)
+    const aboveRow = makeNode(() => 800, 200)
+    const visibleRow = makeNode(() => anchorDocTop, 300)
+
+    const {result, rerender, unmount} = renderHook(
+      (_props: {tick: number}) =>
+        useListVirtualizer({
+          enabled: true,
+          keys,
+          initialNumToRender: 10,
+          scrollRootRef: null,
+          isActive: true,
+        }),
+      {initialProps: {tick: 0}},
+    )
+
+    act(() => {
+      result.current.markerRef.current = marker
+      result.current.observeRow?.('post-0', aboveRow)
+      result.current.observeRow?.('post-1', visibleRow)
+      rerender({tick: 1})
+    })
+
+    // Start touch pan upward (user scrolls 100px up without layout shift).
+    act(() => {
+      for (const fn of listeners.get('touchstart') ?? []) {
+        fn({touches: [{clientY: 400}]} as unknown as Event)
+      }
+      scrollY -= 100
+      for (const fn of listeners.get('touchmove') ?? []) {
+        fn({touches: [{clientY: 500}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+    })
+    expect(scrollByCalls).toHaveLength(0)
+
+    // While finger is still down, a row above the viewport expands by 350px.
+    anchorDocTop += 350
+    act(() => {
+      resizeCallback?.([
+        {
+          target: aboveRow,
+          borderBoxSize: [{blockSize: 550, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+
+    expect(scrollByCalls).toEqual([{top: 350, behavior: 'instant'}])
+    expect(visibleRow.getBoundingClientRect().top).toBe(150)
+
+    unmount()
+  } finally {
+    if (originalWindow)
+      Object.defineProperty(globalThis, 'window', originalWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+    if (originalCSS) Object.defineProperty(globalThis, 'CSS', originalCSS)
+    else Reflect.deleteProperty(globalThis, 'CSS')
+    if (originalRaf)
+      Object.defineProperty(globalThis, 'requestAnimationFrame', originalRaf)
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+    if (originalCancelRaf)
+      Object.defineProperty(
+        globalThis,
+        'cancelAnimationFrame',
+        originalCancelRaf,
+      )
+    else Reflect.deleteProperty(globalThis, 'cancelAnimationFrame')
+    if (originalDoc) Object.defineProperty(globalThis, 'document', originalDoc)
+    else Reflect.deleteProperty(globalThis, 'document')
+    if (originalRO)
+      Object.defineProperty(globalThis, 'ResizeObserver', originalRO)
+    else Reflect.deleteProperty(globalThis, 'ResizeObserver')
+  }
+})
