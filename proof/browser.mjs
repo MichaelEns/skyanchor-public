@@ -2187,6 +2187,12 @@ async function runBrowserProof() {
         await startupBrowser.close()
       }
     }
+  } else {
+    for (const seedPage of [page, phonePage]) {
+      await scrollPostIntoView(seedPage, 'Fixture post 20.')
+      await seedPage.evaluate(() => window.scrollBy(0, 80))
+      await seedPage.waitForTimeout(500)
+    }
   }
   if (
     process.argv.includes('--startup-only') ||
