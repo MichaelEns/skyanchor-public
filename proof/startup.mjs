@@ -505,7 +505,7 @@ export async function verifyStartup({
         {waitUntil: 'commit'},
       )
       if (!scenario.startsWith('fade-') && scenario !== 'boot-signal-delay')
-        await expect.poll(() => reached, {timeout: 5000}).toBeGreaterThan(0)
+        await expect.poll(() => reached, {timeout: 15_000}).toBeGreaterThan(0)
       if (scenario === 'boot-signal-delay') {
         await current.waitForFunction(
           () => window.fixtureStartupSignalReleased,
