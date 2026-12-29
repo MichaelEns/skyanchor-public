@@ -336,7 +336,7 @@ test('Owner merge dispatch is main-pinned, native-token-only and executes no can
   )
   assert.equal(
     setup.uses,
-    'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1',
+    'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce',
   )
   assert.deepEqual(setup.with, {
     'node-version': '24.22.1',
