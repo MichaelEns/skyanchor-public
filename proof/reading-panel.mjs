@@ -470,13 +470,8 @@ export async function verifyThreadBack({
       ].entries()) {
         await scrollReading(page, -183 - visit * 47)
         const panel = await readingPanel(page)
-        const keepMine = panel.getByRole('button', {
-          name: 'Keep mine',
-          exact: true,
-        })
         const saveButton = panel.getByRole('button', {
-          name: (await keepMine.isVisible()) ? 'Keep mine' : 'Save my place',
-          exact: true,
+          name: /^(Keep mine|Save my place)$/,
         })
         await expect(saveButton).toBeEnabled()
         const saveResponse = page.waitForResponse(
