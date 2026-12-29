@@ -490,7 +490,8 @@ export function useReadingPlace({
       leaving.current ||
       (ignoreElastic !== true &&
         (isElastic() ||
-          (!restoringEntry.current &&
+          (settled.current &&
+            !restoringEntry.current &&
             !exactTarget.current &&
             hasExposedTopSpacer())))
     )
