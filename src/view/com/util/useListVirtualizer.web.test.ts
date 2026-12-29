@@ -375,3 +375,129 @@ it('compensates layout growth above the viewport during an active touch pan when
     else Reflect.deleteProperty(globalThis, 'ResizeObserver')
   }
 })
+
+it('does not hit maximum update depth when layout recompute oscillates across unmeasured rows', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const originalCSS = Object.getOwnPropertyDescriptor(globalThis, 'CSS')
+  const originalDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const originalRO = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'ResizeObserver',
+  )
+
+  let resizeCallback: ((entries: ResizeObserverEntry[]) => void) | undefined
+  let scrollY = 6000
+  let layoutChecks = 0
+
+  const fakeWindow = {
+    innerHeight: 800,
+    get scrollY() {
+      return scrollY
+    },
+    set scrollY(value: number) {
+      scrollY = value
+    },
+    scrollBy: jest.fn(({top}: {top: number}) => {
+      scrollY += top
+    }),
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const fakeDocument = {
+    body: {onbeforematch: null},
+    documentElement: {
+      scrollHeight: 40000,
+      clientHeight: 800,
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: fakeWindow,
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: fakeDocument,
+  })
+  Object.defineProperty(globalThis, 'CSS', {
+    configurable: true,
+    value: {supports: () => false},
+  })
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: class {
+      constructor(cb: (entries: ResizeObserverEntry[]) => void) {
+        resizeCallback = cb
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  })
+
+  try {
+    const keys = Array.from({length: 80}, (_, i) => `osc-${i}`)
+    // Simulate a marker whose top oscillates slightly across commits (e.g. from
+    // spacer/anchor shifts across unmeasured rows where fallback != 200px).
+    const marker = {
+      textContent: '',
+      offsetHeight: 1,
+      offsetWidth: 390,
+      getClientRects: () => [{top: 0}],
+      getBoundingClientRect: () => {
+        layoutChecks += 1
+        const jitter = layoutChecks % 2 === 0 ? -4000 : -6000
+        return {top: jitter, bottom: jitter + 1}
+      },
+    } as unknown as HTMLElement
+    const tallRow = {
+      textContent: '',
+      offsetHeight: 800,
+      offsetWidth: 390,
+      getClientRects: () => [{top: 0}],
+      getBoundingClientRect: () => ({top: 0, bottom: 800}),
+    } as unknown as HTMLElement
+
+    const {result, rerender, unmount} = renderHook(
+      (_props: {tick: number}) =>
+        useListVirtualizer({
+          enabled: true,
+          keys,
+          initialNumToRender: 10,
+          scrollRootRef: null,
+          isActive: true,
+        }),
+      {initialProps: {tick: 0}},
+    )
+
+    expect(() => {
+      act(() => {
+        result.current.markerRef.current = marker
+        result.current.observeRow?.('osc-0', tallRow)
+        resizeCallback?.([
+          {
+            target: tallRow,
+            borderBoxSize: [{blockSize: 800, inlineSize: 390}],
+          } as unknown as ResizeObserverEntry,
+        ])
+        rerender({tick: 1})
+      })
+    }).not.toThrow()
+
+    expect(result.current.end).toBeGreaterThan(result.current.start)
+    unmount()
+  } finally {
+    if (originalWindow)
+      Object.defineProperty(globalThis, 'window', originalWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+    if (originalCSS) Object.defineProperty(globalThis, 'CSS', originalCSS)
+    else Reflect.deleteProperty(globalThis, 'CSS')
+    if (originalDoc) Object.defineProperty(globalThis, 'document', originalDoc)
+    else Reflect.deleteProperty(globalThis, 'document')
+    if (originalRO)
+      Object.defineProperty(globalThis, 'ResizeObserver', originalRO)
+    else Reflect.deleteProperty(globalThis, 'ResizeObserver')
+  }
+})
