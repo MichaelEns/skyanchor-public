@@ -100,48 +100,57 @@ const wave2Names = new Set([
   'skyanchor:e2e',
 ])
 const wave3Names = new Set(['skyanchor:security'])
-const chainedSecondNames = new Set([
-  'skyanchor:zod:compat',
+const chainedMiniflareNames = new Set([
+  'skyanchor:worker:build',
   'skyanchor:worker:bench',
+  'skyanchor:test',
+  'skyanchor:zod:compat',
 ])
 const buildWeb = byName('build-web')
 
+const miniflareChain = [
+  'skyanchor:worker:build',
+  'skyanchor:worker:bench',
+  'skyanchor:test',
+  'skyanchor:zod:compat',
+]
+  .map(byName)
+  .filter(Boolean)
+
 const wave1Tasks = []
+if (miniflareChain.length) {
+  wave1Tasks.push(async () => {
+    for (const step of miniflareChain) await runCommand(step)
+  })
+}
+const publicationCmd = byName('skyanchor:publication')
+if (publicationCmd) wave1Tasks.push(() => runCommand(publicationCmd))
+
+const deferredTasks = []
 for (const command of commands) {
   const name = command[0]
   if (
     name === 'build-web' ||
+    name === 'skyanchor:publication' ||
     wave2Names.has(name) ||
     wave3Names.has(name) ||
-    chainedSecondNames.has(name)
+    chainedMiniflareNames.has(name)
   )
     continue
-  if (name === 'skyanchor:test') {
-    const zodCompat = byName('skyanchor:zod:compat')
-    wave1Tasks.push(async () => {
-      await runCommand(command)
-      if (zodCompat) await runCommand(zodCompat)
-    })
-  } else if (name === 'skyanchor:worker:build') {
-    const workerBench = byName('skyanchor:worker:bench')
-    wave1Tasks.push(async () => {
-      await runCommand(command)
-      if (workerBench) await runCommand(workerBench)
-    })
-  } else {
-    wave1Tasks.push(() => runCommand(command))
-  }
+  if (name === 'test') deferredTasks.push(() => runCommand(command))
+  else wave1Tasks.push(() => runCommand(command))
 }
+wave1Tasks.push(...deferredTasks)
 
 /*
- * Wave 1: run the single-worker web export concurrently with independent
- * static checks, unit tests, Zod checks and worker build/bench.
+ * Wave 1: run the single-worker web export concurrently with two balanced
+ * verification lanes so Miniflare tests never contend with Jest on 4-vCPU CI.
  */
 await Promise.all([
   buildWeb
     ? runCommand(buildWeb, {SKYANCHOR_PREPARED: '1'})
     : Promise.resolve(),
-  runPool(wave1Tasks, 3),
+  runPool(wave1Tasks, 2),
 ])
 
 /*
