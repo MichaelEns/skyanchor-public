@@ -77,6 +77,7 @@ export function useReadingPlace({
     {place: ReadingPlace; y: number; at: number} | undefined
   >(undefined)
   const correctedScrollY = useRef<number | undefined>(undefined)
+  const settled = useRef(false)
   const capturePaused = useRef(false)
   const localSaveFailed = useRef(false)
   const pendingTarget = useRef<{cancel: () => void; frame: number} | undefined>(
@@ -123,6 +124,7 @@ export function useReadingPlace({
     initialized.current = false
     activated.current = false
     restoringEntry.current = false
+    settled.current = false
     suspended.current = false
     leaving.current = false
     localSaveFailed.current = false
@@ -486,7 +488,12 @@ export function useReadingPlace({
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      (ignoreElastic !== true && isElastic())
+      (ignoreElastic !== true &&
+        (isElastic() ||
+          (settled.current &&
+            !restoringEntry.current &&
+            !exactTarget.current &&
+            hasExposedTopSpacer())))
     )
       return
     if (Date.now() < panningUntil.current) return
@@ -505,8 +512,10 @@ export function useReadingPlace({
     )
       return
     const chosen = chooseAnchor(desired.current, latest.current.keys)
-    if ((exactTarget.current || restoringEntry.current) && chosen.fallback)
+    if ((exactTarget.current || restoringEntry.current) && chosen.fallback) {
+      settled.current = false
       return
+    }
     if (chosen.fallback)
       setNotice(
         chosen.key
@@ -515,6 +524,7 @@ export function useReadingPlace({
       )
     const node = chosen.key ? getNodeByKey(chosen.key) : undefined
     if (!node) {
+      settled.current = false
       if (chosen.key && latest.current.ensureKeyMounted?.(chosen.key)) {
         if (allowFollowUp) {
           cancelAnimationFrame(correctionFrame.current)
@@ -571,7 +581,22 @@ export function useReadingPlace({
             exactTarget.current = false
         }
         if (ignoreElastic && !correcting.current) capturePaused.current = false
+        if (!correcting.current && desired.current && !settled.current) {
+          settled.current = true
+          window.dispatchEvent(
+            new CustomEvent('skyanchor-settled', {
+              detail: {did, feed, place: desired.current},
+            }),
+          )
+        }
       })
+    } else if (!settled.current) {
+      settled.current = true
+      window.dispatchEvent(
+        new CustomEvent('skyanchor-settled', {
+          detail: {did, feed, place: desired.current},
+        }),
+      )
     }
     return delta
   }
@@ -586,6 +611,7 @@ export function useReadingPlace({
   useLayoutEffect(() => {
     if (!enabled) {
       activated.current = false
+      settled.current = false
       clearScrollIntent()
       return
     }
@@ -609,6 +635,7 @@ export function useReadingPlace({
         panningUntil.current = 0
         restoringFocus = true
         restoringEntry.current = true
+        settled.current = false
       }
     } else if (!wasActivated && initialized.current && desired.current) {
       exactTarget.current = true
@@ -616,8 +643,10 @@ export function useReadingPlace({
       panningUntil.current = 0
       restoringFocus = true
       restoringEntry.current = true
+      settled.current = false
     }
     if (!initialized.current) {
+      settled.current = false
       try {
         desired.current = readSnapshot(localStorage, did, feed)?.place
       } catch (error) {
@@ -744,7 +773,7 @@ export function useReadingPlace({
       }
       correctedScrollY.current = undefined
       capturePaused.current = false
-      panningUntil.current = Math.max(panningUntil.current, Date.now() + 150)
+      panningUntil.current = Math.max(panningUntil.current, Date.now() + 300)
       cancelAnimationFrame(frame)
       if (intentional) continueScrollIntent()
       const epoch = intentEpoch.current
@@ -761,14 +790,14 @@ export function useReadingPlace({
         ) {
           panningUntil.current = Math.max(
             panningUntil.current,
-            Date.now() + 150,
+            Date.now() + 300,
           )
           frame = requestAnimationFrame(() => runCapture(retriesLeft - 1))
           return
         }
         capture(allowIntent, allowReading)
       }
-      frame = requestAnimationFrame(() => runCapture(5))
+      frame = requestAnimationFrame(() => runCapture(20))
     }
     const flushCapture = () => {
       if (!frame) return
@@ -865,12 +894,16 @@ export function useReadingPlace({
               !snapshot() &&
               retriesLeft > 0
             ) {
+              panningUntil.current = Math.max(
+                panningUntil.current,
+                Date.now() + 300,
+              )
               frame = requestAnimationFrame(() => retry(retriesLeft - 1))
               return
             }
             capture(true, reading)
           }
-          frame = requestAnimationFrame(() => retry(5))
+          frame = requestAnimationFrame(() => retry(20))
         } else {
           capture(true, readingInput.current)
         }
@@ -884,7 +917,7 @@ export function useReadingPlace({
         continueScrollIntent()
       }
       pendingTarget.current?.cancel()
-      panningUntil.current = Date.now() + 150
+      panningUntil.current = Date.now() + 300
     }
     const onWheel = () => {
       resumeIfVisible()

@@ -447,7 +447,9 @@ function ListImpl<ItemT>(
                 />
               )}
               {placeholders ? (
-                <div data-skyanchor-virtual-spacer="top">
+                <div
+                  data-skyanchor-virtual-spacer="top"
+                  style={{overflowAnchor: 'none'}}>
                   {placeholders.before.map(placeholder => (
                     <FindablePlaceholder
                       key={placeholder.key}
@@ -460,7 +462,7 @@ function ListImpl<ItemT>(
                 observeRow && (
                   <div
                     data-skyanchor-virtual-spacer="top"
-                    style={{height: topSpacerHeight}}
+                    style={{height: topSpacerHeight, overflowAnchor: 'none'}}
                   />
                 )
               )}
@@ -491,7 +493,15 @@ function ListImpl<ItemT>(
                       text={placeholder.text}
                     />
                   ))
-                : observeRow && <View style={{height: bottomSpacerHeight}} />}
+                : observeRow && (
+                    <div
+                      data-skyanchor-virtual-spacer="bottom"
+                      style={{
+                        height: bottomSpacerHeight,
+                        overflowAnchor: 'none',
+                      }}
+                    />
+                  )}
             </>
           )}
           {onEndReached && !isEmpty && (
@@ -911,7 +921,12 @@ let FindablePlaceholder = function FindablePlaceholderImpl({
   return (
     <div
       ref={setHiddenUntilFound}
-      style={{height, overflow: 'hidden', color: 'transparent'}}>
+      style={{
+        height,
+        overflow: 'hidden',
+        color: 'transparent',
+        overflowAnchor: 'none',
+      }}>
       {text}
     </div>
   )

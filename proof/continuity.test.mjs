@@ -4,10 +4,12 @@ import {runInNewContext} from 'node:vm'
 import {test} from 'node:test'
 import ts from 'typescript'
 import {
+  acknowledgeSentSharedPlace,
   confirmSharedPlace,
   hasPendingSharedReading,
   occurrenceKey,
   recordReadingCapture,
+  recordSentSharedPlace,
   readSnapshot,
   sameReadingPlace,
   SHARING_PREFIX,
@@ -89,13 +91,20 @@ test('New deliberate reading retries a local-only pause only through its acknowl
     ts.ScriptKind.TSX,
   )
   let handler
+  let reconcile
   function visit(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'moved')
       handler = 'const ' + node.getText(ast)
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(ast) === 'reconcileSettled'
+    )
+      reconcile = 'const ' + node.getText(ast)
     ts.forEachChild(node, visit)
   }
   visit(ast)
   assert.ok(handler)
+  assert.ok(reconcile)
   for (const scenario of [
     'reading',
     'passive',
@@ -155,7 +164,7 @@ test('New deliberate reading retries a local-only pause only through its acknowl
       },
     }
     runInNewContext(
-      ts.transpileModule(handler + '\nmoved(event)', {
+      ts.transpileModule(reconcile + '\n' + handler + '\nmoved(event)', {
         compilerOptions: {target: ts.ScriptTarget.ES2022},
       }).outputText,
       context,
@@ -326,6 +335,7 @@ test('The actual foreground check resumes pending reading after process-memory l
         a.anchor === b.anchor &&
         Math.abs(a.offset - b.offset) <= 1,
       hasPendingSharedReading,
+      acknowledgeSentSharedPlace,
       confirmSharedPlace,
       readSnapshot,
       l: strings => strings[0],
@@ -358,4 +368,172 @@ test('The actual foreground check resumes pending reading after process-memory l
         'Different within-post offsets must not claim confirmed agreement',
       )
   }
+})
+
+test('Late viewport settlement reconciles a premature Not syncing pause once live snapshot matches shared or pending place', async () => {
+  const source = fs.readFileSync(
+    process.env.SKYANCHOR_TOOLBAR_SOURCE ??
+      'src/features/skyanchor/ReadingToolbar.web.tsx',
+    'utf8',
+  )
+  const ast = ts.createSourceFile(
+    'toolbar.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  let reconcile
+  let settledHandler
+  function visit(node) {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(ast) === 'reconcileSettled'
+    )
+      reconcile = 'const ' + node.getText(ast)
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'settled')
+      settledHandler = 'const ' + node.getText(ast)
+    ts.forEachChild(node, visit)
+  }
+  visit(ast)
+  assert.ok(reconcile)
+  assert.ok(settledHandler)
+  const remoteShared = {
+    revision: 23,
+    state: shared,
+    device: 'synthetic-source',
+  }
+  const differentPlace = {...shared, offset: -200}
+  for (const scenario of [
+    'settled-shared',
+    'settled-pending',
+    'settled-different',
+    'settled-attention',
+    'settled-historic',
+    'settled-no-other',
+    'settled-other-device-pending',
+  ]) {
+    const ref = current => ({current})
+    const storage = pendingStore()
+    const checks = []
+    const operations = []
+    const sharedPlace =
+      scenario === 'settled-other-device-pending'
+        ? {...remoteShared, device: 'other-browser'}
+        : remoteShared
+    const livePlace =
+      scenario === 'settled-shared'
+        ? shared
+        : scenario === 'settled-different'
+          ? differentPlace
+          : reading
+    const context = {
+      account: {did},
+      feed: 'following',
+      document: {visibilityState: 'visible'},
+      localStorage: storage,
+      sameReadingPlace,
+      hasPendingSharedReading,
+      automatic: ref(false),
+      activeCheck: ref(0),
+      historicLocal: ref(scenario === 'settled-historic'),
+      resumeController: ref(),
+      device: ref('synthetic-source'),
+      live: ref({
+        enabled: true,
+        csrf: 'synthetic-only',
+        sharedPlace,
+        other: scenario === 'settled-no-other' ? undefined : sharedPlace,
+        attention: scenario === 'settled-attention',
+        snapshot: () => livePlace,
+        run: operation => operations.push(operation()),
+        checkRemote: async () => checks.push('fresh-cloud-check'),
+      }),
+      event: {
+        detail: {
+          did,
+          feed: 'following',
+          place: livePlace,
+        },
+      },
+    }
+    runInNewContext(
+      ts.transpileModule(
+        reconcile + '\n' + settledHandler + '\nsettled(event)',
+        {
+          compilerOptions: {target: ts.ScriptTarget.ES2022},
+        },
+      ).outputText,
+      context,
+    )
+    await Promise.all(operations)
+    const shouldReconcile =
+      scenario === 'settled-shared' || scenario === 'settled-pending'
+    assert.deepEqual(
+      checks,
+      shouldReconcile ? ['fresh-cloud-check'] : [],
+      scenario,
+    )
+  }
+})
+
+test('Unacknowledged same-device keepalive writes promote the sharing checkpoint without dropping newer deliberate reading', () => {
+  const storage = pendingStore()
+  const newerReading = {...shared, offset: -150}
+  // Simulate PUT keepalive sent for `reading` at rev 23 before iOS suspends JS.
+  recordSentSharedPlace(storage, did, 'following', reading)
+  // User later pans to `newerReading` before checkRemote() runs.
+  recordReadingCapture(storage, did, 'following', newerReading, true)
+  // Another state or non-advancing revision must never promote the checkpoint.
+  assert.equal(
+    acknowledgeSentSharedPlace(storage, did, 'following', {
+      revision: 23,
+      state: reading,
+    }),
+    false,
+  )
+  assert.equal(
+    acknowledgeSentSharedPlace(storage, did, 'following', {
+      revision: 24,
+      state: {...shared, offset: -400},
+    }),
+    false,
+  )
+  // Exact server commit of our sent state promotes rev 24 and preserves newerReading.
+  assert.equal(
+    acknowledgeSentSharedPlace(storage, did, 'following', {
+      revision: 24,
+      state: reading,
+    }),
+    true,
+  )
+  assert.equal(
+    hasPendingSharedReading(
+      storage,
+      did,
+      'following',
+      {revision: 24, state: reading},
+      newerReading,
+    ),
+    true,
+  )
+  // Legacy pending-only checkpoint (no `sent` field) also promotes on exact match.
+  const legacyStorage = pendingStore()
+  assert.equal(
+    acknowledgeSentSharedPlace(legacyStorage, did, 'following', {
+      revision: 24,
+      state: reading,
+    }),
+    true,
+  )
+  assert.equal(
+    hasPendingSharedReading(
+      legacyStorage,
+      did,
+      'following',
+      {revision: 24, state: reading},
+      reading,
+    ),
+    false,
+  )
 })

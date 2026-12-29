@@ -32,12 +32,14 @@ import {
   validDeviceList,
 } from './checkpoints'
 import {
+  acknowledgeSentSharedPlace,
   confirmSharedPlace,
   hasPendingSharedReading,
   type ReadingFeed,
   type ReadingPlace,
   readingStorageKey,
   readSnapshot,
+  recordSentSharedPlace,
   type ResumeOptions,
   sameReadingPlace,
   SHARING_PREFIX,
@@ -422,6 +424,13 @@ export function ReadingToolbar({
       )
       setSharedPlace(current)
       setVerifiedAt(Date.now())
+      if (
+        current.device === device.current &&
+        current.state &&
+        !historicLocal.current
+      ) {
+        acknowledgeSentSharedPlace(localStorage, account.did, feed, current)
+      }
       let place = live.current.snapshot()
       let matches = sameReadingPlace(place, current.state)
       if (!matches && current.state && !historicLocal.current) {
@@ -433,15 +442,14 @@ export function ReadingToolbar({
           lastSaved.current === JSON.stringify(current.state)
         const shouldWaitForSnapshot =
           sameReadingPlace(savedLocal, current.state) ||
-          (!place &&
-            (hasPendingSharedReading(
-              localStorage,
-              account.did,
-              feed,
-              current,
-              savedLocal,
-            ) ||
-              isActiveSource))
+          hasPendingSharedReading(
+            localStorage,
+            account.did,
+            feed,
+            current,
+            savedLocal,
+          ) ||
+          (!place && isActiveSource)
         // A matching or pending durable place may precede visible settlement.
         if (shouldWaitForSnapshot) {
           for (let attempt = 0; attempt < 12; attempt++) {
@@ -753,6 +761,9 @@ export function ReadingToolbar({
           )
         }
       }
+      if (!historicLocal.current) {
+        recordSentSharedPlace(localStorage, account.did, feed, place)
+      }
       const current = await request('place', {
         method: 'PUT',
         keepalive,
@@ -804,6 +815,8 @@ export function ReadingToolbar({
     enabled,
     csrf,
     sharedPlace,
+    other,
+    attention,
   })
   live.current = {
     capture,
@@ -814,6 +827,8 @@ export function ReadingToolbar({
     enabled,
     csrf,
     sharedPlace,
+    other,
+    attention,
   }
   useEffect(() => {
     if (lifetime.current.signal.aborted)
@@ -870,6 +885,50 @@ export function ReadingToolbar({
       timer = setTimeout(() => flush(), 750)
     }
     scheduleSave.current = schedule
+    const reconcileSettled = (candidate: ReadingPlace | undefined) => {
+      const shared = live.current.sharedPlace
+      if (
+        !candidate ||
+        !shared?.state ||
+        !live.current.other ||
+        live.current.attention ||
+        !live.current.csrf ||
+        !live.current.enabled ||
+        automatic.current ||
+        activeCheck.current ||
+        historicLocal.current ||
+        resumeController.current ||
+        document.visibilityState !== 'visible'
+      )
+        return
+      const currentPlace = live.current.snapshot()
+      if (!currentPlace) return
+      if (
+        sameReadingPlace(currentPlace, shared.state) ||
+        (shared.device === device.current &&
+          hasPendingSharedReading(
+            localStorage,
+            account.did,
+            feed,
+            shared,
+            currentPlace,
+          ))
+      ) {
+        void live.current.run(() => live.current.checkRemote())
+      }
+    }
+    const settled = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          did: string
+          feed?: ReadingFeed
+          place?: ReadingPlace
+        }>
+      ).detail
+      if (detail?.did !== account.did || (detail.feed ?? 'following') !== feed)
+        return
+      reconcileSettled(detail.place)
+    }
     const moved = (event: Event) => {
       const detail = (
         event as CustomEvent<{
@@ -935,6 +994,8 @@ export function ReadingToolbar({
           )
             await live.current.checkRemote()
         })
+      } else if (!detail.intentional) {
+        reconcileSettled(detail.place)
       }
       schedule()
     }
@@ -949,6 +1010,7 @@ export function ReadingToolbar({
       flush(true)
     }
     window.addEventListener('skyanchor-place', moved)
+    window.addEventListener('skyanchor-settled', settled)
     const initial = live.current.capture()
     if (initial) {
       lastCaptured.current = JSON.stringify(initial)
@@ -970,6 +1032,7 @@ export function ReadingToolbar({
       clearTimeout(timer)
       clearInterval(retryPending)
       window.removeEventListener('skyanchor-place', moved)
+      window.removeEventListener('skyanchor-settled', settled)
       window.removeEventListener('pagehide', pagehide)
       document.removeEventListener('visibilitychange', hidden)
       pending.current = false
@@ -1004,6 +1067,67 @@ export function ReadingToolbar({
     }, 5000)
     return () => clearTimeout(timer)
   }, [attention, enabled, csrf, busy, other])
+  /*
+   * If this device was actively panning while checkRemote() was in flight,
+   * live.snapshot() can race ahead of checkpoint.pending. Re-check once
+   * scrolling settles so deliberate reading on the same baseline resumes.
+   */
+  useEffect(() => {
+    if (
+      !enabled ||
+      !csrf ||
+      checking ||
+      expanded ||
+      !other ||
+      other.device !== device.current ||
+      automatic.current ||
+      activeCheck.current ||
+      historicLocal.current ||
+      resumeController.current ||
+      !userMoved.current ||
+      !pendingPlace.current ||
+      document.visibilityState !== 'visible'
+    )
+      return
+    if (
+      !hasPendingSharedReading(
+        localStorage,
+        account.did,
+        feed,
+        other,
+        pendingPlace.current,
+      )
+    )
+      return
+    const timer = setTimeout(() => {
+      if (
+        !live.current.enabled ||
+        !live.current.csrf ||
+        automatic.current ||
+        activeCheck.current ||
+        historicLocal.current ||
+        resumeController.current ||
+        document.visibilityState !== 'visible'
+      )
+        return
+      const settledPlace = live.current.snapshot()
+      const latestShared = live.current.sharedPlace
+      if (
+        latestShared &&
+        latestShared.device === device.current &&
+        hasPendingSharedReading(
+          localStorage,
+          account.did,
+          feed,
+          latestShared,
+          settledPlace,
+        )
+      ) {
+        void live.current.run(() => live.current.checkRemote())
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [other, checking, expanded, enabled, csrf, account.did, feed])
   const reconnecting = useRef(false)
   useEffect(() => {
     if (
