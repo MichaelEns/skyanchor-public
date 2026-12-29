@@ -488,7 +488,7 @@ export function useReadingPlace({
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      (ignoreElastic !== true && isElastic())
+      (ignoreElastic !== true && (isElastic() || hasExposedTopSpacer()))
     )
       return
     if (Date.now() < panningUntil.current) return
@@ -768,7 +768,7 @@ export function useReadingPlace({
       }
       correctedScrollY.current = undefined
       capturePaused.current = false
-      panningUntil.current = Math.max(panningUntil.current, Date.now() + 150)
+      panningUntil.current = Math.max(panningUntil.current, Date.now() + 300)
       cancelAnimationFrame(frame)
       if (intentional) continueScrollIntent()
       const epoch = intentEpoch.current
@@ -785,14 +785,14 @@ export function useReadingPlace({
         ) {
           panningUntil.current = Math.max(
             panningUntil.current,
-            Date.now() + 150,
+            Date.now() + 300,
           )
           frame = requestAnimationFrame(() => runCapture(retriesLeft - 1))
           return
         }
         capture(allowIntent, allowReading)
       }
-      frame = requestAnimationFrame(() => runCapture(5))
+      frame = requestAnimationFrame(() => runCapture(20))
     }
     const flushCapture = () => {
       if (!frame) return
@@ -889,12 +889,16 @@ export function useReadingPlace({
               !snapshot() &&
               retriesLeft > 0
             ) {
+              panningUntil.current = Math.max(
+                panningUntil.current,
+                Date.now() + 300,
+              )
               frame = requestAnimationFrame(() => retry(retriesLeft - 1))
               return
             }
             capture(true, reading)
           }
-          frame = requestAnimationFrame(() => retry(5))
+          frame = requestAnimationFrame(() => retry(20))
         } else {
           capture(true, readingInput.current)
         }
@@ -908,7 +912,7 @@ export function useReadingPlace({
         continueScrollIntent()
       }
       pendingTarget.current?.cancel()
-      panningUntil.current = Date.now() + 150
+      panningUntil.current = Date.now() + 300
     }
     const onWheel = () => {
       resumeIfVisible()

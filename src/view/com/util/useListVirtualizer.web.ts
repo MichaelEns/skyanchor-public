@@ -243,7 +243,9 @@ export function useListVirtualizer({
   } | null>(null)
   const recomputeFrameRef = useRef<number | null>(null)
   const touchingRef = useRef(false)
-  const touchStartYRef = useRef<number | null>(null)
+  const lastTouchYRef = useRef<number | null>(null)
+  const touchMovedDuringGestureRef = useRef(false)
+  const lastTouchScrollEndAtRef = useRef(0)
   const userScrollDirectionRef = useRef<'up' | 'down' | null>(null)
   const lastScrollPosRef = useRef(0)
   const programmaticUpwardScrollAtRef = useRef(0)
@@ -609,7 +611,8 @@ export function useListVirtualizer({
     const target = scrollRootRef?.current ?? window
     const onTouchStart = (event: TouchEvent) => {
       touchingRef.current = true
-      touchStartYRef.current = event.touches?.[0]?.clientY ?? null
+      lastTouchYRef.current = event.touches?.[0]?.clientY ?? null
+      touchMovedDuringGestureRef.current = false
       userScrollDirectionRef.current = null
       programmaticUpwardScrollAtRef.current = 0
       if (manualAnchoringRef.current && !isElasticWindow()) {
@@ -621,21 +624,28 @@ export function useListVirtualizer({
     const onTouchMove = (event: TouchEvent) => {
       const clientY = event.touches?.[0]?.clientY
       if (clientY == null) return
-      if (touchStartYRef.current == null) {
-        touchStartYRef.current = clientY
+      if (lastTouchYRef.current == null) {
+        lastTouchYRef.current = clientY
         return
       }
-      const deltaY = clientY - touchStartYRef.current
-      if (deltaY > 2) {
+      const deltaY = clientY - lastTouchYRef.current
+      if (Math.abs(deltaY) < 1) return
+      lastTouchYRef.current = clientY
+      touchMovedDuringGestureRef.current = true
+      if (deltaY > 0) {
         userScrollDirectionRef.current = 'up'
         programmaticUpwardScrollAtRef.current = 0
-      } else if (deltaY < -2) {
+      } else if (deltaY < 0) {
         userScrollDirectionRef.current = 'down'
       }
     }
     const onTouchEnd = () => {
       touchingRef.current = false
-      touchStartYRef.current = null
+      lastTouchYRef.current = null
+      if (touchMovedDuringGestureRef.current) {
+        lastTouchScrollEndAtRef.current = Date.now()
+        touchMovedDuringGestureRef.current = false
+      }
       if (manualAnchoringRef.current && !isElasticWindow()) {
         captureAnchor()
       } else {
@@ -668,7 +678,8 @@ export function useListVirtualizer({
       } else if (
         !touchingRef.current &&
         delta < -1 &&
-        userScrollDirectionRef.current !== 'up'
+        userScrollDirectionRef.current !== 'up' &&
+        Date.now() - lastTouchScrollEndAtRef.current > 1500
       ) {
         programmaticUpwardScrollAtRef.current = Date.now()
       } else if (

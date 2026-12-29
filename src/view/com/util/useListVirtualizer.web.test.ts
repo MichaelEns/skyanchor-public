@@ -301,6 +301,56 @@ it('compensates layout growth above the viewport during an active touch pan when
     expect(scrollByCalls).toEqual([{top: 350, behavior: 'instant'}])
     expect(visibleRow.getBoundingClientRect().top).toBe(150)
 
+    // Reverse direction mid-gesture (drag down 40px, then flick up 20px so
+    // clientY is still below touchstart) and release into upward momentum.
+    scrollByCalls.length = 0
+    act(() => {
+      for (const fn of listeners.get('touchend') ?? []) {
+        fn({} as Event)
+      }
+      for (const fn of listeners.get('touchstart') ?? []) {
+        fn({touches: [{clientY: 400}]} as unknown as Event)
+      }
+      scrollY += 40
+      for (const fn of listeners.get('touchmove') ?? []) {
+        fn({touches: [{clientY: 360}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+      scrollY -= 20
+      for (const fn of listeners.get('touchmove') ?? []) {
+        fn({touches: [{clientY: 380}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+      for (const fn of listeners.get('touchend') ?? []) {
+        fn({} as Event)
+      }
+      // Upward momentum scroll after touchend.
+      scrollY -= 60
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+    })
+    expect(scrollByCalls).toHaveLength(0)
+
+    // A row above expands during upward momentum; anchoring must still run.
+    const topBeforeMomentumResize = visibleRow.getBoundingClientRect().top
+    anchorDocTop += 240
+    act(() => {
+      resizeCallback?.([
+        {
+          target: aboveRow,
+          borderBoxSize: [{blockSize: 790, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+
+    expect(scrollByCalls).toEqual([{top: 240, behavior: 'instant'}])
+    expect(visibleRow.getBoundingClientRect().top).toBe(topBeforeMomentumResize)
+
     unmount()
   } finally {
     if (originalWindow)
