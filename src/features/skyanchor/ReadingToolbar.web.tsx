@@ -1077,6 +1077,7 @@ export function ReadingToolbar({
       !enabled ||
       !csrf ||
       checking ||
+      expanded ||
       !other ||
       other.device !== device.current ||
       automatic.current ||
@@ -1126,7 +1127,7 @@ export function ReadingToolbar({
       }
     }, 300)
     return () => clearTimeout(timer)
-  }, [other, checking, enabled, csrf, account.did, feed])
+  }, [other, checking, expanded, enabled, csrf, account.did, feed])
   const reconnecting = useRef(false)
   useEffect(() => {
     if (
