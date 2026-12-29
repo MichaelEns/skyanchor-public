@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {buildInputs} from './inputs.mjs'
-import {pnpmCommand, spawnPnpm} from './pnpm-cli.mjs'
+import {pnpmCommand, spawnPnpm, spawnPnpmAsync} from './pnpm-cli.mjs'
 import {releaseCommands} from './release-commands.mjs'
 import {createHash} from 'node:crypto'
 
@@ -45,19 +45,120 @@ const report = {
   commands: [],
   passed: false,
 }
-for (const command of commands) {
-  const result = spawnPnpm(pnpm, command, {
-    stdio: 'inherit',
-  })
-  report.commands.push({command, exit: result.status})
+
+const commandIndex = new Map(commands.map((command, index) => [command, index]))
+const results = new Array(commands.length)
+
+function writeReport() {
+  report.commands = results.filter(Boolean)
   fs.writeFileSync(
     'proof-release-report.json',
     JSON.stringify(report, null, 2) + '\n',
   )
-  if (result.error) throw result.error
+}
+
+async function runCommand(command, extraEnv) {
+  const started = Date.now()
+  console.log(`[verify] start: ${command[0]}`)
+  const result = await spawnPnpmAsync(pnpm, command, {
+    stdio: 'inherit',
+    ...(extraEnv ? {env: {...process.env, ...extraEnv}} : {}),
+  })
+  const elapsed = ((Date.now() - started) / 1000).toFixed(1)
+  console.log(`[verify] done (${result.status}) in ${elapsed}s: ${command[0]}`)
+  results[commandIndex.get(command)] = {command, exit: result.status}
+  writeReport()
   if (result.status !== 0)
     throw new Error(`Release gate failed: ${command.join(' ')}`)
 }
+
+async function runPool(tasks, concurrency) {
+  let cursor = 0
+  let failure
+  const workers = Array.from(
+    {length: Math.min(concurrency, tasks.length)},
+    async () => {
+      while (!failure) {
+        const index = cursor++
+        if (index >= tasks.length) return
+        try {
+          await tasks[index]()
+        } catch (error) {
+          failure ??= error
+        }
+      }
+    },
+  )
+  await Promise.all(workers)
+  if (failure) throw failure
+}
+
+const byName = name => commands.find(command => command[0] === name)
+const wave2Names = new Set([
+  'check-web-browser-support',
+  'skyanchor:worker:dry-run',
+  'skyanchor:e2e',
+])
+const wave3Names = new Set(['skyanchor:security'])
+const chainedSecondNames = new Set([
+  'skyanchor:zod:compat',
+  'skyanchor:worker:bench',
+])
+const buildWeb = byName('build-web')
+
+const wave1Tasks = []
+for (const command of commands) {
+  const name = command[0]
+  if (
+    name === 'build-web' ||
+    wave2Names.has(name) ||
+    wave3Names.has(name) ||
+    chainedSecondNames.has(name)
+  )
+    continue
+  if (name === 'skyanchor:test') {
+    const zodCompat = byName('skyanchor:zod:compat')
+    wave1Tasks.push(async () => {
+      await runCommand(command)
+      if (zodCompat) await runCommand(zodCompat)
+    })
+  } else if (name === 'skyanchor:worker:build') {
+    const workerBench = byName('skyanchor:worker:bench')
+    wave1Tasks.push(async () => {
+      await runCommand(command)
+      if (workerBench) await runCommand(workerBench)
+    })
+  } else {
+    wave1Tasks.push(() => runCommand(command))
+  }
+}
+
+/*
+ * Wave 1: run the single-worker web export concurrently with independent
+ * static checks, unit tests, Zod checks and worker build/bench.
+ */
+await Promise.all([
+  buildWeb
+    ? runCommand(buildWeb, {SKYANCHOR_PREPARED: '1'})
+    : Promise.resolve(),
+  runPool(wave1Tasks, 3),
+])
+
+/*
+ * Wave 2: post-export checks and sharded browser E2E run concurrently.
+ */
+const wave2Tasks = commands
+  .filter(command => wave2Names.has(command[0]))
+  .map(command => () => runCommand(command))
+await runPool(wave2Tasks, 3)
+
+/*
+ * Wave 3: final security gate after all build and E2E artifacts are sealed.
+ */
+for (const command of commands.filter(command => wave3Names.has(command[0]))) {
+  await runCommand(command)
+}
+
 if (report.inputs !== buildInputs().sha256)
   throw new Error('Release inputs changed during verification')
 const finalHead = spawnSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'})
@@ -79,10 +180,7 @@ report.passed = true
 report.artifacts = createHash('sha256')
   .update(fs.readFileSync('proof-browser-artifacts.json'))
   .digest('hex')
-fs.writeFileSync(
-  'proof-release-report.json',
-  JSON.stringify(report, null, 2) + '\n',
-)
+writeReport()
 if (process.env.GITHUB_OUTPUT)
   fs.appendFileSync(
     process.env.GITHUB_OUTPUT,

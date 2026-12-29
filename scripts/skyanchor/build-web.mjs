@@ -20,12 +20,14 @@ import {
 } from './bundle-evidence.mjs'
 
 const root = process.cwd()
-const preparation = spawnPnpm(pnpmCommand(), ['skyanchor:prepare'], {
-  stdio: 'inherit',
-})
-if (preparation.error) throw preparation.error
-if (preparation.status !== 0)
-  throw new Error('Web build-dependency preparation failed')
+if (process.env.SKYANCHOR_PREPARED !== '1') {
+  const preparation = spawnPnpm(pnpmCommand(), ['skyanchor:prepare'], {
+    stdio: 'inherit',
+  })
+  if (preparation.error) throw preparation.error
+  if (preparation.status !== 0)
+    throw new Error('Web build-dependency preparation failed')
+}
 verifyNoAssetRedirects(path.join(root, 'public'))
 verifySourceNotices(root)
 const inputs = buildInputs()
