@@ -10,6 +10,11 @@ const OVERSCAN = 1.5
  */
 const MIN_OVERSCAN = 0.5
 const HEIGHT_CACHE_LIMIT = 5000
+/**
+ * Maximum synchronous range transitions allowed inside a single layout commit
+ * flush before pausing until scroll/resize settles, preventing React error #185.
+ */
+const MAX_SYNC_RECOMPUTES = 3
 
 /**
  * Measured row heights by item key, shared by every list and kept across
@@ -241,6 +246,9 @@ export function useListVirtualizer({
     top: number
     scrollPos: number
   } | null>(null)
+  const rangeStateRef = useRef<Range | null>(range)
+  const syncRecomputeCountRef = useRef(0)
+  const syncVisitedRangesRef = useRef(new Set<string>())
   const recomputeFrameRef = useRef<number | null>(null)
   const touchingRef = useRef(false)
   const lastTouchYRef = useRef<number | null>(null)
@@ -258,6 +266,7 @@ export function useListVirtualizer({
     }
     if (!pendingTextsRef.current) textsRef.current = texts
     rangeRef.current = {start, end}
+    rangeStateRef.current = range
     enabledRef.current = enabled
   })
 
@@ -360,103 +369,148 @@ export function useListVirtualizer({
     captureAnchor()
   }, [captureAnchor, getViewport, isElasticWindow, scrollRootRef])
 
-  const recompute = useCallback(() => {
-    const marker = markerRef.current
-    if (
-      !enabledRef.current ||
-      !marker ||
-      isHidden(marker) ||
-      touchingRef.current ||
-      isElasticWindow()
-    )
-      return
-    if (manualAnchoringRef.current === undefined) {
-      manualAnchoringRef.current = !hasNativeScrollAnchoring(marker)
-    }
-
-    const currentKeys = keysRef.current
-    const count = currentKeys.length
-    const offsets = getOffsets()
-    const viewport = getViewport()
-    const listTop = marker.getBoundingClientRect().top
-    const viewportHeight = viewport.bottom - viewport.top
-    const viewTop = viewport.top - listTop
-    const viewBottom = viewport.bottom - listTop
-
-    const current = rangeRef.current
-    setRange(prev => {
-      if (prev) {
-        const coveredTop =
-          current.start === 0 ? -Infinity : offsets[current.start]
-        const coveredBottom =
-          current.end === count ? Infinity : offsets[current.end]
-        if (
-          coveredTop <= viewTop - viewportHeight * MIN_OVERSCAN &&
-          coveredBottom >= viewBottom + viewportHeight * MIN_OVERSCAN
-        ) {
-          const activePinned = pinnedKeyRef.current
-          if (activePinned !== undefined) {
-            const pinnedIndex = currentKeys.indexOf(activePinned)
-            if (
-              pinnedIndex === -1 ||
-              (pinnedIndex >= current.start && pinnedIndex < current.end)
-            ) {
-              pinnedKeyRef.current = undefined
-            }
-          }
-          return prev
+  const recompute = useCallback(
+    (fromLayoutEffect = false) => {
+      const marker = markerRef.current
+      if (
+        !enabledRef.current ||
+        !marker ||
+        isHidden(marker) ||
+        touchingRef.current ||
+        isElasticWindow()
+      ) {
+        if (fromLayoutEffect) {
+          syncRecomputeCountRef.current = 0
+          syncVisitedRangesRef.current.clear()
         }
+        return
       }
-      const targetTop = viewTop - viewportHeight * OVERSCAN
-      const targetBottom = viewBottom + viewportHeight * OVERSCAN
-      let nextStart = 0
-      while (nextStart < count && offsets[nextStart + 1] <= targetTop) {
-        nextStart++
+      if (!fromLayoutEffect) {
+        syncRecomputeCountRef.current = 0
+        syncVisitedRangesRef.current.clear()
       }
+      if (manualAnchoringRef.current === undefined) {
+        manualAnchoringRef.current = !hasNativeScrollAnchoring(marker)
+      }
+
+      const currentKeys = keysRef.current
+      const count = currentKeys.length
+      const offsets = getOffsets()
+      const viewport = getViewport()
+      const listTop = marker.getBoundingClientRect().top
+      const viewportHeight = viewport.bottom - viewport.top
+      const viewTop = viewport.top - listTop
+      const viewBottom = viewport.bottom - listTop
+
+      const prev = rangeStateRef.current
+      const current = rangeRef.current
+      let next: Range | null = prev
+
+      const coveredTop =
+        current.start === 0 ? -Infinity : offsets[current.start]
+      const coveredBottom =
+        current.end === count ? Infinity : offsets[current.end]
       if (
         prev &&
-        (current.start === 0 ? -Infinity : offsets[current.start]) <=
-          viewTop - viewportHeight * MIN_OVERSCAN &&
-        nextStart < current.start
+        coveredTop <= viewTop - viewportHeight * MIN_OVERSCAN &&
+        coveredBottom >= viewBottom + viewportHeight * MIN_OVERSCAN
       ) {
-        nextStart = current.start
-      }
-      let nextEnd = nextStart
-      while (nextEnd < count && offsets[nextEnd] < targetBottom) {
-        nextEnd++
-      }
-      const activePinned = pinnedKeyRef.current
-      if (activePinned !== undefined) {
-        const pinnedIndex = currentKeys.indexOf(activePinned)
-        if (pinnedIndex !== -1) {
-          if (pinnedIndex < nextStart || pinnedIndex >= nextEnd) {
-            if (pinnedIndex >= current.start && pinnedIndex < current.end) {
-              return (
-                prev ?? {
+        const activePinned = pinnedKeyRef.current
+        if (activePinned !== undefined) {
+          const pinnedIndex = currentKeys.indexOf(activePinned)
+          if (
+            pinnedIndex === -1 ||
+            (pinnedIndex >= current.start && pinnedIndex < current.end)
+          ) {
+            pinnedKeyRef.current = undefined
+          }
+        }
+      } else {
+        const targetTop = viewTop - viewportHeight * OVERSCAN
+        const targetBottom = viewBottom + viewportHeight * OVERSCAN
+        let nextStart = 0
+        while (nextStart < count && offsets[nextStart + 1] <= targetTop) {
+          nextStart++
+        }
+        if (
+          prev &&
+          (current.start === 0 ? -Infinity : offsets[current.start]) <=
+            viewTop - viewportHeight * MIN_OVERSCAN &&
+          nextStart < current.start
+        ) {
+          nextStart = current.start
+        }
+        let nextEnd = nextStart
+        while (nextEnd < count && offsets[nextEnd] < targetBottom) {
+          nextEnd++
+        }
+        let keepCurrentForPin = false
+        const activePinned = pinnedKeyRef.current
+        if (activePinned !== undefined) {
+          const pinnedIndex = currentKeys.indexOf(activePinned)
+          if (pinnedIndex !== -1) {
+            if (pinnedIndex < nextStart || pinnedIndex >= nextEnd) {
+              if (pinnedIndex >= current.start && pinnedIndex < current.end) {
+                keepCurrentForPin = true
+                next = prev ?? {
                   start: current.start,
                   end: current.end,
                   startKey: currentKeys[current.start],
                 }
-              )
+              }
+            } else {
+              pinnedKeyRef.current = undefined
             }
           } else {
             pinnedKeyRef.current = undefined
           }
-        } else {
-          pinnedKeyRef.current = undefined
+        }
+        if (!keepCurrentForPin) {
+          if (
+            prev &&
+            current.start === nextStart &&
+            current.end === nextEnd &&
+            prev.startKey === currentKeys[nextStart]
+          ) {
+            next = prev
+          } else {
+            next = {
+              start: nextStart,
+              end: nextEnd,
+              startKey: currentKeys[nextStart],
+            }
+          }
         }
       }
-      if (
-        prev &&
-        current.start === nextStart &&
-        current.end === nextEnd &&
-        prev.startKey === currentKeys[nextStart]
-      ) {
-        return prev
+
+      if (next === prev || !next) {
+        if (fromLayoutEffect) {
+          syncRecomputeCountRef.current = 0
+          syncVisitedRangesRef.current.clear()
+        }
+        return
       }
-      return {start: nextStart, end: nextEnd, startKey: currentKeys[nextStart]}
-    })
-  }, [getOffsets, getViewport, isElasticWindow])
+
+      if (fromLayoutEffect) {
+        const currentSig = `${current.start}:${current.end}:${prev?.startKey ?? ''}`
+        const nextSig = `${next.start}:${next.end}:${next.startKey ?? ''}`
+        syncVisitedRangesRef.current.add(currentSig)
+        if (
+          syncVisitedRangesRef.current.has(nextSig) ||
+          syncRecomputeCountRef.current >= MAX_SYNC_RECOMPUTES
+        ) {
+          syncRecomputeCountRef.current = 0
+          syncVisitedRangesRef.current.clear()
+          return
+        }
+        syncVisitedRangesRef.current.add(nextSig)
+        syncRecomputeCountRef.current += 1
+      }
+
+      setRange(next)
+    },
+    [getOffsets, getViewport, isElasticWindow],
+  )
 
   const scheduleRecompute = useCallback(() => {
     if (recomputeFrameRef.current != null) return
@@ -603,7 +657,7 @@ export function useListVirtualizer({
   useLayoutEffect(() => {
     if (!enabled) return
     maintainAnchor()
-    recompute()
+    recompute(true)
   })
 
   useEffect(() => {
