@@ -4,10 +4,12 @@ import {runInNewContext} from 'node:vm'
 import {test} from 'node:test'
 import ts from 'typescript'
 import {
+  acknowledgeSentSharedPlace,
   confirmSharedPlace,
   hasPendingSharedReading,
   occurrenceKey,
   recordReadingCapture,
+  recordSentSharedPlace,
   readSnapshot,
   sameReadingPlace,
   SHARING_PREFIX,
@@ -333,6 +335,7 @@ test('The actual foreground check resumes pending reading after process-memory l
         a.anchor === b.anchor &&
         Math.abs(a.offset - b.offset) <= 1,
       hasPendingSharedReading,
+      acknowledgeSentSharedPlace,
       confirmSharedPlace,
       readSnapshot,
       l: strings => strings[0],
@@ -472,4 +475,65 @@ test('Late viewport settlement reconciles a premature Not syncing pause once liv
       scenario,
     )
   }
+})
+
+test('Unacknowledged same-device keepalive writes promote the sharing checkpoint without dropping newer deliberate reading', () => {
+  const storage = pendingStore()
+  const newerReading = {...shared, offset: -150}
+  // Simulate PUT keepalive sent for `reading` at rev 23 before iOS suspends JS.
+  recordSentSharedPlace(storage, did, 'following', reading)
+  // User later pans to `newerReading` before checkRemote() runs.
+  recordReadingCapture(storage, did, 'following', newerReading, true)
+  // Another state or non-advancing revision must never promote the checkpoint.
+  assert.equal(
+    acknowledgeSentSharedPlace(storage, did, 'following', {
+      revision: 23,
+      state: reading,
+    }),
+    false,
+  )
+  assert.equal(
+    acknowledgeSentSharedPlace(storage, did, 'following', {
+      revision: 24,
+      state: {...shared, offset: -400},
+    }),
+    false,
+  )
+  // Exact server commit of our sent state promotes rev 24 and preserves newerReading.
+  assert.equal(
+    acknowledgeSentSharedPlace(storage, did, 'following', {
+      revision: 24,
+      state: reading,
+    }),
+    true,
+  )
+  assert.equal(
+    hasPendingSharedReading(
+      storage,
+      did,
+      'following',
+      {revision: 24, state: reading},
+      newerReading,
+    ),
+    true,
+  )
+  // Legacy pending-only checkpoint (no `sent` field) also promotes on exact match.
+  const legacyStorage = pendingStore()
+  assert.equal(
+    acknowledgeSentSharedPlace(legacyStorage, did, 'following', {
+      revision: 24,
+      state: reading,
+    }),
+    true,
+  )
+  assert.equal(
+    hasPendingSharedReading(
+      legacyStorage,
+      did,
+      'following',
+      {revision: 24, state: reading},
+      reading,
+    ),
+    false,
+  )
 })
