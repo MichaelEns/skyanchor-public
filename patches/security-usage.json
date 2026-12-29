@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
   "lockSha256": "db4af0173bc711977aeb43390219ab5dbd140bbff8999d41b31dcb8d72c12cb1",
-  "boundarySha256": "779c6a377d59f07a292320e402fe7cc12048d7da73949b3164e9b9a6a6dcaa5d",
+  "boundarySha256": "953ffb2ad11224f5fe81b7f6e8e68356e8ba5999fd4d99f7c2eb5136e9633286",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -673,6 +673,96 @@
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
           "versions": ["7.5.21"]
+        }
+      ]
+    },
+    "node-forge": {
+      "inventorySha256": "7c0e8942ba70c1e41dd9cbe691fdb4bee384c23c2b4df9bd81ed6b639456cf44",
+      "assessment": "The only installed direct consumers of node-forge 1.4.4 are @expo/cli 58.1.19 (build/src/run/ios/codeSigning/Security.js for native iOS code-signing) and @expo/code-signing-certificates 0.0.7 (lazy-required by @expo/cli build/src/utils/codesigning.js for Expo Updates code-signing). Neither path is invoked by the reviewed static-web export (expo export --platform web), proof server, or Worker commands, and node-forge is never bundled into browser or Worker output. Native iOS code-signing and Expo Updates signing are not accepted operations; all consumer and package source trees are pinned and raw supplier advisories remain visible.",
+      "advisories": [
+        {
+          "id": "GHSA-4f24-j528-49r3",
+          "supplierId": 1254820,
+          "cwe": "CWE-347",
+          "url": "https://github.com/advisories/GHSA-4f24-j528-49r3",
+          "package": "node-forge",
+          "severity": "low",
+          "title": "Forge: Certificates can be changed without invalidating their signature through another encoding",
+          "vulnerable": "<1.5.0",
+          "patched": ">=1.5.0",
+          "versions": ["1.4.4"]
+        },
+        {
+          "id": "GHSA-8vcw-c7rf-mfwq",
+          "supplierId": 1254871,
+          "cwe": "CWE-295",
+          "url": "https://github.com/advisories/GHSA-8vcw-c7rf-mfwq",
+          "package": "node-forge",
+          "severity": "low",
+          "title": "Forge: X.509 name constraints are not applied to SmtpUTF8Mailbox names",
+          "vulnerable": ">=1.4.3 <1.5.0",
+          "patched": ">=1.5.0",
+          "versions": ["1.4.4"]
+        },
+        {
+          "id": "GHSA-v27q-xm59-5w47",
+          "supplierId": 1254902,
+          "cwe": "CWE-20, CWE-347",
+          "url": "https://github.com/advisories/GHSA-v27q-xm59-5w47",
+          "package": "node-forge",
+          "severity": "moderate",
+          "title": "Forge: Certificates can be issued for a different name if a name has characters above 0xFF",
+          "vulnerable": "<=1.4.5",
+          "patched": ">=1.4.6",
+          "versions": ["1.4.4"]
+        },
+        {
+          "id": "GHSA-j9p8-jr9h-jf4f",
+          "supplierId": 1254936,
+          "cwe": "CWE-295",
+          "url": "https://github.com/advisories/GHSA-j9p8-jr9h-jf4f",
+          "package": "node-forge",
+          "severity": "moderate",
+          "title": "Forge: Restrictions of an issuer in the CA store are not enforced by verifyCertificateChain()",
+          "vulnerable": "<1.5.0",
+          "patched": ">=1.5.0",
+          "versions": ["1.4.4"]
+        },
+        {
+          "id": "GHSA-9qhm-wq3j-j774",
+          "supplierId": 1254937,
+          "cwe": "CWE-297",
+          "url": "https://github.com/advisories/GHSA-9qhm-wq3j-j774",
+          "package": "node-forge",
+          "severity": "high",
+          "title": "Forge: Host name check of forge.http ignores the names in subjectAltName",
+          "vulnerable": ">=1.4.3 <1.5.0",
+          "patched": ">=1.5.0",
+          "versions": ["1.4.4"]
+        },
+        {
+          "id": "GHSA-q5xr-2c22-5qfr",
+          "supplierId": 1254938,
+          "cwe": "CWE-20, CWE-295",
+          "url": "https://github.com/advisories/GHSA-q5xr-2c22-5qfr",
+          "package": "node-forge",
+          "severity": "high",
+          "title": " Forge: Certificates can be changed without invalidating their signature through a misplaced \"=\" in base64 data",
+          "vulnerable": "<=1.4.5",
+          "patched": ">=1.4.6",
+          "versions": ["1.4.4"]
+        },
+        {
+          "id": "GHSA-cr65-7wx4-q5vw",
+          "supplierId": 1254939,
+          "cwe": "CWE-295",
+          "url": "https://github.com/advisories/GHSA-cr65-7wx4-q5vw",
+          "package": "node-forge",
+          "severity": "low",
+          "title": "Forge: X.509 name constraints bypass via multi-valued RDNs in directory names",
+          "vulnerable": ">=1.4.3 <=1.4.5",
+          "patched": ">=1.4.6",
+          "versions": ["1.4.4"]
         }
       ]
     }

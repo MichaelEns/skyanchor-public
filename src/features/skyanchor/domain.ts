@@ -165,6 +165,7 @@ type SharingCheckpoint = {
   revision: number
   shared: ReadingPlace
   pending?: ReadingPlace
+  sent?: ReadingPlace
 }
 
 function readSharingCheckpoint(
@@ -188,7 +189,8 @@ function readSharingCheckpoint(
     value.revision <= 0 ||
     !('shared' in value) ||
     !validPlace(value.shared) ||
-    ('pending' in value && !validPlace(value.pending))
+    ('pending' in value && !validPlace(value.pending)) ||
+    ('sent' in value && !validPlace(value.sent))
   )
     throw new Error('Pending sharing checkpoint is invalid')
   return {
@@ -198,6 +200,7 @@ function readSharingCheckpoint(
     ...('pending' in value && validPlace(value.pending)
       ? {pending: value.pending}
       : {}),
+    ...('sent' in value && validPlace(value.sent) ? {sent: value.sent} : {}),
   }
 }
 
@@ -263,7 +266,52 @@ export function recordReadingCapture(
     revision: checkpoint.revision,
     shared: checkpoint.shared,
     ...(pending ? {pending} : {}),
+    ...(checkpoint.sent ? {sent: checkpoint.sent} : {}),
   })
+}
+
+export function recordSentSharedPlace(
+  storage: {
+    getItem(key: string): string | null
+    setItem(key: string, value: string): void
+  },
+  did: string,
+  feed: ReadingFeed,
+  sent: ReadingPlace,
+) {
+  if (!validPlace(sent)) return
+  const checkpoint = readSharingCheckpoint(storage, did, feed)
+  if (!checkpoint) return
+  if (JSON.stringify(checkpoint.sent) === JSON.stringify(sent)) return
+  writeSharingCheckpoint(storage, did, feed, {
+    version: 1,
+    revision: checkpoint.revision,
+    shared: checkpoint.shared,
+    ...(checkpoint.pending ? {pending: checkpoint.pending} : {}),
+    sent,
+  })
+}
+
+export function acknowledgeSentSharedPlace(
+  storage: {
+    getItem(key: string): string | null
+    setItem(key: string, value: string): void
+  },
+  did: string,
+  feed: ReadingFeed,
+  current: {revision: number; state: ReadingPlace | null},
+) {
+  if (!current.state) return false
+  const checkpoint = readSharingCheckpoint(storage, did, feed)
+  if (!checkpoint || current.revision <= checkpoint.revision) return false
+  const stateJson = JSON.stringify(current.state)
+  const matchesSent =
+    !!checkpoint.sent && JSON.stringify(checkpoint.sent) === stateJson
+  const matchesPending =
+    !!checkpoint.pending && JSON.stringify(checkpoint.pending) === stateJson
+  if (!matchesSent && !matchesPending) return false
+  confirmSharedPlace(storage, did, feed, current.revision, current.state)
+  return true
 }
 
 export function hasPendingSharedReading(
