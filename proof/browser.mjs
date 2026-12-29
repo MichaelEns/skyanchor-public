@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
 import https from 'node:https'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import {createHash, createPublicKey, randomBytes, randomUUID} from 'node:crypto'
+import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {chromium, webkit, expect, devices} from '@playwright/test'
 import {CID} from 'multiformats/cid'
@@ -86,6 +88,85 @@ for (const artifact of provenance.artifacts) {
     artifact.sha256,
     artifact.file,
   )
+}
+const shardArg = process.argv.find(arg => arg.startsWith('--shard='))
+const shard = shardArg ? shardArg.slice('--shard='.length) : null
+const hasFocusedFlag = process.argv
+  .slice(2)
+  .some(
+    arg =>
+      arg.endsWith('-only') ||
+      arg === '--native-input-prefix' ||
+      arg === '--sequential' ||
+      arg.startsWith('--shard='),
+  )
+if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
+  const shards = ['core', 'sync', 'navigation']
+  const script = fileURLToPath(import.meta.url)
+  const started = Date.now()
+  const runShard = name =>
+    new Promise((resolve, reject) => {
+      const shardStart = Date.now()
+      const child = spawn(process.execPath, [script, `--shard=${name}`], {
+        stdio: 'inherit',
+        env: process.env,
+      })
+      child.on('error', reject)
+      child.on('close', (code, signal) => {
+        const elapsed = ((Date.now() - shardStart) / 1000).toFixed(1)
+        console.log(`[e2e:${name}] exited (${code ?? signal}) in ${elapsed}s`)
+        if (code !== 0)
+          reject(
+            new Error(
+              `Browser proof shard "${name}" failed with ${code ?? signal}`,
+            ),
+          )
+        else resolve(name)
+      })
+    })
+  await Promise.all(shards.map(runShard))
+  const merged = {
+    passed: true,
+    shards: {},
+    checks: [],
+    measurements: [],
+    served: [],
+    upstreamCalls: [],
+    networkEvents: [],
+  }
+  const servedSet = new Set()
+  for (const name of shards) {
+    const file = `proof-browser-report-shard-${name}.json`
+    const part = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.unlinkSync(file)
+    assert.equal(part.passed, true, `Shard ${name} report did not pass`)
+    merged.shards[name] = {
+      checks: part.checks?.length ?? 0,
+      measurements: part.measurements?.length ?? 0,
+    }
+    for (const [key, value] of Object.entries(part)) {
+      if (key === 'passed') continue
+      if (key === 'checks' && Array.isArray(value)) merged.checks.push(...value)
+      else if (key === 'measurements' && Array.isArray(value))
+        merged.measurements.push(...value)
+      else if (key === 'served' && Array.isArray(value)) {
+        for (const item of value) servedSet.add(item)
+      } else if (key === 'upstreamCalls' && Array.isArray(value))
+        merged.upstreamCalls.push(...value)
+      else if (key === 'networkEvents' && Array.isArray(value))
+        merged.networkEvents.push(...value)
+      else merged[key] = value
+    }
+  }
+  merged.served = [...servedSet]
+  fs.writeFileSync(
+    'proof-browser-report.json',
+    JSON.stringify(merged, null, 2) + '\n',
+  )
+  console.log(
+    `All ${shards.length} browser proof shards passed in ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  )
+  process.exit(0)
 }
 const pair = forge.pki.rsa.generateKeyPair(2048)
 const cert = forge.pki.createCertificate()
@@ -1321,6 +1402,233 @@ async function runBrowserProof() {
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
   }
+  if (shard === 'sync') {
+    await signIn(page, 'fixture@example.test')
+    await signIn(phonePage, 'fixture@example.test')
+    for (const [browser, seedPage, isPhone] of [
+      [desktopBrowser, page, false],
+      [phoneBrowser, phonePage, true],
+    ]) {
+      const startupBrowser = await browser.browserType().launch({
+        headless: true,
+        ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
+        ...(!isPhone
+          ? {args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`]}
+          : {}),
+      })
+      try {
+        await verifyStartup({
+          browser: startupBrowser,
+          phone: isPhone,
+          seedPage,
+          origin,
+          mockUpstream,
+          did: didA,
+          report,
+          worker,
+        })
+      } finally {
+        await startupBrowser.close()
+      }
+    }
+    await verifyForegroundShell({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      origin,
+      report,
+    })
+    await verifyLocalSaving({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+    })
+    await verifySyncRecovery({
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+    })
+    await verifyDeviceCheckpoints({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      holdApi,
+      entries,
+    })
+    await verifyAutomaticSource({
+      desktopBrowser,
+      phoneBrowser,
+      origin,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      holdApi,
+    })
+    await verifyHandoff({
+      desktopBrowser,
+      phoneBrowser,
+      origin,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      deleted,
+      entries,
+      post,
+      holdApi,
+    })
+    await verifyReverseHandoff({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      holdApi,
+    })
+    assert.deepEqual(errors, [])
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (shard === 'navigation') {
+    await verifyPhoneSearch({
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      origin,
+      report,
+    })
+    await verifyProfileLatest({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      author: didSharon,
+      original: authorFeeds.get(didSharon),
+      origin,
+      report,
+      labeler: api.moderation.did,
+    })
+    await verifyProfileLatest({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      author: didSharon,
+      original: authorFeeds.get(didSharon),
+      origin,
+      report,
+      labeler: api.moderation.did,
+      followingFeed: true,
+    })
+    await verifyScrollInput({
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+    })
+    await verifyJumpUndo({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+      installViewportFixture,
+    })
+    await verifyNewContent({
+      desktopBrowser,
+      phoneBrowser,
+      origin,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+      post,
+      installViewportFixture,
+    })
+    await verifySettlement({
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+    })
+    await verifyProfileBack({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      author: didSharon,
+      origin,
+      worker,
+      report,
+    })
+    await verifyThreadBack({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      report,
+      installViewportFixture,
+      worker,
+      entries,
+    })
+    await verifyRestoredHistory({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      origin,
+      worker,
+      report,
+      post,
+      installViewportFixture,
+    })
+    await verifyReadingContinuity({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      worker,
+      report,
+      entries,
+    })
+    await verifyYouTube({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      entries,
+      origin,
+      report,
+      desktopLaunchOptions: {
+        ...(browserChannel ? {channel: browserChannel} : {}),
+        args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+      },
+    })
+    assert.deepEqual(errors, [])
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
   if (process.argv.includes('--restored-history-only')) {
     await verifyRestoredHistory({
       desktopBrowser,
@@ -1801,14 +2109,16 @@ async function runBrowserProof() {
     'Production sign-in resolves a new gesture only after the actual welcome phase is ready: fresh/open, late presentation after an initial outer lookup, real dismissal, previously shown preference across navigation, or isolated pre-timer auth entry. Each phase has one eligible action and completes two-field fake-account Home navigation; advancing the clock with login fields visible never presents welcome over auth entry.',
   )
   await verifyViewport({page: phonePage, report})
-  await verifyForegroundShell({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    origin,
-    report,
-  })
+  if (shard !== 'core') {
+    await verifyForegroundShell({
+      desktopBrowser,
+      phoneBrowser,
+      mockUpstream,
+      signIn,
+      origin,
+      report,
+    })
+  }
   const healthCallsBefore = upstreamCalls.filter(
     call => call.nsid === '_health',
   ).length
@@ -1850,30 +2160,38 @@ async function runBrowserProof() {
   await verifyReadingPanel(page, report)
   await verifyReadingPanel(phonePage, report)
   await verifyDialogStacking(phonePage, report)
-  for (const [browser, seedPage, isPhone] of [
-    [desktopBrowser, page, false],
-    [phoneBrowser, phonePage, true],
-  ]) {
-    const startupBrowser = await browser.browserType().launch({
-      headless: true,
-      ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
-      ...(!isPhone
-        ? {args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`]}
-        : {}),
-    })
-    try {
-      await verifyStartup({
-        browser: startupBrowser,
-        phone: isPhone,
-        seedPage,
-        origin,
-        mockUpstream,
-        did: didA,
-        report,
-        worker,
+  if (shard !== 'core') {
+    for (const [browser, seedPage, isPhone] of [
+      [desktopBrowser, page, false],
+      [phoneBrowser, phonePage, true],
+    ]) {
+      const startupBrowser = await browser.browserType().launch({
+        headless: true,
+        ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
+        ...(!isPhone
+          ? {args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`]}
+          : {}),
       })
-    } finally {
-      await startupBrowser.close()
+      try {
+        await verifyStartup({
+          browser: startupBrowser,
+          phone: isPhone,
+          seedPage,
+          origin,
+          mockUpstream,
+          did: didA,
+          report,
+          worker,
+        })
+      } finally {
+        await startupBrowser.close()
+      }
+    }
+  } else {
+    for (const seedPage of [page, phonePage]) {
+      await scrollPostIntoView(seedPage, 'Fixture post 20.')
+      await seedPage.evaluate(() => window.scrollBy(0, 80))
+      await seedPage.waitForTimeout(500)
     }
   }
   if (
@@ -2177,46 +2495,48 @@ async function runBrowserProof() {
     report.checks.push(
       'Delayed upstream image completes after cold restore without anchor drift',
     )
-    await verifyPhoneSearch({
-      phoneBrowser,
-      mockUpstream,
-      signIn,
-      origin,
-      report,
-    })
-    await verifyLocalSaving({
-      desktopBrowser,
-      phoneBrowser,
-      mockUpstream,
-      signIn,
-      worker,
-      report,
-    })
-    await verifyProfileLatest({
-      desktopBrowser,
-      phoneBrowser,
-      mockUpstream,
-      signIn,
-      worker,
-      author: didSharon,
-      original: authorFeeds.get(didSharon),
-      origin,
-      report,
-      labeler: api.moderation.did,
-    })
-    await verifyProfileLatest({
-      desktopBrowser,
-      phoneBrowser,
-      mockUpstream,
-      signIn,
-      worker,
-      author: didSharon,
-      original: authorFeeds.get(didSharon),
-      origin,
-      report,
-      labeler: api.moderation.did,
-      followingFeed: true,
-    })
+    if (shard !== 'core') {
+      await verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      })
+      await verifyLocalSaving({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+      })
+      await verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+      })
+      await verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+        followingFeed: true,
+      })
+    }
     await legacyReturnFixture(page, didA)
     await readingPanel(page)
     await expect(
@@ -2982,117 +3302,6 @@ async function runBrowserProof() {
     await closeReadingPanel(page)
     await closeReadingPanel(phonePage)
   }
-  await verifySyncRecovery({
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-  })
-  await verifyDeviceCheckpoints({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    holdApi,
-    entries,
-  })
-  await verifyAutomaticSource({
-    desktopBrowser,
-    phoneBrowser,
-    origin,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    holdApi,
-  })
-  await verifyHandoff({
-    desktopBrowser,
-    phoneBrowser,
-    origin,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    deleted,
-    entries,
-    post,
-    holdApi,
-  })
-  await verifyReverseHandoff({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    holdApi,
-  })
-  await verifyScrollInput({phoneBrowser, mockUpstream, signIn, worker, report})
-  await verifyJumpUndo({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    entries,
-    installViewportFixture,
-  })
-  await verifyNewContent({
-    desktopBrowser,
-    phoneBrowser,
-    origin,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    entries,
-    post,
-    installViewportFixture,
-  })
-  await verifySettlement({
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    worker,
-    report,
-    entries,
-  })
-  await verifyProfileBack({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    author: didSharon,
-    origin,
-    worker,
-    report,
-  })
-  await verifyThreadBack({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    report,
-    installViewportFixture,
-    worker,
-    entries,
-  })
-  await verifyRestoredHistory({
-    desktopBrowser,
-    phoneBrowser,
-    mockUpstream,
-    signIn,
-    origin,
-    worker,
-    report,
-    post,
-    installViewportFixture,
-  })
   report.composer = [
     await verifyComposer(page, false),
     await verifyComposer(phonePage, true),
@@ -3273,6 +3482,124 @@ async function runBrowserProof() {
   report.checks.push(
     'Logged-out Chromium app root registers PWA; manifest/icons, private API denied/no-store, zero caches, capture-failure refusal, waiting update prompt and explicit activation/reload passed. Exported SW carries the production input hash; the fixture appends a second revision to simulate a subsequent release without changing app inputs.',
   )
+  if (shard === 'core') {
+    assert.deepEqual(unexpected, [])
+    report.fixtureTrust =
+      'Chromium trusts only the ephemeral fixture key SPKI; no global certificate bypass, persisted key or system trust-store change. Does not prove production certificate installation.'
+    report.passed = true
+    return
+  }
+  await verifySyncRecovery({
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+  })
+  await verifyDeviceCheckpoints({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    holdApi,
+    entries,
+  })
+  await verifyAutomaticSource({
+    desktopBrowser,
+    phoneBrowser,
+    origin,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    holdApi,
+  })
+  await verifyHandoff({
+    desktopBrowser,
+    phoneBrowser,
+    origin,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    deleted,
+    entries,
+    post,
+    holdApi,
+  })
+  await verifyReverseHandoff({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    holdApi,
+  })
+  await verifyScrollInput({phoneBrowser, mockUpstream, signIn, worker, report})
+  await verifyJumpUndo({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    entries,
+    installViewportFixture,
+  })
+  await verifyNewContent({
+    desktopBrowser,
+    phoneBrowser,
+    origin,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    entries,
+    post,
+    installViewportFixture,
+  })
+  await verifySettlement({
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    worker,
+    report,
+    entries,
+  })
+  await verifyProfileBack({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    author: didSharon,
+    origin,
+    worker,
+    report,
+  })
+  await verifyThreadBack({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    report,
+    installViewportFixture,
+    worker,
+    entries,
+  })
+  await verifyRestoredHistory({
+    desktopBrowser,
+    phoneBrowser,
+    mockUpstream,
+    signIn,
+    origin,
+    worker,
+    report,
+    post,
+    installViewportFixture,
+  })
   await verifyReadingContinuity({
     desktopBrowser,
     phoneBrowser,
@@ -3316,9 +3643,11 @@ try {
   report.upstreamCalls = upstreamCalls
   report.networkEvents = networkEvents
   fs.writeFileSync(
-    process.argv.includes('--handoff-only')
-      ? 'proof-handoff-report.json'
-      : 'proof-browser-report.json',
+    shard
+      ? `proof-browser-report-shard-${shard}.json`
+      : process.argv.includes('--handoff-only')
+        ? 'proof-handoff-report.json'
+        : 'proof-browser-report.json',
     JSON.stringify(report, null, 2) + '\n',
   )
   await Promise.all([

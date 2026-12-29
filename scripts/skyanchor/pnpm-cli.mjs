@@ -9,6 +9,17 @@ export function spawnPnpm(invocation, args, options = {}) {
   })
 }
 
+export function spawnPnpmAsync(invocation, args, options = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(invocation.command, [...invocation.args, ...args], {
+      ...options,
+      shell: false,
+    })
+    child.on('error', reject)
+    child.on('close', (status, signal) => resolve({status, signal}))
+  })
+}
+
 export function selectPnpmCandidate(candidates, home = process.env.PNPM_HOME) {
   if (
     !Array.isArray(candidates) ||
