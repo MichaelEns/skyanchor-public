@@ -488,7 +488,11 @@ export function useReadingPlace({
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      (ignoreElastic !== true && (isElastic() || hasExposedTopSpacer()))
+      (ignoreElastic !== true &&
+        (isElastic() ||
+          (!restoringEntry.current &&
+            !exactTarget.current &&
+            hasExposedTopSpacer())))
     )
       return
     if (Date.now() < panningUntil.current) return
