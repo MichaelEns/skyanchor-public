@@ -470,10 +470,16 @@ export async function verifyThreadBack({
       ].entries()) {
         await scrollReading(page, -183 - visit * 47)
         const panel = await readingPanel(page)
-        const saveButton = panel.getByRole('button', {
-          name: /^(Keep mine|Save my place)$/,
+        const savePlace = panel.getByRole('button', {
+          name: 'Save my place',
+          exact: true,
         })
-        await expect(saveButton).toBeEnabled()
+        await expect(savePlace).toBeEnabled()
+        const keepMine = panel.getByRole('button', {
+          name: 'Keep mine',
+          exact: true,
+        })
+        const saveButton = (await keepMine.isVisible()) ? keepMine : savePlace
         const saveResponse = page.waitForResponse(
           response =>
             response.request().method() === 'PUT' &&
