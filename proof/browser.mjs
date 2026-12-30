@@ -83,20 +83,22 @@ assert.ok(
     .includes(`/* SkyAnchor release ${buildRecord.inputs.sha256} */`),
   'Exported service-worker bytes are versioned with the exact production inputs',
 )
-assert.equal(
-  buildInputs().sha256,
-  buildRecord.inputs.sha256,
-  'Production export must match current source inputs',
-)
-for (const artifact of provenance.artifacts) {
-  assert.equal(
-    createHash('sha256').update(fs.readFileSync(artifact.file)).digest('hex'),
-    artifact.sha256,
-    artifact.file,
-  )
-}
 const shardArg = process.argv.find(arg => arg.startsWith('--shard='))
 const shard = shardArg ? shardArg.slice('--shard='.length) : null
+if (!shard || process.env.SKYANCHOR_VERIFIED_PARENT !== '1') {
+  assert.equal(
+    buildInputs().sha256,
+    buildRecord.inputs.sha256,
+    'Production export must match current source inputs',
+  )
+  for (const artifact of provenance.artifacts) {
+    assert.equal(
+      createHash('sha256').update(fs.readFileSync(artifact.file)).digest('hex'),
+      artifact.sha256,
+      artifact.file,
+    )
+  }
+}
 const hasFocusedFlag = process.argv
   .slice(2)
   .some(
@@ -115,7 +117,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
       const shardStart = Date.now()
       const child = spawn(process.execPath, [script, `--shard=${name}`], {
         stdio: 'inherit',
-        env: process.env,
+        env: {...process.env, SKYANCHOR_VERIFIED_PARENT: '1'},
       })
       child.on('error', reject)
       child.on('close', (code, signal) => {
@@ -221,7 +223,11 @@ function holdApi(method, {cookie, scenario} = {}) {
   return hold
 }
 const served = new Set()
+const rawAssets = new Map()
 const compressedAssets = new Map()
+const cspHeader = fs
+  .readFileSync(path.join(dist, '_headers'), 'utf8')
+  .match(/Content-Security-Policy: (.+)/)[1]
 const checkpointTransport = []
 const checkpointSockets = new WeakMap()
 let checkpointSocketNumber = 0
@@ -325,28 +331,38 @@ const server = https.createServer(
         '.png': 'image/png',
         '.woff2': 'font/woff2',
       }
-      const bytes =
-        url.pathname === '/sw.js' && serviceWorkerRevision
-          ? Buffer.concat([
-              fs.readFileSync(file),
-              Buffer.from(`\n/* Fixture update ${serviceWorkerRevision} */\n`),
-            ])
-          : fs.readFileSync(file)
+      const assetKey = `${file}:${url.pathname === '/sw.js' ? serviceWorkerRevision : 0}`
+      let bytes = rawAssets.get(assetKey)
+      if (!bytes) {
+        const raw = fs.readFileSync(file)
+        bytes =
+          url.pathname === '/sw.js' && serviceWorkerRevision
+            ? Buffer.concat([
+                raw,
+                Buffer.from(
+                  `\n/* Fixture update ${serviceWorkerRevision} */\n`,
+                ),
+              ])
+            : raw
+        rawAssets.set(assetKey, bytes)
+      }
       const gzip =
         /\bgzip\b/.test(request.headers['accept-encoding'] ?? '') &&
         ['.html', '.js', '.css', '.json', '.svg', '.webmanifest'].includes(
           path.extname(file),
         )
-      const assetKey = `${file}:${serviceWorkerRevision}`
       if (gzip && !compressedAssets.has(assetKey))
         compressedAssets.set(assetKey, gzipSync(bytes))
       const transmitted = gzip ? compressedAssets.get(assetKey) : bytes
+      const immutableAsset =
+        url.pathname.startsWith('/_expo/static/') ||
+        url.pathname.startsWith('/assets/')
       response.writeHead(200, {
         'content-type': mime[path.extname(file)] || 'application/octet-stream',
-        'cache-control': 'no-store',
-        'content-security-policy': fs
-          .readFileSync(path.join(dist, '_headers'), 'utf8')
-          .match(/Content-Security-Policy: (.+)/)[1],
+        'cache-control': immutableAsset
+          ? 'public, max-age=31536000, immutable'
+          : 'no-store',
+        'content-security-policy': cspHeader,
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer',
         'content-length': String(transmitted.length),
