@@ -1569,14 +1569,19 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyLocalSaving', () =>
-      verifyLocalSaving({
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
-        worker,
+        entries,
+        origin,
         report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
       }),
     )
     await timeStep('verifyAuthContrast', async () =>
@@ -1591,16 +1596,28 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyJumpUndo', () =>
-      verifyJumpUndo({
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
         report,
-        entries,
-        installViewportFixture,
+        labeler: api.moderation.did,
+        followingFeed: true,
       }),
     )
     assert.deepEqual(errors, [])
@@ -1721,43 +1738,26 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        report,
-      }),
-    )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
-      }),
-    )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
+    await timeStep('verifyJumpUndo', () =>
+      verifyJumpUndo({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
         report,
-        labeler: api.moderation.did,
-        followingFeed: true,
+        entries,
+        installViewportFixture,
+      }),
+    )
+    await timeStep('verifyLocalSaving', () =>
+      verifyLocalSaving({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
       }),
     )
     assert.deepEqual(errors, [])
