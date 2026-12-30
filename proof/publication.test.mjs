@@ -178,7 +178,8 @@ test('Every actual workflow is public-bound, zero-storage and uses only standard
           name,
           text
             .replace('windows-latest', 'self-hosted')
-            .replace('ubuntu-latest', 'self-hosted'),
+            .replace('ubuntu-latest', 'self-hosted')
+            .replace('ubuntu-24.04', 'self-hosted'),
         ),
       /capability/,
     )
