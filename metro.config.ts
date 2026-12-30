@@ -129,6 +129,13 @@ let config = getSentryExpoConfig(import.meta.dirname, {
     // @ts-expect-error readonly property
     config.resolver.resolveRequest = resolver
 
+    config.transformer.minifierPath = path.join(
+      projectRoot,
+      'scripts',
+      'skyanchor',
+      'swc-minifier.cjs',
+    )
+
     config.transformer.getTransformOptions = () =>
       Promise.resolve({
         transform: {
