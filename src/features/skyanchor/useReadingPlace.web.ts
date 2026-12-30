@@ -488,22 +488,24 @@ export function useReadingPlace({
 
   function correct(ignoreElastic = false, allowFollowUp = true) {
     if (ignoreElastic === true) staleAfterPan.current = false
+    const backgroundCorrection =
+      ignoreElastic !== true &&
+      !switching.current &&
+      !exactTarget.current &&
+      !restoringEntry.current
     if (
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      (ignoreElastic !== true &&
-        (isElastic() ||
-          scrollContact.current !== undefined ||
+      (ignoreElastic !== true && isElastic()) ||
+      (backgroundCorrection &&
+        (scrollContact.current !== undefined ||
           Date.now() < userScrollUntil.current ||
-          (settled.current &&
-            !restoringEntry.current &&
-            !exactTarget.current &&
-            hasExposedTopSpacer())))
+          (settled.current && hasExposedTopSpacer())))
     )
       return
     if (Date.now() < panningUntil.current) return
-    if (ignoreElastic !== true && staleAfterPan.current) {
+    if (backgroundCorrection && staleAfterPan.current) {
       if (snapshot()) capture()
       return
     }
@@ -1221,6 +1223,7 @@ export function useReadingPlace({
     abandonTarget(update: () => void) {
       clearScrollIntent()
       restoringEntry.current = false
+      staleAfterPan.current = false
       pendingTarget.current?.cancel()
       desired.current = undefined
       capturePaused.current = true
@@ -1235,6 +1238,7 @@ export function useReadingPlace({
     ): Promise<void> {
       pendingTarget.current?.cancel()
       restoringEntry.current = false
+      staleAfterPan.current = false
       panningUntil.current = 0
       clearScrollIntent()
       capturePaused.current = false
