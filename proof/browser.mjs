@@ -1295,10 +1295,6 @@ async function runBrowserProof() {
       const handle = loginDid === didB ? 'other.test' : 'reader.test'
       const jwt = token(loginDid)
       const refresh = token(loginDid, 'com.atproto.refresh')
-      worker.register(jwt, loginDid, regionalPds)
-      contextInfo.issuedAccess.push(jwt)
-      sessionTokens.set(jwt, loginDid)
-      sessionTokens.set(refresh, loginDid)
       const parsed = JSON.parse(cachedSignInTemplate.bskyStorage)
       const baseAccount =
         parsed.session?.accounts?.[0] ?? parsed.session?.currentAccount ?? {}
@@ -1310,6 +1306,11 @@ async function runBrowserProof() {
         refreshJwt: refresh,
         pdsUrl: regionalPds,
       }
+      const serviceOrigin = new URL(account.service || regionalPds).origin
+      worker.register(jwt, loginDid, serviceOrigin)
+      contextInfo.issuedAccess.push(jwt)
+      sessionTokens.set(jwt, loginDid)
+      sessionTokens.set(refresh, loginDid)
       parsed.session = {
         accounts: [account],
         currentAccount: account,
