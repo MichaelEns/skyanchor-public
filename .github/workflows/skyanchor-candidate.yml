@@ -17,6 +17,8 @@ jobs:
     if: github.repository == 'MichaelEns/skyanchor-public' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
     steps:
       - name: Require owner activation before checkout
         shell: pwsh
@@ -56,7 +58,7 @@ jobs:
           version: 11.28.5
           standalone: false
       - run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install chromium webkit
       - name: Resolve installed pnpm executable
         shell: pwsh
         run: |
