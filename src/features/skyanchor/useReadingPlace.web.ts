@@ -990,7 +990,7 @@ export function useReadingPlace({
         if (event.key === 'Home') rememberJumpStart()
         onWheel()
         if (event.key === 'Home' || event.key === 'End')
-          continueScrollIntent(600)
+          continueScrollIntent(1500)
         if (event.key === 'Home') readingInput.current = false
       }
     }
