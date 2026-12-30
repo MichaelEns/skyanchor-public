@@ -29,9 +29,10 @@ export async function verifyComposer(current, phone) {
   }
   await expect(editor).toBeVisible()
   await clear()
-  await editor.pressSequentially('SkyAnchor')
+  await editor.pressSequentially('SkyAnchor', {delay: 25})
   await editor.press('Enter')
-  await editor.pressSequentially('second line ')
+  await editor.pressSequentially('second line ', {delay: 25})
+  await expect(editor).toContainText('second line')
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
   await editor.press('End')
