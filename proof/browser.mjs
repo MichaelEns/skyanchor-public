@@ -533,9 +533,11 @@ function token(did, scope = 'com.atproto.access') {
   return value
 }
 const sessionTokens = new Map()
+const contextOwners = new WeakMap()
 const regionalPds = 'https://shimeji.us-east.host.bsky.network'
 async function mockUpstream(context, owner = didA) {
   const issuedAccess = []
+  contextOwners.set(context, {owner, issuedAccess})
   let failRefresh = false
   let timeline
   let threadReply = entries[22].post
@@ -1274,7 +1276,7 @@ async function runBrowserProof() {
     })
     await context.setOffline(offline)
   }
-  const cachedSignInSessions = new Map()
+  let cachedSignInTemplate
   async function signIn(
     current,
     identifier = 'fixture@example.test',
@@ -1286,20 +1288,50 @@ async function runBrowserProof() {
     )?.localStorage
     const hasSession =
       originStorage?.some(entry => entry.name === 'BSKY_STORAGE') ?? false
-    if (!welcomeState && !hasSession && cachedSignInSessions.has(identifier)) {
-      const cached = cachedSignInSessions.get(identifier)
-      await current.addInitScript(({bskyStorage, welcomeModalShown}) => {
-        if (
-          !sessionStorage.getItem('__skyanchor_fixture_seeded') &&
-          !localStorage.getItem('BSKY_STORAGE')
-        ) {
-          sessionStorage.setItem('__skyanchor_fixture_seeded', '1')
-          localStorage.setItem('BSKY_STORAGE', bskyStorage)
-          if (welcomeModalShown != null) {
-            localStorage.setItem('welcomeModalShown', welcomeModalShown)
+    const contextInfo = contextOwners.get(current.context())
+    if (!welcomeState && !hasSession && cachedSignInTemplate && contextInfo) {
+      const loginDid =
+        identifier === 'other@example.test' ? didB : contextInfo.owner
+      const handle = loginDid === didB ? 'other.test' : 'reader.test'
+      const jwt = token(loginDid)
+      const refresh = token(loginDid, 'com.atproto.refresh')
+      worker.register(jwt, loginDid, regionalPds)
+      contextInfo.issuedAccess.push(jwt)
+      sessionTokens.set(jwt, loginDid)
+      sessionTokens.set(refresh, loginDid)
+      const parsed = JSON.parse(cachedSignInTemplate.bskyStorage)
+      const baseAccount =
+        parsed.session?.accounts?.[0] ?? parsed.session?.currentAccount ?? {}
+      const account = {
+        ...baseAccount,
+        did: loginDid,
+        handle,
+        accessJwt: jwt,
+        refreshJwt: refresh,
+        pdsUrl: regionalPds,
+      }
+      parsed.session = {
+        accounts: [account],
+        currentAccount: account,
+      }
+      await current.addInitScript(
+        ({bskyStorage, welcomeModalShown}) => {
+          if (
+            !sessionStorage.getItem('__skyanchor_fixture_seeded') &&
+            !localStorage.getItem('BSKY_STORAGE')
+          ) {
+            sessionStorage.setItem('__skyanchor_fixture_seeded', '1')
+            localStorage.setItem('BSKY_STORAGE', bskyStorage)
+            if (welcomeModalShown != null) {
+              localStorage.setItem('welcomeModalShown', welcomeModalShown)
+            }
           }
-        }
-      }, cached)
+        },
+        {
+          bskyStorage: JSON.stringify(parsed),
+          welcomeModalShown: cachedSignInTemplate.welcomeModalShown,
+        },
+      )
       await current.goto(origin + '/')
       await current.getByTestId('HomeScreen').waitFor({timeout: 30_000})
       await current
@@ -1442,13 +1474,13 @@ async function runBrowserProof() {
       .first()
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
-    if (!welcomeState && !cachedSignInSessions.has(identifier)) {
+    if (!welcomeState && !cachedSignInTemplate) {
       const captured = await current.evaluate(() => ({
         bskyStorage: localStorage.getItem('BSKY_STORAGE'),
         welcomeModalShown: localStorage.getItem('welcomeModalShown'),
       }))
       if (captured.bskyStorage) {
-        cachedSignInSessions.set(identifier, captured)
+        cachedSignInTemplate = captured
       }
     }
   }
