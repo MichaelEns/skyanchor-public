@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
   "lockSha256": "e2956efc512187edbf90156856e59700dec77e0669bd52c7dc7ed6caeb798aba",
-  "boundarySha256": "add8351bf1b628a216f7daa58574cf190556ddf122a1e2d1ca83c3c5b7391593",
+  "boundarySha256": "2c0017ec5789a0bb9a280500f029583ce675f462584f82f4c15da90afbbd049e",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -222,6 +222,18 @@
           "vulnerable": "<=14.0.5",
           "patched": ">=14.0.6",
           "versions": ["10.5.0", "11.1.0", "13.0.7", "7.2.3", "9.3.5"]
+        },
+        {
+          "id": "GHSA-ph72-6qx5-m2gq",
+          "supplierId": 1255212,
+          "cwe": "CWE-707",
+          "url": "https://github.com/advisories/GHSA-ph72-6qx5-m2gq",
+          "package": "glob",
+          "severity": "moderate",
+          "title": "Glob: includeChildMatches:false ignore pattern built from unescaped directory name leaks children and suppresses siblings",
+          "vulnerable": ">=10.4.0 <=15.0.4",
+          "patched": ">=15.0.5",
+          "versions": ["10.5.0", "11.1.0", "13.0.7"]
         }
       ]
     },
@@ -966,6 +978,90 @@
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
           "versions": ["1.4.5"]
+        }
+      ]
+    },
+    "ws": {
+      "inventorySha256": "3ab16ac8c4974d4f061d3bcfc75543f52a8478d53adab5ac95cde3776678e389",
+      "assessment": "Build, test and local-dev WebSocket tooling only (@expo/cli, @react-native/dev-middleware, metro, react-native, react-devtools-core, jsdom, miniflare); never bundled into the shipped browser or Cloudflare Worker runtime. Release verification runs static web export and loopback-only local proof harnesses without exposing a remote WebSocket server to untrusted peers. All installed copies and direct consumer trees plus release configs/lock are pinned.",
+      "advisories": [
+        {
+          "id": "GHSA-rx28-c24h-x234",
+          "supplierId": 1255200,
+          "cwe": "CWE-400, CWE-770",
+          "url": "https://github.com/advisories/GHSA-rx28-c24h-x234",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: Memory exhaustion DoS via retained backing buffers",
+          "vulnerable": ">=8.0.0 <8.23.2",
+          "patched": ">=8.23.2",
+          "versions": ["8.23.0"]
+        },
+        {
+          "id": "GHSA-rx28-c24h-x234",
+          "supplierId": 1255201,
+          "cwe": "CWE-400, CWE-770",
+          "url": "https://github.com/advisories/GHSA-rx28-c24h-x234",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: Memory exhaustion DoS via retained backing buffers",
+          "vulnerable": ">=7.0.0 <7.5.15",
+          "patched": ">=7.5.15",
+          "versions": ["7.5.14"]
+        },
+        {
+          "id": "GHSA-w7p6-25gg-jppr",
+          "supplierId": 1255213,
+          "cwe": "CWE-476",
+          "url": "https://github.com/advisories/GHSA-w7p6-25gg-jppr",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: DoS via uncaught TypeError when parsing WebSocket frames",
+          "vulnerable": ">=8.0.0 <8.23.2",
+          "patched": ">=8.23.2",
+          "versions": ["8.23.0"]
+        },
+        {
+          "id": "GHSA-w7p6-25gg-jppr",
+          "supplierId": 1255214,
+          "cwe": "CWE-476",
+          "url": "https://github.com/advisories/GHSA-w7p6-25gg-jppr",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: DoS via uncaught TypeError when parsing WebSocket frames",
+          "vulnerable": ">=7.0.0 <7.5.15",
+          "patched": ">=7.5.15",
+          "versions": ["7.5.14"]
+        }
+      ]
+    },
+    "js-yaml": {
+      "inventorySha256": "8721af06f46bcd285adb05b7fc18ff18a82c099acd6e3c823a7544affc583695",
+      "assessment": "Build, lint and test config tooling only (@eslint/eslintrc, @expo/xcpretty, @istanbuljs/load-nyc-config, cosmiconfig, eslint); never bundled into the shipped browser or Cloudflare Worker runtime. Release verification parses only checked-in repository config files, never untrusted remote YAML. All installed copies and direct consumer trees plus release configs/lock are pinned.",
+      "advisories": [
+        {
+          "id": "GHSA-2xrw-5p2q-h55j",
+          "supplierId": 1255210,
+          "cwe": "CWE-400, CWE-407",
+          "url": "https://github.com/advisories/GHSA-2xrw-5p2q-h55j",
+          "package": "js-yaml",
+          "severity": "high",
+          "title": "js-yaml: Uncontrolled Resource Consumption",
+          "vulnerable": ">=4.0.0 <4.3.3",
+          "patched": ">=4.3.3",
+          "versions": ["4.3.2"]
+        },
+        {
+          "id": "GHSA-2xrw-5p2q-h55j",
+          "supplierId": 1255211,
+          "cwe": "CWE-400, CWE-407",
+          "url": "https://github.com/advisories/GHSA-2xrw-5p2q-h55j",
+          "package": "js-yaml",
+          "severity": "high",
+          "title": "js-yaml: Uncontrolled Resource Consumption",
+          "vulnerable": ">=3.0.0 <3.15.3",
+          "patched": ">=3.15.3",
+          "versions": ["3.15.2"]
         }
       ]
     }
