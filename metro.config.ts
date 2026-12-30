@@ -132,6 +132,16 @@ let config = getSentryExpoConfig(import.meta.dirname, {
     // @ts-expect-error readonly property
     config.resolver.resolveRequest = resolver
 
+    if (process.env.EAS_BUILD_PLATFORM === 'web') {
+      // @ts-expect-error readonly property
+      config.transformer.minifierPath = path.join(
+        projectRoot,
+        'scripts',
+        'skyanchor',
+        'metro-minify-swc.cjs',
+      )
+    }
+
     config.transformer.getTransformOptions = () =>
       Promise.resolve({
         transform: {
@@ -144,12 +154,14 @@ let config = getSentryExpoConfig(import.meta.dirname, {
   },
 })
 
-config = getBundleModeMetroConfig(config)
+if (process.env.EAS_BUILD_PLATFORM !== 'web') {
+  config = getBundleModeMetroConfig(config)
 
-if (!Array.isArray(config.cacheStores)) {
-  throw Error('Update the worklets cache check: cacheStores is not an array.')
+  if (!Array.isArray(config.cacheStores)) {
+    throw Error('Update the worklets cache check: cacheStores is not an array.')
+  }
+  // @ts-expect-error readonly property
+  config.cacheStores = withWorkletFileCheck(config.cacheStores)
 }
-// @ts-expect-error readonly property
-config.cacheStores = withWorkletFileCheck(config.cacheStores)
 
 export default config
