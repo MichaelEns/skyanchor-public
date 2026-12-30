@@ -324,7 +324,22 @@ export async function verifyYouTube({
         exact: true,
       })
       await expect(otherPlay).toBeVisible()
-      await otherPlay.evaluate(el => el.scrollIntoView({block: 'center'}))
+      await expect
+        .poll(() =>
+          otherPlay.evaluate(el => {
+            const bar = document.querySelector(
+              '[data-testid="mobileBottomBar"]',
+            )
+            const rect = el.getBoundingClientRect()
+            const barRect = bar?.getBoundingClientRect()
+            if (barRect && rect.bottom > barRect.top - 8) {
+              el.scrollIntoView({block: 'center'})
+              return false
+            }
+            return true
+          }),
+        )
+        .toBe(true)
       assert.equal(otherRequests.length, 0)
       await otherPlay.click()
       await consent
