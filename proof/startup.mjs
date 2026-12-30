@@ -964,7 +964,7 @@ export async function verifyStartup({
     }
   }
   let cursor = 0
-  const concurrency = Math.min(2, queue.length)
+  const concurrency = phone ? 1 : Math.min(2, queue.length)
   await Promise.all(
     Array.from({length: concurrency}, async () => {
       while (cursor < queue.length) {
