@@ -9,7 +9,7 @@ function command(root, args, encoding = 'utf8', input) {
     cwd: root,
     encoding,
     input,
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: 256 * 1024 * 1024,
   })
   if (result.error) throw result.error
   if (result.status !== 0) throw new Error(`Publication Git ${args[0]} failed`)
@@ -17,10 +17,10 @@ function command(root, args, encoding = 'utf8', input) {
 }
 const hash = data => createHash('sha256').update(data).digest('hex')
 
-function readBlobs(root, ids) {
-  const blobs = new Map()
-  for (let start = 0; start < ids.length; start += 64) {
-    const batch = ids.slice(start, start + 64)
+function readObjects(root, ids, expectedType) {
+  const objects = new Map()
+  for (let start = 0; start < ids.length; start += 512) {
+    const batch = ids.slice(start, start + 512)
     const bytes = command(
       root,
       ['cat-file', '--batch'],
@@ -30,22 +30,41 @@ function readBlobs(root, ids) {
     let offset = 0
     for (const oid of batch) {
       const end = bytes.indexOf(10, offset)
-      const header = /^([0-9a-f]{40}) blob (\d+)$/.exec(
+      const header = /^([0-9a-f]{40}) (blob|tree) (\d+)$/.exec(
         bytes.subarray(offset, end).toString('ascii'),
       )
-      if (!header || header[1] !== oid)
-        throw new Error('Invalid publication blob stream')
+      if (!header || header[1] !== oid || header[2] !== expectedType)
+        throw new Error(`Invalid publication ${expectedType} stream`)
       offset = end + 1
-      const length = Number(header[2])
+      const length = Number(header[3])
       if (!Number.isSafeInteger(length) || bytes[offset + length] !== 10)
-        throw new Error('Truncated publication blob stream')
-      blobs.set(oid, bytes.subarray(offset, offset + length))
+        throw new Error(`Truncated publication ${expectedType} stream`)
+      objects.set(oid, bytes.subarray(offset, offset + length))
       offset += length + 1
     }
     if (offset !== bytes.length)
-      throw new Error('Unexpected publication blob stream suffix')
+      throw new Error(`Unexpected publication ${expectedType} stream suffix`)
   }
-  return blobs
+  return objects
+}
+
+function parseTree(bytes) {
+  const entries = []
+  let offset = 0
+  while (offset < bytes.length) {
+    const space = bytes.indexOf(32, offset)
+    const nul = bytes.indexOf(0, space + 1)
+    if (space < 0 || nul < 0 || nul + 21 > bytes.length)
+      throw new Error('Invalid publication tree entry')
+    const mode = bytes.subarray(offset, space).toString('ascii')
+    if (mode !== '100644' && mode !== '100755' && mode !== '40000')
+      throw new Error('Symlinks/submodules/unknown Git modes are excluded')
+    const name = bytes.subarray(space + 1, nul).toString('utf8')
+    const oid = bytes.subarray(nul + 1, nul + 21).toString('hex')
+    entries.push({mode, name, oid})
+    offset = nul + 21
+  }
+  return entries
 }
 const privateContent = [
   /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
@@ -187,6 +206,8 @@ export function inspectWorkflow(file, text, historical = false) {
 }
 
 function inspectSurfaces(files, read) {
+  const fileSet =
+    files instanceof Map || files instanceof Set ? files : new Set(files)
   for (const file of [
     'LICENSE',
     'NOTICE.md',
@@ -194,7 +215,7 @@ function inspectSurfaces(files, read) {
     'package.json',
     '.gitattributes',
   ])
-    if (!files.includes(file))
+    if (!fileSet.has(file))
       throw new Error(`Required publication surface missing: ${file}`)
   if (JSON.parse(read('package.json').toString('utf8')).private !== true)
     throw new Error(
@@ -300,40 +321,90 @@ export function verifyPublication(root = process.cwd(), ref = 'HEAD') {
   const trees = [
     ...new Set(command(root, ['log', '--format=%T', ref]).trim().split('\n')),
   ]
-  const entries = trees.map(tree =>
-    command(root, ['ls-tree', '-rz', tree])
-      .split('\0')
-      .filter(Boolean)
-      .map(record => {
-        const match = /^(100644|100755) blob ([0-9a-f]{40})\t(.+)$/.exec(record)
-        if (!match)
-          throw new Error('Symlinks/submodules/unknown Git modes are excluded')
-        const [, mode, oid, file] = match
-        return {mode, oid, file}
-      }),
-  )
-  const blobs = readBlobs(root, [
-    ...new Set(entries.flat().map(entry => entry.oid)),
-  ])
-  let inventory
-  const checked = new Set()
-  for (const [treeIndex, treeEntries] of entries.entries()) {
-    inspectSurfaces(
-      treeEntries.map(entry => entry.file),
-      file => blobs.get(treeEntries.find(entry => entry.file === file).oid),
-    )
-    const files = treeEntries.map(({mode, oid, file}) => {
-      const bytes = blobs.get(oid)
-      const key = `${file}:${oid}`
-      if (!checked.has(key)) {
-        inspectFile(file, bytes)
-        if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(file))
-          inspectWorkflow(file, bytes.toString('utf8'), treeIndex > 0)
-        checked.add(key)
+  const parsedTrees = new Map()
+  let pendingTrees = trees
+  while (pendingTrees.length) {
+    const loaded = readObjects(root, pendingTrees, 'tree')
+    const nextTrees = new Set()
+    for (const [oid, raw] of loaded) {
+      const parsed = parseTree(raw)
+      parsedTrees.set(oid, parsed)
+      for (const entry of parsed) {
+        if (entry.mode === '40000' && !parsedTrees.has(entry.oid))
+          nextTrees.add(entry.oid)
       }
-      return {file, mode, bytes: bytes.length, sha256: hash(bytes)}
-    })
-    if (!inventory) inventory = files
+    }
+    pendingTrees = [...nextTrees]
+  }
+  const visitedSubtrees = new Set()
+  const headEntries = []
+  const collectHead = (treeOid, prefix) => {
+    visitedSubtrees.add(`${prefix}:${treeOid}`)
+    for (const {mode, name, oid} of parsedTrees.get(treeOid)) {
+      const file = prefix ? `${prefix}/${name}` : name
+      if (mode === '40000') collectHead(oid, file)
+      else headEntries.push({mode, oid, file})
+    }
+  }
+  collectHead(trees[0], '')
+  const historicalEntries = []
+  const surfaceOids = new Set()
+  const surfaceFiles = new Set([
+    'LICENSE',
+    'NOTICE.md',
+    'ASSETS.md',
+    'package.json',
+    '.gitattributes',
+  ])
+  const collectHistorical = (treeOid, prefix) => {
+    const visitKey = `${prefix}:${treeOid}`
+    if (visitedSubtrees.has(visitKey)) return
+    visitedSubtrees.add(visitKey)
+    for (const {mode, name, oid} of parsedTrees.get(treeOid)) {
+      const file = prefix ? `${prefix}/${name}` : name
+      if (mode === '40000') collectHistorical(oid, file)
+      else historicalEntries.push({oid, file})
+    }
+  }
+  for (let i = 1; i < trees.length; i++) {
+    const rootTree = parsedTrees.get(trees[i])
+    for (const entry of rootTree) {
+      if (entry.mode !== '40000' && surfaceFiles.has(entry.name))
+        surfaceOids.add(entry.oid)
+    }
+    collectHistorical(trees[i], '')
+  }
+  const blobIds = new Set(surfaceOids)
+  for (const entry of headEntries) blobIds.add(entry.oid)
+  for (const entry of historicalEntries) blobIds.add(entry.oid)
+  const blobs = readObjects(root, [...blobIds], 'blob')
+  for (const treeOid of trees) {
+    const byFile = new Map()
+    for (const entry of parsedTrees.get(treeOid)) {
+      if (entry.mode !== '40000') byFile.set(entry.name, entry.oid)
+    }
+    inspectSurfaces(byFile, file => blobs.get(byFile.get(file)))
+  }
+  const checked = new Set()
+  const inventory = headEntries.map(({mode, oid, file}) => {
+    const bytes = blobs.get(oid)
+    const key = `${file}:${oid}`
+    if (!checked.has(key)) {
+      inspectFile(file, bytes)
+      if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(file))
+        inspectWorkflow(file, bytes.toString('utf8'), false)
+      checked.add(key)
+    }
+    return {file, mode, bytes: bytes.length, sha256: hash(bytes)}
+  })
+  for (const {oid, file} of historicalEntries) {
+    const key = `${file}:${oid}`
+    if (checked.has(key)) continue
+    const bytes = blobs.get(oid)
+    inspectFile(file, bytes)
+    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(file))
+      inspectWorkflow(file, bytes.toString('utf8'), true)
+    checked.add(key)
   }
   return {
     head: command(root, ['rev-parse', ref]).trim(),
