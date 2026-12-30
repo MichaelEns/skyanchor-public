@@ -112,8 +112,10 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   const shards = ['core', 'startup', 'sync', 'navigation', 'history']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
-  const runShard = name =>
-    new Promise((resolve, reject) => {
+  const runShard = async (name, index) => {
+    if (index > 0)
+      await new Promise(resolve => setTimeout(resolve, index * 2000))
+    return new Promise((resolve, reject) => {
       const shardStart = Date.now()
       const child = spawn(process.execPath, [script, `--shard=${name}`], {
         stdio: 'inherit',
@@ -132,7 +134,8 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
         else resolve(name)
       })
     })
-  await Promise.all(shards.map(runShard))
+  }
+  await Promise.all(shards.map((name, index) => runShard(name, index)))
   const merged = {
     passed: true,
     shards: {},

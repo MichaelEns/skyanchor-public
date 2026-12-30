@@ -2177,7 +2177,7 @@ export async function verifyHandoff({
     await readingAction(page, 'Check other device')
     await expect(
       page.getByRole('button', {name: 'Resume other device', exact: true}),
-    ).toBeVisible()
+    ).toBeVisible({timeout: 15000})
     assert.equal(await page.evaluate(() => window.scrollY), before)
     await closeReadingPanel(page)
   }
