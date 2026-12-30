@@ -70,9 +70,12 @@ let config = getSentryExpoConfig(import.meta.dirname, {
   // TODO: confirm this doesn't break anything when we switch to metro web
   includeWebReplay: false,
   includeWebFeedback: false,
-  annotateReactComponents: {
-    textComponentNames: ['Text', 'ButtonText'],
-  },
+  annotateReactComponents:
+    process.env.EAS_BUILD_PLATFORM === 'web'
+      ? false
+      : {
+          textComponentNames: ['Text', 'ButtonText'],
+        },
   getDefaultConfig: (projectRoot, options) => {
     const config = getDefaultConfig(projectRoot, options)
 

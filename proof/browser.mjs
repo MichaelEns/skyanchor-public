@@ -1633,6 +1633,16 @@ async function runBrowserProof() {
         labeler: api.moderation.did,
       }),
     )
+    await timeStep('verifySettlement', () =>
+      verifySettlement({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1666,16 +1676,6 @@ async function runBrowserProof() {
         entries,
         post,
         holdApi,
-      }),
-    )
-    await timeStep('verifySettlement', () =>
-      verifySettlement({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
       }),
     )
     await timeStep('verifyScrollInput', () =>

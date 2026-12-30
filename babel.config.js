@@ -91,8 +91,6 @@ module.exports = function (api) {
       ],
     ],
     plugins: [
-      ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
-      ['babel-plugin-react-compiler', {target: '19'}],
       [
         'module-resolver',
         {
@@ -115,12 +113,37 @@ module.exports = function (api) {
             '@babel/plugin-transform-dynamic-import',
           ]
         : []),
+    ],
+    overrides: [
+      {
+        exclude: filename =>
+          typeof filename === 'string' &&
+          /[/\\]node_modules[/\\]/.test(filename),
+        plugins: [
+          ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
+          ['babel-plugin-react-compiler', {target: '19'}],
+          ...(api.env('production') ? ['transform-remove-console'] : []),
+          stripSymbolLocs,
+        ],
+      },
       ...(api.env('production')
-        ? ['transform-remove-console', stripSentryDebug]
+        ? [
+            {
+              test: filename =>
+                typeof filename !== 'string' ||
+                /[/\\]node_modules[/\\]@sentry[/\\]/.test(filename),
+              plugins: [stripSentryDebug],
+            },
+          ]
         : []),
-
-      stripSymbolLocs,
-      ['react-native-worklets/plugin', workletsPluginOptions], // NOTE: this plugin MUST be last
+      {
+        exclude: filename =>
+          typeof filename === 'string' &&
+          /[/\\]node_modules[/\\](?!react-native-reanimated[/\\]|react-native-worklets[/\\]|react-native-gesture-handler[/\\]|react-native-keyboard-controller[/\\])/.test(
+            filename,
+          ),
+        plugins: [['react-native-worklets/plugin', workletsPluginOptions]], // NOTE: this plugin MUST be last
+      },
     ],
   }
 }
