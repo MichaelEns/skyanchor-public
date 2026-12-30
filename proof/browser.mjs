@@ -1424,49 +1424,47 @@ async function runBrowserProof() {
     return result
   }
   if (shard === 'startup') {
-    await timeStep('signIn(desktop+phone)', () =>
-      Promise.all([
-        signIn(page, 'fixture@example.test'),
-        signIn(phonePage, 'fixture@example.test'),
-      ]),
+    await timeStep('signIn(desktop)', () =>
+      signIn(page, 'fixture@example.test'),
     )
-    await Promise.all(
-      [
-        [desktopBrowser, page, false],
-        [phoneBrowser, phonePage, true],
-      ].map(([browser, seedPage, isPhone]) =>
-        timeStep(
-          `verifyStartup(${isPhone ? 'phone' : 'desktop'})`,
-          async () => {
-            const startupBrowser = await browser.browserType().launch({
-              headless: true,
-              ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
-              ...(!isPhone
-                ? {
-                    args: [
-                      `--ignore-certificate-errors-spki-list=${fixtureSpki}`,
-                    ],
-                  }
-                : {}),
+    await timeStep('signIn(phone)', () =>
+      signIn(phonePage, 'fixture@example.test'),
+    )
+    for (const [browser, seedPage, isPhone] of [
+      [desktopBrowser, page, false],
+      [phoneBrowser, phonePage, true],
+    ]) {
+      await timeStep(
+        `verifyStartup(${isPhone ? 'phone' : 'desktop'})`,
+        async () => {
+          const startupBrowser = await browser.browserType().launch({
+            headless: true,
+            ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
+            ...(!isPhone
+              ? {
+                  args: [
+                    `--ignore-certificate-errors-spki-list=${fixtureSpki}`,
+                  ],
+                }
+              : {}),
+          })
+          try {
+            await verifyStartup({
+              browser: startupBrowser,
+              phone: isPhone,
+              seedPage,
+              origin,
+              mockUpstream,
+              did: didA,
+              report,
+              worker,
             })
-            try {
-              await verifyStartup({
-                browser: startupBrowser,
-                phone: isPhone,
-                seedPage,
-                origin,
-                mockUpstream,
-                did: didA,
-                report,
-                worker,
-              })
-            } finally {
-              await startupBrowser.close()
-            }
-          },
-        ),
-      ),
-    )
+          } finally {
+            await startupBrowser.close()
+          }
+        },
+      )
+    }
     await timeStep('verifyForegroundShell', () =>
       verifyForegroundShell({
         desktopBrowser,
