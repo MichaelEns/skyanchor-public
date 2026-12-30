@@ -103,14 +103,18 @@ export function useReadingPlace({
     endScrollIntent()
     intentEpoch.current++
   }
-  function continueScrollIntent() {
+  function continueScrollIntent(duration = 250) {
     cancelAnimationFrame(correctionFrame.current)
     correcting.current = false
     clearTimeout(intentTimer.current)
-    userScrollUntil.current = Date.now() + 250
+    const now = Date.now()
+    const deadline = Math.max(userScrollUntil.current, now + duration)
+    userScrollUntil.current = deadline
     intentTimer.current = setTimeout(
       endScrollIntent,
-      scrollContact.current === undefined ? 250 : 30_000,
+      scrollContact.current === undefined
+        ? Math.max(duration, deadline - now)
+        : 30_000,
     )
   }
   if (lifetime.current.did !== did || lifetime.current.feed !== feed) {
@@ -985,6 +989,8 @@ export function useReadingPlace({
       ) {
         if (event.key === 'Home') rememberJumpStart()
         onWheel()
+        if (event.key === 'Home' || event.key === 'End')
+          continueScrollIntent(600)
         if (event.key === 'Home') readingInput.current = false
       }
     }
