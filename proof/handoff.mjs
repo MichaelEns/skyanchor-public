@@ -1451,6 +1451,7 @@ export async function verifyReverseHandoff({
     )
     const phone = await fresh(phoneBrowser, true)
     await scrollReading(phone, 1700)
+    await expect.poll(() => local(phone)).toBeTruthy()
     await readingAction(phone, 'Connect private sync')
     const old = await confirmed(phone)
     const oldSnapshot = await phone.evaluate(
