@@ -5,12 +5,21 @@ import {scrollPostIntoView} from './startup.mjs'
 export async function scrollReading(page, top, {settleMs = 300} = {}) {
   const before = await page.evaluate(() => window.scrollY)
   if (page.context().browser().browserType().name() === 'webkit') {
-    await page.evaluate(top => {
-      dispatchEvent(new Event('touchstart'))
-      dispatchEvent(new Event('touchmove'))
-      scrollBy(0, top)
-      dispatchEvent(new Event('touchend'))
-    }, top)
+    await page.evaluate(
+      top =>
+        new Promise(resolve => {
+          dispatchEvent(new Event('touchstart'))
+          dispatchEvent(new Event('touchmove'))
+          scrollBy(0, top)
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              dispatchEvent(new Event('touchend'))
+              resolve()
+            })
+          })
+        }),
+      top,
+    )
   } else {
     const viewport = page.viewportSize()
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
