@@ -963,23 +963,7 @@ export async function verifyStartup({
       await context.close()
     }
   }
-  const concurrency = attribution || phone ? 1 : 2
-  let cursor = 0
-  let failure
-  const workers = Array.from(
-    {length: Math.min(concurrency, queue.length)},
-    async () => {
-      while (!failure) {
-        const index = cursor++
-        if (index >= queue.length) return
-        try {
-          await runScenario(queue[index])
-        } catch (error) {
-          failure ??= error
-        }
-      }
-    },
-  )
-  await Promise.all(workers)
-  if (failure) throw failure
+  for (const scenario of queue) {
+    await runScenario(scenario)
+  }
 }

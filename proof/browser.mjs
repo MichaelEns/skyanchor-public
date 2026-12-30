@@ -1569,33 +1569,6 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
-      }),
-    )
-    await timeStep('verifyAuthContrast', async () =>
-      verifyAuthContrast({
-        desktopBrowser,
-        phoneBrowser,
-        origin,
-        mockUpstream,
-        seed: await page.evaluate(() =>
-          JSON.parse(localStorage.getItem('BSKY_STORAGE')),
-        ),
-        report,
-      }),
-    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1646,6 +1619,15 @@ async function runBrowserProof() {
         holdApi,
       }),
     )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
     await timeStep('verifyProfileLatest(profile)', () =>
       verifyProfileLatest({
         desktopBrowser,
@@ -1660,15 +1642,6 @@ async function runBrowserProof() {
         labeler: api.moderation.did,
       }),
     )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        report,
-      }),
-    )
     await timeStep('verifySettlement', () =>
       verifySettlement({
         phoneBrowser,
@@ -1677,6 +1650,31 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
+      }),
+    )
+    await timeStep('verifyLocalSaving', () =>
+      verifyLocalSaving({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+      }),
+    )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
       }),
     )
     assert.deepEqual(errors, [])
@@ -1733,16 +1731,6 @@ async function runBrowserProof() {
         report,
         entries,
         installViewportFixture,
-      }),
-    )
-    await timeStep('verifyLocalSaving', () =>
-      verifyLocalSaving({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
       }),
     )
     await timeStep('verifyProfileLatest(following)', () =>
@@ -2336,20 +2324,18 @@ async function runBrowserProof() {
   report.checks.push(
     'Fixed public AppView GET /xrpc/_health connectivity probe returns the version JSON used by checkIsOnline; all unknown upstream routes remain errors.',
   )
-  if (shard !== 'core') {
-    await timeStep('verifyAuthContrast', async () =>
-      verifyAuthContrast({
-        desktopBrowser,
-        phoneBrowser,
-        origin,
-        mockUpstream,
-        seed: await page.evaluate(() =>
-          JSON.parse(localStorage.getItem('BSKY_STORAGE')),
-        ),
-        report,
-      }),
-    )
-  }
+  await timeStep('verifyAuthContrast', async () =>
+    verifyAuthContrast({
+      desktopBrowser,
+      phoneBrowser,
+      origin,
+      mockUpstream,
+      seed: await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('BSKY_STORAGE')),
+      ),
+      report,
+    }),
+  )
   report.checks.push(
     'Actual production official Home signed in through PasswordSession in two independent browser contexts',
   )
