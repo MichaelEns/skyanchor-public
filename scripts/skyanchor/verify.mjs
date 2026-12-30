@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {buildInputs} from './inputs.mjs'
 import {pnpmCommand, spawnPnpm, spawnPnpmAsync} from './pnpm-cli.mjs'
@@ -143,12 +144,18 @@ for (const command of commands) {
 wave1Tasks.push(...deferredTasks)
 
 /*
- * Wave 1: run the single-worker web export concurrently with two balanced
- * verification lanes so Miniflare tests never contend with Jest on 4-vCPU CI.
+ * Wave 1: run the web export concurrently with two balanced verification lanes
+ * so Miniflare tests never contend with Jest on 4-vCPU CI.
  */
+const metroWorkers = String(
+  Math.max(2, Math.min(3, os.availableParallelism() - 1)),
+)
 await Promise.all([
   buildWeb
-    ? runCommand(buildWeb, {SKYANCHOR_PREPARED: '1'})
+    ? runCommand(buildWeb, {
+        SKYANCHOR_PREPARED: '1',
+        SKYANCHOR_METRO_WORKERS: metroWorkers,
+      })
     : Promise.resolve(),
   runPool(wave1Tasks, 2),
 ])

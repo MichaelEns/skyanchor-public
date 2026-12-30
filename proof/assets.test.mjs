@@ -62,8 +62,9 @@ test('Generated Lucide exports preserve independent supplier paths, primitive la
       'utf8',
     )
     const output = {}
+    const iconFile = path.join(...entry.file.split(/[/\\]/))
     runInNewContext(
-      ts.transpileModule(fs.readFileSync(entry.file, 'utf8'), {
+      ts.transpileModule(fs.readFileSync(iconFile, 'utf8'), {
         compilerOptions: {module: ts.ModuleKind.CommonJS},
       }).outputText,
       {

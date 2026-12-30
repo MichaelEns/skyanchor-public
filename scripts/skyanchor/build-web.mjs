@@ -7,6 +7,7 @@ import {
   mkdirSync,
   unlinkSync,
 } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {buildInputs} from './inputs.mjs'
 import {pnpmCommand, spawnPnpm} from './pnpm-cli.mjs'
@@ -50,6 +51,10 @@ for (const key of Object.keys(env)) {
   )
     delete env[key]
 }
+const metroWorkers = String(
+  Number(process.env.SKYANCHOR_METRO_WORKERS) ||
+    Math.max(2, Math.min(4, os.availableParallelism())),
+)
 const result = spawnSync(
   process.execPath,
   [
@@ -60,7 +65,7 @@ const result = spawnSync(
     'web',
     '--dump-sourcemap',
     '--max-workers',
-    '1',
+    metroWorkers,
     ...(process.argv.includes('--clear') ? ['--clear'] : []),
   ],
   {env, stdio: 'inherit'},

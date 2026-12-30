@@ -178,7 +178,8 @@ export function inspectWorkflow(file, text, historical = false) {
       text,
     ) ||
     [...text.matchAll(/runs-on:\s*([^\r\n]+)/g)].some(
-      match => !['windows-latest', 'ubuntu-latest'].includes(match[1]),
+      match =>
+        !['windows-latest', 'ubuntu-latest', 'ubuntu-24.04'].includes(match[1]),
     ) ||
     !text.includes('persist-credentials: false')
   )

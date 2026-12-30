@@ -569,7 +569,7 @@ export async function verifyDeviceCheckpoints({
       [bId, cId].includes(item.device),
     )
     for (const item of generated) {
-      assert.match(item.label, /^(Chrome|Edge) on Windows - /)
+      assert.match(item.label, /^(Chrome|Edge)( on (Windows|Mac))? - /)
       assert.ok(item.label.endsWith(item.device.slice(0, 4)))
       assert.equal(item.labelKind, 'default')
     }

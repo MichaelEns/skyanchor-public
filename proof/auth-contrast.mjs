@@ -266,7 +266,7 @@ export async function verifyAuthContrast({
         const assertContrast = async (surface, state) => {
           await surface.evaluate(async node => {
             await document.fonts.ready
-            await Promise.all(
+            await Promise.allSettled(
               node
                 .getAnimations({subtree: true})
                 .filter(

@@ -19,7 +19,7 @@ const forbiddenHashes = new Set(originals.map(asset => asset.sha256))
 const fragments = originals.flatMap(asset => asset.fragments)
 const failures = []
 const permittedSourceFiles = originals
-  .map(asset => asset.file)
+  .map(asset => path.join(...asset.file.split(/[/\\]/)))
   .filter(file => fs.existsSync(file) && /\.(png|webp|jpe?g|svg)$/.test(file))
   .concat(
     [
