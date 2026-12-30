@@ -109,7 +109,14 @@ const hasFocusedFlag = process.argv
       arg.startsWith('--shard='),
   )
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  const shards = ['core', 'startup', 'sync', 'navigation', 'history']
+  const shards = [
+    'core',
+    'startup',
+    'startup-phone',
+    'sync',
+    'navigation',
+    'history',
+  ]
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
   const runShard = async (name, index) => {
@@ -1521,44 +1528,39 @@ async function runBrowserProof() {
     await timeStep('signIn(desktop)', () =>
       signIn(page, 'fixture@example.test'),
     )
-    await timeStep('signIn(phone)', () =>
-      signIn(phonePage, 'fixture@example.test'),
+    await timeStep('verifyStartup(desktop)', async () => {
+      const startupBrowser = await desktopBrowser.browserType().launch({
+        headless: true,
+        ...(browserChannel ? {channel: browserChannel} : {}),
+        args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+      })
+      try {
+        await verifyStartup({
+          browser: startupBrowser,
+          phone: false,
+          seedPage: page,
+          origin,
+          mockUpstream,
+          did: didA,
+          report,
+          worker,
+        })
+      } finally {
+        await startupBrowser.close()
+      }
+    })
+    await timeStep('verifyAuthContrast', async () =>
+      verifyAuthContrast({
+        desktopBrowser,
+        phoneBrowser,
+        origin,
+        mockUpstream,
+        seed: await page.evaluate(() =>
+          JSON.parse(localStorage.getItem('BSKY_STORAGE')),
+        ),
+        report,
+      }),
     )
-    for (const [browser, seedPage, isPhone] of [
-      [desktopBrowser, page, false],
-      [phoneBrowser, phonePage, true],
-    ]) {
-      await timeStep(
-        `verifyStartup(${isPhone ? 'phone' : 'desktop'})`,
-        async () => {
-          const startupBrowser = await browser.browserType().launch({
-            headless: true,
-            ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
-            ...(!isPhone
-              ? {
-                  args: [
-                    `--ignore-certificate-errors-spki-list=${fixtureSpki}`,
-                  ],
-                }
-              : {}),
-          })
-          try {
-            await verifyStartup({
-              browser: startupBrowser,
-              phone: isPhone,
-              seedPage,
-              origin,
-              mockUpstream,
-              did: didA,
-              report,
-              worker,
-            })
-          } finally {
-            await startupBrowser.close()
-          }
-        },
-      )
-    }
     await timeStep('verifyForegroundShell', () =>
       verifyForegroundShell({
         desktopBrowser,
@@ -1592,6 +1594,45 @@ async function runBrowserProof() {
           ...(browserChannel ? {channel: browserChannel} : {}),
           args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
         },
+      }),
+    )
+    assert.deepEqual(errors, [])
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (shard === 'startup-phone') {
+    await timeStep('signIn(phone)', () =>
+      signIn(phonePage, 'fixture@example.test'),
+    )
+    await timeStep('verifyStartup(phone)', async () => {
+      const startupBrowser = await phoneBrowser.browserType().launch({
+        headless: true,
+      })
+      try {
+        await verifyStartup({
+          browser: startupBrowser,
+          phone: true,
+          seedPage: phonePage,
+          origin,
+          mockUpstream,
+          did: didA,
+          report,
+          worker,
+        })
+      } finally {
+        await startupBrowser.close()
+      }
+    })
+    await timeStep('verifyReadingContinuity', () =>
+      verifyReadingContinuity({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
       }),
     )
     assert.deepEqual(errors, [])
@@ -1651,20 +1692,6 @@ async function runBrowserProof() {
         signIn,
         origin,
         report,
-      }),
-    )
-    await timeStep('verifyProfileLatest(profile)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
       }),
     )
     await timeStep('verifySettlement', () =>
@@ -1733,21 +1760,6 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-        followingFeed: true,
-      }),
-    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1791,15 +1803,33 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
-    await timeStep('verifyReadingContinuity', () =>
-      verifyReadingContinuity({
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
         report,
-        entries,
+        labeler: api.moderation.did,
+      }),
+    )
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+        followingFeed: true,
       }),
     )
     assert.deepEqual(errors, [])
@@ -2324,18 +2354,20 @@ async function runBrowserProof() {
   report.checks.push(
     'Fixed public AppView GET /xrpc/_health connectivity probe returns the version JSON used by checkIsOnline; all unknown upstream routes remain errors.',
   )
-  await timeStep('verifyAuthContrast', async () =>
-    verifyAuthContrast({
-      desktopBrowser,
-      phoneBrowser,
-      origin,
-      mockUpstream,
-      seed: await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('BSKY_STORAGE')),
-      ),
-      report,
-    }),
-  )
+  if (shard !== 'core') {
+    await timeStep('verifyAuthContrast', async () =>
+      verifyAuthContrast({
+        desktopBrowser,
+        phoneBrowser,
+        origin,
+        mockUpstream,
+        seed: await page.evaluate(() =>
+          JSON.parse(localStorage.getItem('BSKY_STORAGE')),
+        ),
+        report,
+      }),
+    )
+  }
   report.checks.push(
     'Actual production official Home signed in through PasswordSession in two independent browser contexts',
   )
