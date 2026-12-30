@@ -107,7 +107,7 @@ const hasFocusedFlag = process.argv
       arg.startsWith('--shard='),
   )
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  const shards = ['core', 'startup', 'sync', 'navigation', 'content', 'history']
+  const shards = ['core', 'startup', 'sync', 'navigation', 'history']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
   const runShard = name =>
@@ -1537,12 +1537,50 @@ async function runBrowserProof() {
         holdApi,
       }),
     )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+      }),
+    )
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+        followingFeed: true,
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
     return
   }
-  if (shard === 'content') {
+  if (shard === 'navigation') {
     await timeStep('verifyNewContent', () =>
       verifyNewContent({
         desktopBrowser,
@@ -1582,50 +1620,6 @@ async function runBrowserProof() {
         entries,
       }),
     )
-    assert.deepEqual(errors, [])
-    assert.deepEqual(unexpected, [])
-    report.passed = true
-    return
-  }
-  if (shard === 'navigation') {
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        report,
-      }),
-    )
-    await timeStep('verifyProfileLatest(profile)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-      }),
-    )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-        followingFeed: true,
-      }),
-    )
     await timeStep('verifyScrollInput', () =>
       verifyScrollInput({
         phoneBrowser,
@@ -1647,6 +1641,12 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
+    assert.deepEqual(errors, [])
+    assert.deepEqual(unexpected, [])
+    report.passed = true
+    return
+  }
+  if (shard === 'history') {
     await timeStep('verifyYouTube', () =>
       verifyYouTube({
         desktopBrowser,
@@ -1662,12 +1662,6 @@ async function runBrowserProof() {
         },
       }),
     )
-    assert.deepEqual(errors, [])
-    assert.deepEqual(unexpected, [])
-    report.passed = true
-    return
-  }
-  if (shard === 'history') {
     await timeStep('verifyProfileBack', () =>
       verifyProfileBack({
         desktopBrowser,
