@@ -1,41 +1,62 @@
 import {
-  addBreadcrumb,
-  captureException,
-  captureFeedback,
-  captureMessage,
-  featureFlagsIntegration,
-  getClient,
-  setUser,
-  startInactiveSpan,
-  withActiveSpan,
-  withScope,
+  type addBreadcrumb,
+  type captureException,
+  type captureFeedback,
+  type captureMessage,
+  type featureFlagsIntegration,
+  type getClient,
+  type setUser,
+  type startInactiveSpan,
+  type withActiveSpan,
+  type withScope,
 } from '@sentry/browser'
 
+const noopScope = {
+  setContext() {},
+  setExtra() {},
+  setExtras() {},
+  setFingerprint() {},
+  setLevel() {},
+  setTag() {},
+  setTags() {},
+  setUser() {},
+}
+
+const noopSpan = {
+  end() {},
+  setAttribute() {},
+  setAttributes() {},
+  setStatus() {},
+  updateName() {},
+}
+
 /**
- * Web counterpart of ./index.ts. Importing from `@sentry/browser` instead of
- * `@sentry/react-native` keeps the RN SDK layer (native wrapper, RN tracing,
- * feedback widget, RN integrations - roughly 200KB minified) out of the web
- * bundle. All of these APIs are re-exported from `@sentry/core` by both
- * packages, so behavior is identical.
- *
- * When the app needs another SDK function, add it here and to ./index.ts, then
- * run a web build to confirm the bundle size is unaffected.
+ * Web counterpart of ./index.ts. SkyAnchor intentionally does not initialize
+ * upstream error collection on web (see ../setup/index.web.ts), so we expose
+ * type-compatible no-op stubs instead of bundling `@sentry/browser`.
  */
 export const Sentry = {
-  addBreadcrumb,
-  captureException,
-  captureFeedback,
-  captureMessage,
-  featureFlagsIntegration,
-  getClient,
-  setUser,
-  startInactiveSpan,
-  withActiveSpan,
-  withScope,
+  addBreadcrumb: (() => undefined) as typeof addBreadcrumb,
+  captureException: (() => '') as typeof captureException,
+  captureFeedback: (() => '') as typeof captureFeedback,
+  captureMessage: (() => '') as typeof captureMessage,
+  featureFlagsIntegration: (() => ({
+    name: 'FeatureFlags',
+  })) as unknown as typeof featureFlagsIntegration,
+  getClient: (() => undefined) as typeof getClient,
+  setUser: (() => undefined) as typeof setUser,
+  startInactiveSpan: (() => noopSpan) as unknown as typeof startInactiveSpan,
+  withActiveSpan: ((_span, callback) =>
+    callback(noopScope as never)) satisfies typeof withActiveSpan,
+  withScope: ((...args: unknown[]) => {
+    const callback = args.find(
+      (arg): arg is (scope: unknown) => unknown => typeof arg === 'function',
+    )
+    return callback?.(noopScope)
+  }) as typeof withScope,
   /**
-   * `wrap` does not exist in `@sentry/browser`. On web, the RN SDK's `wrap`
-   * only adds a touch-event breadcrumb boundary and a React profiler span, so
-   * we pass the root component through unchanged.
+   * `wrap` does not exist in `@sentry/browser`. On web, pass the root
+   * component through unchanged.
    */
   wrap: <P extends Record<string, unknown>>(
     component: React.ComponentType<P>,

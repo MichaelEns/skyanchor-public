@@ -1,13 +1,17 @@
 'use strict'
 
 const swc = require('@swc/core')
-const remapping = require('@jridgewell/remapping')
 
 /**
- * Fast SWC-based Metro minifier for web exports. Preserves composed source maps
- * so build-web.mjs can extract exact runtime package and dependency evidence.
+ * Fast SWC-based Metro minifier for web exports.
+ *
+ * build-web.mjs only reads `map.sources` and `map.sourcesContent` (which Metro
+ * populates from `module.path` and `module.getSource()` regardless of token
+ * mappings) and then deletes the `.map` files. Omitting per-token source maps
+ * here avoids SWC VLQ generation and `@jridgewell/remapping` across every
+ * module without altering bundle output or source evidence.
  */
-function minify({code, filename, map, reserved}) {
+function minify({code, reserved}) {
   const result = swc.minifySync(code, {
     ecma: 2020,
     module: 'unknown',
@@ -22,26 +26,10 @@ function minify({code, filename, map, reserved}) {
       asciiOnly: true,
       wrapIife: true,
     },
-    sourceMap: Boolean(map),
+    sourceMap: false,
   })
 
-  if (!map || !result.map) {
-    return {code: result.code}
-  }
-
-  const swcMap = JSON.parse(result.map)
-  swcMap.sources = [filename]
-  const composed = remapping([swcMap, map], () => null, {
-    excludeContent: true,
-  })
-
-  return {
-    code: result.code,
-    map: {
-      ...composed,
-      sources: composed.sources.map(source => source ?? filename),
-    },
-  }
+  return {code: result.code}
 }
 
 module.exports = minify
