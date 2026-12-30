@@ -15,7 +15,7 @@ jobs:
   verify:
     name: SkyAnchor exact candidate
     if: github.repository == 'MichaelEns/skyanchor-public' && github.event.repository.private == false
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Require owner activation before checkout
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24.22.1
-      - run: node scripts\skyanchor\upstream.mjs candidate-policy
+      - run: node scripts/skyanchor/upstream.mjs candidate-policy
         env:
           GH_TOKEN: ${{ github.token }}
           SKYANCHOR_AUTOMATION_ENABLED: ${{ vars.SKYANCHOR_AUTOMATION_ENABLED }}
@@ -56,7 +56,7 @@ jobs:
           version: 11.28.5
           standalone: false
       - run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
-      - run: pnpm exec playwright install chromium webkit
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - name: Resolve installed pnpm executable
         shell: pwsh
         run: |
