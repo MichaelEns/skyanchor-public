@@ -173,7 +173,7 @@ await Promise.all([
         SKYANCHOR_METRO_WORKERS: metroWorkers,
       })
     : Promise.resolve(),
-  runPool(wave1Tasks, 2),
+  runPool(wave1Tasks, 1),
   installWebkit,
 ])
 

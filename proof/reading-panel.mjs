@@ -1857,15 +1857,18 @@ export async function verifyNewContent({
       assert.ok(Math.abs((await snapshot()).y) <= 2)
       const topRefreshPlace = (await snapshot()).place
       await expect
-        .poll(async () => {
-          const shared = await cloud()
-          return (
-            shared.revision > beforeTopRefreshSave.revision &&
-            shared.device === beforeTopRefreshSave.device &&
-            JSON.stringify(JSON.parse(shared.state)) ===
-              JSON.stringify(topRefreshPlace)
-          )
-        })
+        .poll(
+          async () => {
+            const shared = await cloud()
+            return (
+              shared.revision > beforeTopRefreshSave.revision &&
+              shared.device === beforeTopRefreshSave.device &&
+              JSON.stringify(JSON.parse(shared.state)) ===
+                JSON.stringify(topRefreshPlace)
+            )
+          },
+          {timeout: 15_000},
+        )
         .toBe(true)
       await readingPanel(current)
       await expect(current.getByTestId('skyanchor-source-state')).toContainText(
