@@ -1274,18 +1274,45 @@ async function runBrowserProof() {
     })
     await context.setOffline(offline)
   }
+  const cachedSignInSessions = new Map()
   async function signIn(
     current,
     identifier = 'fixture@example.test',
     welcomeState,
   ) {
     const storageState = await current.context().storageState()
+    const originStorage = storageState.origins.find(
+      entry => entry.origin === origin,
+    )?.localStorage
+    const hasSession =
+      originStorage?.some(entry => entry.name === 'BSKY_STORAGE') ?? false
+    if (!welcomeState && !hasSession && cachedSignInSessions.has(identifier)) {
+      const cached = cachedSignInSessions.get(identifier)
+      await current.addInitScript(({bskyStorage, welcomeModalShown}) => {
+        if (
+          !sessionStorage.getItem('__skyanchor_fixture_seeded') &&
+          !localStorage.getItem('BSKY_STORAGE')
+        ) {
+          sessionStorage.setItem('__skyanchor_fixture_seeded', '1')
+          localStorage.setItem('BSKY_STORAGE', bskyStorage)
+          if (welcomeModalShown != null) {
+            localStorage.setItem('welcomeModalShown', welcomeModalShown)
+          }
+        }
+      }, cached)
+      await current.goto(origin + '/')
+      await current.getByTestId('HomeScreen').waitFor({timeout: 30_000})
+      await current
+        .locator('[data-skyanchor-key]')
+        .first()
+        .waitFor({timeout: 30_000})
+      await current.waitForTimeout(500)
+      return
+    }
     const welcomeShown =
-      storageState.origins
-        .find(entry => entry.origin === origin)
-        ?.localStorage.some(
-          entry => entry.name === 'welcomeModalShown' && entry.value === 'true',
-        ) ?? false
+      originStorage?.some(
+        entry => entry.name === 'welcomeModalShown' && entry.value === 'true',
+      ) ?? false
     if (welcomeState === 'shown') assert.equal(welcomeShown, true)
     if (welcomeState === 'transition' || welcomeState === 'auth-entry') {
       const time = new Date()
@@ -1415,6 +1442,15 @@ async function runBrowserProof() {
       .first()
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
+    if (!welcomeState && !cachedSignInSessions.has(identifier)) {
+      const captured = await current.evaluate(() => ({
+        bskyStorage: localStorage.getItem('BSKY_STORAGE'),
+        welcomeModalShown: localStorage.getItem('welcomeModalShown'),
+      }))
+      if (captured.bskyStorage) {
+        cachedSignInSessions.set(identifier, captured)
+      }
+    }
   }
   const timeStep = async (label, fn) => {
     const started = Date.now()

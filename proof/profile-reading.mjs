@@ -913,7 +913,6 @@ export async function verifyProfileReading({
     phonePage.getByTestId('skyanchor-reading-indicator'),
   ).toBeVisible()
   assert.deepEqual(await cloud(sharon), beforeOffline)
-  await phonePage.waitForTimeout(31000)
   await failedPoll
   const recoveredPoll = phonePage.waitForResponse(
     response =>

@@ -144,28 +144,10 @@ for (const command of commands) {
 wave1Tasks.push(...deferredTasks)
 
 /*
- * Wave 1: run the web export concurrently with the verification pool and any
- * CI-requested Playwright WebKit installation so WebKit is ready before Wave 2.
+ * Wave 1: run the web export concurrently with a single verification lane so
+ * Metro gets full CPU headroom while all non-export checks finish ahead of it.
  */
 const metroWorkers = String(Math.max(2, Math.min(4, os.availableParallelism())))
-const installWebkit =
-  process.env.SKYANCHOR_INSTALL_WEBKIT === '1'
-    ? (async () => {
-        const started = Date.now()
-        console.log('[verify] start: playwright install --with-deps webkit')
-        const result = await spawnPnpmAsync(
-          pnpm,
-          ['exec', 'playwright', 'install', '--with-deps', 'webkit'],
-          {stdio: 'inherit'},
-        )
-        const elapsed = ((Date.now() - started) / 1000).toFixed(1)
-        console.log(
-          `[verify] done (${result.status}) in ${elapsed}s: playwright install --with-deps webkit`,
-        )
-        if (result.status !== 0)
-          throw new Error('Playwright WebKit installation failed')
-      })()
-    : Promise.resolve()
 await Promise.all([
   buildWeb
     ? runCommand(buildWeb, {
@@ -174,7 +156,6 @@ await Promise.all([
       })
     : Promise.resolve(),
   runPool(wave1Tasks, 1),
-  installWebkit,
 ])
 
 /*

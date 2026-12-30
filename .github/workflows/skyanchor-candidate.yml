@@ -58,6 +58,7 @@ jobs:
           version: 11.28.5
           standalone: false
       - run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
+      - run: pnpm exec playwright install --with-deps webkit
       - name: Resolve installed pnpm executable
         shell: pwsh
         run: |
@@ -67,5 +68,3 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $binary.Count -ne 1) { throw 'Pinned pnpm discovery failed' }
           "SKYANCHOR_PNPM_BINARY=$($binary[0])" >> $env:GITHUB_ENV
       - run: pnpm skyanchor:verify
-        env:
-          SKYANCHOR_INSTALL_WEBKIT: '1'
