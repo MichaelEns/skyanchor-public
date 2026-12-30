@@ -4,7 +4,13 @@ import https from 'node:https'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
-import {createHash, createPublicKey, randomBytes, randomUUID} from 'node:crypto'
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {chromium, webkit, expect, devices} from '@playwright/test'
@@ -168,7 +174,15 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   )
   process.exit(0)
 }
-const pair = forge.pki.rsa.generateKeyPair(2048)
+const nativeKeys = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: {type: 'spki', format: 'pem'},
+  privateKeyEncoding: {type: 'pkcs1', format: 'pem'},
+})
+const pair = {
+  publicKey: forge.pki.publicKeyFromPem(nativeKeys.publicKey),
+  privateKey: forge.pki.privateKeyFromPem(nativeKeys.privateKey),
+}
 const cert = forge.pki.createCertificate()
 cert.publicKey = pair.publicKey
 cert.serialNumber = '01'
@@ -1410,10 +1424,12 @@ async function runBrowserProof() {
     return result
   }
   if (shard === 'startup') {
-    await timeStep('signIn(desktop+phone)', async () => {
-      await signIn(page, 'fixture@example.test')
-      await signIn(phonePage, 'fixture@example.test')
-    })
+    await timeStep('signIn(desktop)', () =>
+      signIn(page, 'fixture@example.test'),
+    )
+    await timeStep('signIn(phone)', () =>
+      signIn(phonePage, 'fixture@example.test'),
+    )
     for (const [browser, seedPage, isPhone] of [
       [desktopBrowser, page, false],
       [phoneBrowser, phonePage, true],
@@ -1425,7 +1441,11 @@ async function runBrowserProof() {
             headless: true,
             ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
             ...(!isPhone
-              ? {args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`]}
+              ? {
+                  args: [
+                    `--ignore-certificate-errors-spki-list=${fixtureSpki}`,
+                  ],
+                }
               : {}),
           })
           try {
@@ -1463,6 +1483,29 @@ async function runBrowserProof() {
         signIn,
         worker,
         report,
+      }),
+    )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
       }),
     )
     assert.deepEqual(errors, [])
@@ -1504,21 +1547,6 @@ async function runBrowserProof() {
         holdApi,
       }),
     )
-    await timeStep('verifyHandoff', () =>
-      verifyHandoff({
-        desktopBrowser,
-        phoneBrowser,
-        origin,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        deleted,
-        entries,
-        post,
-        holdApi,
-      }),
-    )
     await timeStep('verifyReverseHandoff', () =>
       verifyReverseHandoff({
         desktopBrowser,
@@ -1536,42 +1564,43 @@ async function runBrowserProof() {
     return
   }
   if (shard === 'navigation') {
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
+    await timeStep('verifyNewContent', () =>
+      verifyNewContent({
+        desktopBrowser,
         phoneBrowser,
+        origin,
         mockUpstream,
         signIn,
-        origin,
+        worker,
         report,
+        entries,
+        post,
+        installViewportFixture,
       }),
     )
-    await timeStep('verifyProfileLatest(profile)', () =>
-      verifyProfileLatest({
+    await timeStep('verifyHandoff', () =>
+      verifyHandoff({
         desktopBrowser,
+        phoneBrowser,
+        origin,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        deleted,
+        entries,
+        post,
+        holdApi,
+      }),
+    )
+    await timeStep('verifySettlement', () =>
+      verifySettlement({
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
         report,
-        labeler: api.moderation.did,
-      }),
-    )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-        followingFeed: true,
+        entries,
       }),
     )
     await timeStep('verifyScrollInput', () =>
@@ -1595,36 +1624,27 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
-    await timeStep('verifyNewContent', () =>
-      verifyNewContent({
-        desktopBrowser,
-        phoneBrowser,
-        origin,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
-        post,
-        installViewportFixture,
-      }),
-    )
-    await timeStep('verifySettlement', () =>
-      verifySettlement({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
-      }),
-    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
     return
   }
   if (shard === 'history') {
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
+      }),
+    )
     await timeStep('verifyProfileBack', () =>
       verifyProfileBack({
         desktopBrowser,
@@ -1673,19 +1693,19 @@ async function runBrowserProof() {
         entries,
       }),
     )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
-        entries,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
         origin,
         report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
+        labeler: api.moderation.did,
+        followingFeed: true,
       }),
     )
     assert.deepEqual(errors, [])
