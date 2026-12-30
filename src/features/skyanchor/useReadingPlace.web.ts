@@ -1036,10 +1036,9 @@ export function useReadingPlace({
       panningUntil.current = 0
     }
     const onTouchCancel = () => {
-      // Native scrolling or a system gesture can cancel touch events without
-      // ending the in-flight scroll; preserve the pan grace window.
-      scrollContact.current = undefined
-      continueScrollIntent()
+      // Cancel gesture ownership for sync sharing, but preserve a short pan
+      // grace window so native scroll handoff does not snap back immediately.
+      clearScrollIntent()
       panningUntil.current = Math.max(
         Number.isFinite(panningUntil.current) ? panningUntil.current : 0,
         Date.now() + 300,
@@ -1053,20 +1052,16 @@ export function useReadingPlace({
       if (suspended.current || document.visibilityState === 'hidden') return
       const nextVisualViewportHeight =
         window.visualViewport?.height ?? window.innerHeight
-      const now = Date.now()
-      const heightChangedDuringScroll =
-        (touchScrolling.current ||
-          scrollContact.current !== undefined ||
-          now < panningUntil.current ||
-          now < userScrollUntil.current) &&
+      const heightChangedDuringTouch =
+        touchScrolling.current &&
         window.innerWidth === viewportWidth &&
         (window.innerHeight !== viewportHeight ||
           nextVisualViewportHeight !== visualViewportHeight)
       viewportWidth = window.innerWidth
       viewportHeight = window.innerHeight
       visualViewportHeight = nextVisualViewportHeight
-      // Mobile browser bars can resize the viewport during or right after a swipe.
-      if (heightChangedDuringScroll) return
+      // Mobile browser bars can resize the viewport during the same swipe.
+      if (heightChangedDuringTouch) return
       const jump = jumpStart.current
       const hadPendingScroll = Boolean(frame)
       cancelIntent()
