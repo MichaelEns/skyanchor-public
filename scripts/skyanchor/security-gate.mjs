@@ -91,7 +91,9 @@ if (
           'github_advisory_id',
           'id',
           'module_name',
-          'patched_versions',
+          ...(Object.hasOwn(advisory, 'patched_versions')
+            ? ['patched_versions']
+            : []),
           ...(Object.hasOwn(advisory, 'patched_versions_unpublished')
             ? ['patched_versions_unpublished']
             : []),
