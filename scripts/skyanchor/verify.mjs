@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
-import {spawnSync} from 'node:child_process'
+import {spawn, spawnSync} from 'node:child_process'
 import {buildInputs} from './inputs.mjs'
 import {pnpmCommand, spawnPnpm, spawnPnpmAsync} from './pnpm-cli.mjs'
 import {releaseCommands} from './release-commands.mjs'
@@ -118,30 +118,101 @@ const miniflareChain = [
   .map(byName)
   .filter(Boolean)
 
+/*
+ * Order Wave 1 tasks longest-first (LPT) so the pool finishes close to the
+ * critical path alongside build-web instead of leaving workers idle behind
+ * test or typecheck.
+ */
 const wave1Tasks = []
+const testCmd = byName('test')
+const typecheckCmd = byName('typecheck')
+const lintCmd = byName('lint')
+const publicationCmd = byName('skyanchor:publication')
+if (testCmd) wave1Tasks.push(() => runCommand(testCmd))
+if (typecheckCmd) wave1Tasks.push(() => runCommand(typecheckCmd))
+if (lintCmd) wave1Tasks.push(() => runCommand(lintCmd))
 if (miniflareChain.length) {
   wave1Tasks.push(async () => {
     for (const step of miniflareChain) await runCommand(step)
   })
 }
-const publicationCmd = byName('skyanchor:publication')
 if (publicationCmd) wave1Tasks.push(() => runCommand(publicationCmd))
 
-const deferredTasks = []
+const scheduledWave1Names = new Set([
+  'build-web',
+  'test',
+  'typecheck',
+  'lint',
+  'skyanchor:publication',
+])
 for (const command of commands) {
   const name = command[0]
   if (
-    name === 'build-web' ||
-    name === 'skyanchor:publication' ||
+    scheduledWave1Names.has(name) ||
     wave2Names.has(name) ||
     wave3Names.has(name) ||
     chainedMiniflareNames.has(name)
   )
     continue
-  if (name === 'test') deferredTasks.push(() => runCommand(command))
-  else wave1Tasks.push(() => runCommand(command))
+  wave1Tasks.push(() => runCommand(command))
 }
-wave1Tasks.push(...deferredTasks)
+
+function runShellAsync(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {stdio: 'inherit'})
+    child.on('error', reject)
+    child.on('close', status => resolve({status: status ?? 1}))
+  })
+}
+
+async function installWebkitDeps() {
+  /*
+   * On Ubuntu 24.04 runners, playwright install-deps webkit passes libatomic1
+   * to apt-get install without --no-upgrade, which upgrades the entire gcc-14
+   * toolchain (~150s of CPU and disk contention). Installing the dry-run
+   * package list with --no-upgrade installs only missing WebKit libraries and
+   * falls back to playwright install-deps webkit if any package needs an
+   * upgrade.
+   */
+  if (process.platform === 'linux') {
+    const dryRun = spawnPnpm(
+      pnpm,
+      ['exec', 'playwright', 'install-deps', '--dry-run', 'webkit'],
+      {encoding: 'utf8'},
+    )
+    const match =
+      dryRun.status === 0
+        ? dryRun.stdout.match(
+            /apt-get install -y --no-install-recommends ([^\r\n"'&|;]+)/,
+          )
+        : null
+    const packages = match?.[1]?.trim().split(/\s+/).filter(Boolean) ?? []
+    if (packages.length > 0) {
+      const update = await runShellAsync('sudo', ['apt-get', 'update'])
+      if (update.status === 0) {
+        const install = await runShellAsync('sudo', [
+          'apt-get',
+          'install',
+          '-y',
+          '--no-install-recommends',
+          '--no-upgrade',
+          ...packages,
+        ])
+        if (install.status === 0) return {status: 0}
+      }
+      console.log(
+        '[verify] apt-get --no-upgrade failed; falling back to playwright install-deps webkit',
+      )
+    }
+  }
+  return spawnPnpmAsync(
+    pnpm,
+    ['exec', 'playwright', 'install-deps', 'webkit'],
+    {
+      stdio: 'inherit',
+    },
+  )
+}
 
 /*
  * Wave 1: run the web export concurrently with verification tasks (and optional
@@ -153,17 +224,20 @@ const installWebkit =
   process.env.SKYANCHOR_INSTALL_WEBKIT === '1'
     ? (async () => {
         const started = Date.now()
-        console.log('[verify] start: playwright install --with-deps webkit')
-        const result = await spawnPnpmAsync(
-          pnpm,
-          ['exec', 'playwright', 'install', '--with-deps', 'webkit'],
-          {stdio: 'inherit'},
-        )
+        console.log('[verify] start: playwright install webkit + deps')
+        const [browserResult, depsResult] = await Promise.all([
+          spawnPnpmAsync(pnpm, ['exec', 'playwright', 'install', 'webkit'], {
+            stdio: 'inherit',
+          }),
+          installWebkitDeps(),
+        ])
         const elapsed = ((Date.now() - started) / 1000).toFixed(1)
+        const status =
+          browserResult.status !== 0 ? browserResult.status : depsResult.status
         console.log(
-          `[verify] done (${result.status}) in ${elapsed}s: playwright install --with-deps webkit`,
+          `[verify] done (${status}) in ${elapsed}s: playwright install webkit + deps`,
         )
-        if (result.status !== 0)
+        if (status !== 0)
           throw new Error('Playwright WebKit installation failed')
       })()
     : Promise.resolve()
