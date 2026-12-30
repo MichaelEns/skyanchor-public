@@ -1579,6 +1579,21 @@ async function runBrowserProof() {
         report,
       }),
     )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1718,27 +1733,27 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+        followingFeed: true,
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
     return
   }
   if (shard === 'history') {
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
-      }),
-    )
     await timeStep('verifyProfileBack', () =>
       verifyProfileBack({
         desktopBrowser,
@@ -1785,21 +1800,6 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
-      }),
-    )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-        followingFeed: true,
       }),
     )
     assert.deepEqual(errors, [])
@@ -2249,40 +2249,42 @@ async function runBrowserProof() {
     ),
     'Actual handle sign-in authenticates at the resolved regional PDS',
   )
-  for (const welcomeState of [
-    'transition',
-    'dismissed',
-    'auth-entry',
-    'shown',
-  ]) {
-    const noWelcomeContext = await desktopBrowser.newContext({
-      viewport: {width: 1280, height: 900},
-      serviceWorkers: 'block',
-    })
-    try {
-      await mockUpstream(noWelcomeContext)
-      const noWelcomePage = await noWelcomeContext.newPage()
-      noWelcomePage.on('pageerror', error => errors.push(error.message))
-      noWelcomePage.on('response', response => {
-        if (
-          response.status() >= 400 &&
-          !response.url().includes('com.atproto.repo.getRecord')
-        )
-          errors.push(`${response.status()} ${response.url().split('?')[0]}`)
+  await timeStep('welcomeStates', async () => {
+    for (const welcomeState of [
+      'transition',
+      'dismissed',
+      'auth-entry',
+      'shown',
+    ]) {
+      const noWelcomeContext = await desktopBrowser.newContext({
+        viewport: {width: 1280, height: 900},
+        serviceWorkers: 'block',
       })
-      if (welcomeState === 'shown') {
-        await noWelcomePage.goto(origin + '/')
-        await noWelcomePage.getByTestId('welcomeModal').waitFor()
-        await noWelcomePage
-          .getByRole('button', {name: 'Close welcome modal', exact: true})
-          .click()
-        await expect(noWelcomePage.getByTestId('welcomeModal')).toHaveCount(0)
+      try {
+        await mockUpstream(noWelcomeContext)
+        const noWelcomePage = await noWelcomeContext.newPage()
+        noWelcomePage.on('pageerror', error => errors.push(error.message))
+        noWelcomePage.on('response', response => {
+          if (
+            response.status() >= 400 &&
+            !response.url().includes('com.atproto.repo.getRecord')
+          )
+            errors.push(`${response.status()} ${response.url().split('?')[0]}`)
+        })
+        if (welcomeState === 'shown') {
+          await noWelcomePage.goto(origin + '/')
+          await noWelcomePage.getByTestId('welcomeModal').waitFor()
+          await noWelcomePage
+            .getByRole('button', {name: 'Close welcome modal', exact: true})
+            .click()
+          await expect(noWelcomePage.getByTestId('welcomeModal')).toHaveCount(0)
+        }
+        await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
+      } finally {
+        await noWelcomeContext.close()
       }
-      await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
-    } finally {
-      await noWelcomeContext.close()
     }
-  }
+  })
   report.checks.push(
     'Production sign-in resolves a new gesture only after the actual welcome phase is ready: fresh/open, late presentation after an initial outer lookup, real dismissal, previously shown preference across navigation, or isolated pre-timer auth entry. Each phase has one eligible action and completes two-field fake-account Home navigation; advancing the clock with login fields visible never presents welcome over auth entry.',
   )
@@ -2322,22 +2324,26 @@ async function runBrowserProof() {
   report.checks.push(
     'Fixed public AppView GET /xrpc/_health connectivity probe returns the version JSON used by checkIsOnline; all unknown upstream routes remain errors.',
   )
-  await verifyAuthContrast({
-    desktopBrowser,
-    phoneBrowser,
-    origin,
-    mockUpstream,
-    seed: await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('BSKY_STORAGE')),
-    ),
-    report,
-  })
+  await timeStep('verifyAuthContrast', async () =>
+    verifyAuthContrast({
+      desktopBrowser,
+      phoneBrowser,
+      origin,
+      mockUpstream,
+      seed: await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('BSKY_STORAGE')),
+      ),
+      report,
+    }),
+  )
   report.checks.push(
     'Actual production official Home signed in through PasswordSession in two independent browser contexts',
   )
-  await verifyReadingPanel(page, report)
-  await verifyReadingPanel(phonePage, report)
-  await verifyDialogStacking(phonePage, report)
+  await timeStep('verifyReadingPanel+DialogStacking', async () => {
+    await verifyReadingPanel(page, report)
+    await verifyReadingPanel(phonePage, report)
+    await verifyDialogStacking(phonePage, report)
+  })
   if (shard !== 'core') {
     for (const [browser, seedPage, isPhone] of [
       [desktopBrowser, page, false],
@@ -3261,17 +3267,19 @@ async function runBrowserProof() {
     report.checks.push(
       'Actual Sidebar Trending encoded CustomFeed middle/Control-click opens real new tabs; cold paste/reload/left-click/back loads decoded public feed, preserving original Following local/cloud revision and viewport.',
     )
-    await verifyProfileReading({
-      page,
-      phonePage,
-      origin,
-      worker,
-      did: didA,
-      authors: [didSharon, didAnother],
-      report,
-      setConnectivity,
-      phoneService: regionalPds,
-    })
+    await timeStep('verifyProfileReading', () =>
+      verifyProfileReading({
+        page,
+        phonePage,
+        origin,
+        worker,
+        did: didA,
+        authors: [didSharon, didAnother],
+        report,
+        setConnectivity,
+        phoneService: regionalPds,
+      }),
+    )
     await legacyReturnFixture(page, didA)
     const longLived = await page.evaluate(
       did =>
@@ -3480,10 +3488,10 @@ async function runBrowserProof() {
     await closeReadingPanel(page)
     await closeReadingPanel(phonePage)
   }
-  report.composer = [
+  report.composer = await timeStep('verifyComposer', async () => [
     await verifyComposer(page, false),
     await verifyComposer(phonePage, true),
-  ]
+  ])
   report.checks.push(
     'Production Tiptap 3 custom composer passes desktop/phone paste, emoji, multiline, undo/redo, mention/tag/link, composition and navigation checks without publishing; own-__proto__ DOMSerializer advisory payload cannot inherit executable attributes.',
   )

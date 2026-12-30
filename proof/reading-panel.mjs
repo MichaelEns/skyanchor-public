@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {devices, expect} from '@playwright/test'
 import {scrollPostIntoView} from './startup.mjs'
 
-export async function scrollReading(page, top) {
+export async function scrollReading(page, top, {settleMs = 300} = {}) {
   const before = await page.evaluate(() => window.scrollY)
   if (page.context().browser().browserType().name() === 'webkit') {
     await page.evaluate(top => {
@@ -22,7 +22,7 @@ export async function scrollReading(page, top) {
         .catch(() => {})
     }
   }
-  await page.waitForTimeout(300)
+  if (settleMs > 0) await page.waitForTimeout(settleMs)
 }
 
 export async function readingPanel(page, feed) {
@@ -1584,18 +1584,23 @@ export async function verifyNewContent({
       }
 
       // Prove natural upward reading reaches every inserted row and retains older pagination.
+      const upwardStep = -Math.max(320, Math.floor(viewport.height * 0.7))
       for (let i = incoming.length - 1; i >= 0; i--) {
         const row = current.locator(`[data-skyanchor-key="${expectedNew[i]}"]`)
         for (let step = 0; step < 30 && (await row.count()) === 0; step++) {
-          await scrollReading(current, -320)
+          await scrollReading(current, upwardStep, {settleMs: 50})
         }
         await expect(row).toHaveCount(1)
         for (let settle = 0; settle < 4; settle++) {
-          const delta = await row.evaluate(
-            node => node.getBoundingClientRect().top - innerHeight / 3,
-          )
-          if (Math.abs(delta) <= 40) break
-          await scrollReading(current, delta)
+          const {inView, delta} = await row.evaluate(node => {
+            const rect = node.getBoundingClientRect()
+            return {
+              inView: rect.bottom > 0 && rect.top < innerHeight,
+              delta: rect.top - innerHeight / 3,
+            }
+          })
+          if (inView || Math.abs(delta) <= 40) break
+          await scrollReading(current, delta, {settleMs: 50})
         }
         await expect(row).toBeInViewport()
       }
@@ -1636,7 +1641,7 @@ export async function verifyNewContent({
       )
       for (let step = 0; step < 80 && (await anchorRow.count()) === 0; step++) {
         if ((await current.evaluate(() => scrollY)) <= 0) break
-        await scrollReading(current, -500)
+        await scrollReading(current, -500, {settleMs: 50})
       }
       await expect(anchorRow).toHaveCount(1)
       await scrollReading(
