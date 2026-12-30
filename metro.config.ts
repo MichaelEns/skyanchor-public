@@ -96,6 +96,13 @@ let config = getSentryExpoConfig(import.meta.dirname, {
     }
 
     const resolver: CustomResolver = (context, moduleName, platform) => {
+      if (moduleName === 'crypto') {
+        return context.resolveRequest(
+          context,
+          path.join(projectRoot, 'src', 'platform', 'crypto.ts'),
+          platform,
+        )
+      }
       if (
         platform === 'web' &&
         /^react-native-gesture-handler(\/|$)/.test(moduleName)
