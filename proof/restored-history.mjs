@@ -136,23 +136,24 @@ export async function verifyRestoredHistory({
       const [source, destination] = pages
       await source.bringToFront()
       await signIn(source)
-      for (let attempt = 0; attempt < 16; attempt++) {
-        if (
-          (await measure(source)).rows.some(key =>
-            key.startsWith(history[31].post.uri + '|'),
-          )
-        )
-          break
-        await source.evaluate(() => scrollBy(0, 1500))
-        await source.waitForTimeout(300)
-      }
+      const targetPrefix = history[31].post.uri + '|'
+      const historyIndex = new Map(
+        history.map((item, idx) => [item.post.uri, idx]),
+      )
       await expect
         .poll(
-          async () =>
-            (await measure(source)).rows.some(key =>
-              key.startsWith(history[31].post.uri + '|'),
-            ),
-          {timeout: 15000},
+          async () => {
+            const {rows} = await measure(source)
+            if (rows.some(key => key.startsWith(targetPrefix))) return true
+            const indices = rows
+              .map(key => historyIndex.get(key.split('|')[0]))
+              .filter(idx => idx !== undefined)
+            const direction =
+              indices.length && Math.min(...indices) > 31 ? -600 : 600
+            await source.evaluate(step => scrollBy(0, step), direction)
+            return false
+          },
+          {timeout: 20000, intervals: [300]},
         )
         .toBe(true)
       const delta = await source.evaluate(uri => {
