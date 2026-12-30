@@ -2250,46 +2250,40 @@ async function runBrowserProof() {
     'Actual handle sign-in authenticates at the resolved regional PDS',
   )
   await timeStep('welcomeStates', async () => {
-    const welcomeStates = ['transition', 'dismissed', 'auth-entry', 'shown']
-    let cursor = 0
-    await Promise.all(
-      Array.from({length: 2}, async () => {
-        while (cursor < welcomeStates.length) {
-          const welcomeState = welcomeStates[cursor++]
-          const noWelcomeContext = await desktopBrowser.newContext({
-            viewport: {width: 1280, height: 900},
-            serviceWorkers: 'block',
-          })
-          try {
-            await mockUpstream(noWelcomeContext)
-            const noWelcomePage = await noWelcomeContext.newPage()
-            noWelcomePage.on('pageerror', error => errors.push(error.message))
-            noWelcomePage.on('response', response => {
-              if (
-                response.status() >= 400 &&
-                !response.url().includes('com.atproto.repo.getRecord')
-              )
-                errors.push(
-                  `${response.status()} ${response.url().split('?')[0]}`,
-                )
-            })
-            if (welcomeState === 'shown') {
-              await noWelcomePage.goto(origin + '/')
-              await noWelcomePage.getByTestId('welcomeModal').waitFor()
-              await noWelcomePage
-                .getByRole('button', {name: 'Close welcome modal', exact: true})
-                .click()
-              await expect(
-                noWelcomePage.getByTestId('welcomeModal'),
-              ).toHaveCount(0)
-            }
-            await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
-          } finally {
-            await noWelcomeContext.close()
-          }
+    for (const welcomeState of [
+      'transition',
+      'dismissed',
+      'auth-entry',
+      'shown',
+    ]) {
+      const noWelcomeContext = await desktopBrowser.newContext({
+        viewport: {width: 1280, height: 900},
+        serviceWorkers: 'block',
+      })
+      try {
+        await mockUpstream(noWelcomeContext)
+        const noWelcomePage = await noWelcomeContext.newPage()
+        noWelcomePage.on('pageerror', error => errors.push(error.message))
+        noWelcomePage.on('response', response => {
+          if (
+            response.status() >= 400 &&
+            !response.url().includes('com.atproto.repo.getRecord')
+          )
+            errors.push(`${response.status()} ${response.url().split('?')[0]}`)
+        })
+        if (welcomeState === 'shown') {
+          await noWelcomePage.goto(origin + '/')
+          await noWelcomePage.getByTestId('welcomeModal').waitFor()
+          await noWelcomePage
+            .getByRole('button', {name: 'Close welcome modal', exact: true})
+            .click()
+          await expect(noWelcomePage.getByTestId('welcomeModal')).toHaveCount(0)
         }
-      }),
-    )
+        await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
+      } finally {
+        await noWelcomeContext.close()
+      }
+    }
   })
   report.checks.push(
     'Production sign-in resolves a new gesture only after the actual welcome phase is ready: fresh/open, late presentation after an initial outer lookup, real dismissal, previously shown preference across navigation, or isolated pre-timer auth entry. Each phase has one eligible action and completes two-field fake-account Home navigation; advancing the clock with login fields visible never presents welcome over auth entry.',
@@ -3494,9 +3488,10 @@ async function runBrowserProof() {
     await closeReadingPanel(page)
     await closeReadingPanel(phonePage)
   }
-  report.composer = await timeStep('verifyComposer', () =>
-    Promise.all([verifyComposer(page, false), verifyComposer(phonePage, true)]),
-  )
+  report.composer = await timeStep('verifyComposer', async () => [
+    await verifyComposer(page, false),
+    await verifyComposer(phonePage, true),
+  ])
   report.checks.push(
     'Production Tiptap 3 custom composer passes desktop/phone paste, emoji, multiline, undo/redo, mention/tag/link, composition and navigation checks without publishing; own-__proto__ DOMSerializer advisory payload cannot inherit executable attributes.',
   )

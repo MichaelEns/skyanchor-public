@@ -1375,51 +1375,18 @@ export async function verifyReverseHandoff({
     return page
   }
   async function confirmed(page, previous = 0) {
-    try {
-      await expect
-        .poll(
-          async () => {
-            const row = await cloud()
-            return (
-              row?.revision > previous &&
-              row.state === JSON.stringify(await local(page))
-            )
-          },
-          {timeout: 20000},
-        )
-        .toBe(true)
-    } catch (error) {
-      const [row, localPlace, status, sourceState, scrollY, placeEvents] =
-        await Promise.all([
-          cloud().catch(e => ({error: String(e)})),
-          local(page).catch(e => ({error: String(e)})),
-          page
-            .getByTestId('skyanchor-connection-status')
-            .textContent()
-            .catch(() => null),
-          page
-            .getByTestId('skyanchor-source-state')
-            .textContent()
-            .catch(() => null),
-          page.evaluate(() => window.scrollY).catch(() => null),
-          page.evaluate(() => window.__placeEvents ?? null).catch(() => null),
-        ])
-      console.error(
-        'verifyReverseHandoff confirmed() failed:',
-        JSON.stringify({
-          previous,
-          row,
-          localPlace,
-          status,
-          sourceState,
-          scrollY,
-          putsCount: puts.length,
-          placeEvents,
-          errors,
-        }),
+    await expect
+      .poll(
+        async () => {
+          const row = await cloud()
+          return (
+            row?.revision > previous &&
+            row.state === JSON.stringify(await local(page))
+          )
+        },
+        {timeout: 10000},
       )
-      throw error
-    }
+      .toBe(true)
     const row = await cloud()
     assert.ok(row.updated > 0)
     assert.equal(
@@ -1483,18 +1450,6 @@ export async function verifyReverseHandoff({
       'Reverse fixture requires a fresh synthetic account',
     )
     const phone = await fresh(phoneBrowser, true)
-    await phone.evaluate(() => {
-      window.__placeEvents = []
-      window.addEventListener('skyanchor-place', e => {
-        window.__placeEvents.push({
-          t: Date.now(),
-          intentional: e.detail?.intentional,
-          anchor: e.detail?.place?.anchor?.slice(-10),
-          offset: e.detail?.place?.offset,
-          y: window.scrollY,
-        })
-      })
-    })
     await scrollReading(phone, 1700)
     await expect.poll(() => local(phone)).toBeTruthy()
     await readingAction(phone, 'Connect private sync')

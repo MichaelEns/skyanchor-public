@@ -963,14 +963,7 @@ export async function verifyStartup({
       await context.close()
     }
   }
-  let cursor = 0
-  const concurrency = phone ? 1 : Math.min(2, queue.length)
-  await Promise.all(
-    Array.from({length: concurrency}, async () => {
-      while (cursor < queue.length) {
-        const scenario = queue[cursor++]
-        await runScenario(scenario)
-      }
-    }),
-  )
+  for (const scenario of queue) {
+    await runScenario(scenario)
+  }
 }
