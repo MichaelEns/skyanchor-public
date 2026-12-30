@@ -820,6 +820,7 @@ export async function verifyReadingContinuity({
     assert.equal(await cloud(), null)
     const source = await fresh()
     await scrollReading(source.page, 1100)
+    await expect.poll(() => local(source.page)).toBeTruthy()
     await readingAction(source.page, 'Connect private sync')
     let first = await confirmed(source.page, 0)
     await readingAction(source.page, 'Save my place')

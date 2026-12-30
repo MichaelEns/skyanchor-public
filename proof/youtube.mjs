@@ -319,11 +319,29 @@ export async function verifyYouTube({
       await expect(play).toHaveCount(0)
       assert.equal(requests.length, 3, 'Hidden source remains an external card')
       const otherRow = page.locator('[data-skyanchor-key]').nth(1)
-      await otherRow.scrollIntoViewIfNeeded()
+      const otherPlay = otherRow.getByRole('button', {
+        name: 'Play Video',
+        exact: true,
+      })
+      await expect(otherPlay).toBeVisible()
+      await expect
+        .poll(() =>
+          otherPlay.evaluate(el => {
+            const bar = document.querySelector(
+              '[data-testid="mobileBottomBar"]',
+            )
+            const rect = el.getBoundingClientRect()
+            const barRect = bar?.getBoundingClientRect()
+            if (barRect && rect.bottom > barRect.top - 8) {
+              el.scrollIntoView({block: 'center'})
+              return false
+            }
+            return true
+          }),
+        )
+        .toBe(true)
       assert.equal(otherRequests.length, 0)
-      await otherRow
-        .getByRole('button', {name: 'Play Video', exact: true})
-        .click()
+      await otherPlay.click()
       await consent
         .getByRole('button', {name: 'Enable this source only', exact: true})
         .click()

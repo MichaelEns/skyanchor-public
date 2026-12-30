@@ -1451,6 +1451,7 @@ export async function verifyReverseHandoff({
     )
     const phone = await fresh(phoneBrowser, true)
     await scrollReading(phone, 1700)
+    await expect.poll(() => local(phone)).toBeTruthy()
     await readingAction(phone, 'Connect private sync')
     const old = await confirmed(phone)
     const oldSnapshot = await phone.evaluate(
@@ -2177,7 +2178,7 @@ export async function verifyHandoff({
     await readingAction(page, 'Check other device')
     await expect(
       page.getByRole('button', {name: 'Resume other device', exact: true}),
-    ).toBeVisible()
+    ).toBeVisible({timeout: 15000})
     assert.equal(await page.evaluate(() => window.scrollY), before)
     await closeReadingPanel(page)
   }

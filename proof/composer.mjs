@@ -17,8 +17,14 @@ export async function verifyComposer(current, phone) {
     ? 'Meta'
     : 'Control'
   const clear = async () => {
-    await editor.press(`${modifier}+a`)
-    await editor.press('Backspace')
+    await expect
+      .poll(async () => {
+        await editor.click()
+        await editor.press(`${modifier}+a`)
+        await editor.press('Backspace')
+        return (await editor.textContent())?.trim() ?? ''
+      })
+      .toBe('')
     await expect(editor).toHaveText('')
   }
   await expect(editor).toBeVisible()

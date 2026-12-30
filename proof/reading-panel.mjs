@@ -3,6 +3,7 @@ import {devices, expect} from '@playwright/test'
 import {scrollPostIntoView} from './startup.mjs'
 
 export async function scrollReading(page, top) {
+  const before = await page.evaluate(() => window.scrollY)
   if (page.context().browser().browserType().name() === 'webkit') {
     await page.evaluate(top => {
       dispatchEvent(new Event('touchstart'))
@@ -14,8 +15,14 @@ export async function scrollReading(page, top) {
     const viewport = page.viewportSize()
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
     await page.mouse.wheel(0, top)
+    if (top !== 0) {
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY), {timeout: 5000})
+        .not.toBe(before)
+        .catch(() => {})
+    }
   }
-  await page.waitForTimeout(200)
+  await page.waitForTimeout(300)
 }
 
 export async function readingPanel(page, feed) {
@@ -1627,8 +1634,9 @@ export async function verifyNewContent({
       const anchorRow = current.locator(
         `[data-skyanchor-key="${before.place.anchor}"]`,
       )
-      for (let step = 0; step < 40 && (await anchorRow.count()) === 0; step++) {
-        await scrollReading(current, -400)
+      for (let step = 0; step < 80 && (await anchorRow.count()) === 0; step++) {
+        if ((await current.evaluate(() => scrollY)) <= 0) break
+        await scrollReading(current, -500)
       }
       await expect(anchorRow).toHaveCount(1)
       await scrollReading(

@@ -66,6 +66,14 @@ const stripSentryDebug = ({types}) => ({
   },
 })
 
+const isNodeModules = filename =>
+  typeof filename === 'string' && /[/\\]node_modules[/\\]/.test(filename)
+
+const isWorkletsNodeModule = filename =>
+  /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller|react-native-drawer-layout|react-native-screens|sonner-native|@expo[/\\]ui)[/\\]/.test(
+    filename,
+  )
+
 const workletsPluginOptions = {
   bundleMode: true,
   strictGlobal: true, // optional, but recommended
@@ -91,8 +99,6 @@ module.exports = function (api) {
       ],
     ],
     plugins: [
-      ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
-      ['babel-plugin-react-compiler', {target: '19'}],
       [
         'module-resolver',
         {
@@ -115,12 +121,32 @@ module.exports = function (api) {
             '@babel/plugin-transform-dynamic-import',
           ]
         : []),
+    ],
+    overrides: [
+      {
+        exclude: isNodeModules,
+        plugins: [
+          ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
+          ['babel-plugin-react-compiler', {target: '19'}],
+          ...(api.env('production') ? ['transform-remove-console'] : []),
+          stripSymbolLocs,
+        ],
+      },
       ...(api.env('production')
-        ? ['transform-remove-console', stripSentryDebug]
+        ? [
+            {
+              test: filename =>
+                typeof filename !== 'string' ||
+                /[/\\]node_modules[/\\]@sentry[/\\]/.test(filename),
+              plugins: [stripSentryDebug],
+            },
+          ]
         : []),
-
-      stripSymbolLocs,
-      ['react-native-worklets/plugin', workletsPluginOptions], // NOTE: this plugin MUST be last
+      {
+        exclude: filename =>
+          isNodeModules(filename) && !isWorkletsNodeModule(filename),
+        plugins: [['react-native-worklets/plugin', workletsPluginOptions]], // NOTE: this plugin MUST be last
+      },
     ],
   }
 }
