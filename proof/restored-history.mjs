@@ -136,26 +136,31 @@ export async function verifyRestoredHistory({
       const [source, destination] = pages
       await source.bringToFront()
       await signIn(source)
-      const targetPrefix = history[31].post.uri + '|'
       const historyIndex = new Map(
         history.map((item, idx) => [item.post.uri, idx]),
       )
-      await expect
-        .poll(
-          async () => {
-            const {rows} = await measure(source)
-            if (rows.some(key => key.startsWith(targetPrefix))) return true
-            const indices = rows
-              .map(key => historyIndex.get(key.split('|')[0]))
-              .filter(idx => idx !== undefined)
-            const direction =
-              indices.length && Math.min(...indices) > 31 ? -600 : 600
-            await source.evaluate(step => scrollBy(0, step), direction)
-            return false
-          },
-          {timeout: 20000, intervals: [300]},
-        )
-        .toBe(true)
+      const scrollToHistoryIndex = async (page, targetIndex) => {
+        const prefix = history[targetIndex].post.uri + '|'
+        await expect
+          .poll(
+            async () => {
+              const {rows} = await measure(page)
+              if (rows.some(key => key.startsWith(prefix))) return true
+              const indices = rows
+                .map(key => historyIndex.get(key.split('|')[0]))
+                .filter(idx => idx !== undefined)
+              const direction =
+                indices.length && Math.min(...indices) > targetIndex
+                  ? -600
+                  : 600
+              await page.evaluate(step => scrollBy(0, step), direction)
+              return false
+            },
+            {timeout: 20000, intervals: [300]},
+          )
+          .toBe(true)
+      }
+      await scrollToHistoryIndex(source, 31)
       const delta = await source.evaluate(uri => {
         const row = [...document.querySelectorAll('[data-skyanchor-key]')].find(
           node => node.dataset.skyanchorKey.startsWith(uri + '|'),
@@ -244,25 +249,7 @@ export async function verifyRestoredHistory({
         .last()
         .getAttribute('data-skyanchor-key')
       await destination.waitForTimeout(350)
-      for (let attempt = 0; attempt < 16; attempt++) {
-        if (
-          (await measure(destination)).rows.some(key =>
-            key.startsWith(history[60].post.uri + '|'),
-          )
-        )
-          break
-        await destination.evaluate(() => scrollBy(0, 1500))
-        await destination.waitForTimeout(300)
-      }
-      await expect
-        .poll(
-          async () =>
-            (await measure(destination)).rows.some(key =>
-              key.startsWith(history[60].post.uri + '|'),
-            ),
-          {timeout: 15000},
-        )
-        .toBe(true)
+      await scrollToHistoryIndex(destination, 60)
       const rows = (await measure(destination)).rows
       const start = history.findIndex(item =>
         rows[0].startsWith(item.post.uri + '|'),
