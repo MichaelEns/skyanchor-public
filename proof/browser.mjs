@@ -1276,7 +1276,7 @@ async function runBrowserProof() {
     })
     await context.setOffline(offline)
   }
-  let cachedSignInTemplate
+  const cachedSignInTemplates = new Map()
   async function signIn(
     current,
     identifier = 'fixture@example.test',
@@ -1289,7 +1289,13 @@ async function runBrowserProof() {
     const hasSession =
       originStorage?.some(entry => entry.name === 'BSKY_STORAGE') ?? false
     const contextInfo = contextOwners.get(current.context())
-    if (!welcomeState && !hasSession && cachedSignInTemplate && contextInfo) {
+    if (
+      !welcomeState &&
+      !hasSession &&
+      cachedSignInTemplates.has(identifier) &&
+      contextInfo
+    ) {
+      const cachedSignInTemplate = cachedSignInTemplates.get(identifier)
       const loginDid =
         identifier === 'other@example.test' ? didB : contextInfo.owner
       const handle = loginDid === didB ? 'other.test' : 'reader.test'
@@ -1475,13 +1481,13 @@ async function runBrowserProof() {
       .first()
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
-    if (!welcomeState && !cachedSignInTemplate) {
+    if (!welcomeState && !cachedSignInTemplates.has(identifier)) {
       const captured = await current.evaluate(() => ({
         bskyStorage: localStorage.getItem('BSKY_STORAGE'),
         welcomeModalShown: localStorage.getItem('welcomeModalShown'),
       }))
       if (captured.bskyStorage) {
-        cachedSignInTemplate = captured
+        cachedSignInTemplates.set(identifier, captured)
       }
     }
   }
