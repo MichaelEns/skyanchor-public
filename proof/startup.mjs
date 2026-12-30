@@ -963,7 +963,7 @@ export async function verifyStartup({
       await context.close()
     }
   }
-  const concurrency = attribution ? 1 : 3
+  const concurrency = attribution ? 1 : 2
   let cursor = 0
   let failure
   const workers = Array.from(

@@ -1579,21 +1579,6 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
-      }),
-    )
     await timeStep('verifyAuthContrast', async () =>
       verifyAuthContrast({
         desktopBrowser,
@@ -1603,15 +1588,6 @@ async function runBrowserProof() {
         seed: await page.evaluate(() =>
           JSON.parse(localStorage.getItem('BSKY_STORAGE')),
         ),
-        report,
-      }),
-    )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
         report,
       }),
     )
@@ -1743,6 +1719,30 @@ async function runBrowserProof() {
         signIn,
         worker,
         report,
+      }),
+    )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
       }),
     )
     await timeStep('verifyProfileLatest(following)', () =>
