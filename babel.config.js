@@ -75,7 +75,7 @@ const isWorkletsNodeModule = filename =>
   )
 
 const workletsPluginOptions = {
-  bundleMode: true,
+  bundleMode: process.env.EAS_BUILD_PLATFORM !== 'web',
   strictGlobal: true, // optional, but recommended
 }
 
