@@ -1627,8 +1627,9 @@ export async function verifyNewContent({
       const anchorRow = current.locator(
         `[data-skyanchor-key="${before.place.anchor}"]`,
       )
-      for (let step = 0; step < 40 && (await anchorRow.count()) === 0; step++) {
-        await scrollReading(current, -400)
+      for (let step = 0; step < 80 && (await anchorRow.count()) === 0; step++) {
+        if ((await current.evaluate(() => scrollY)) <= 0) break
+        await scrollReading(current, -500)
       }
       await expect(anchorRow).toHaveCount(1)
       await scrollReading(

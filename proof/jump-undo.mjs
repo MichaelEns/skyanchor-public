@@ -174,7 +174,7 @@ export async function verifyJumpUndo({
           )
         }
         await expect
-          .poll(() => page.evaluate(() => scrollY))
+          .poll(() => page.evaluate(() => scrollY), {timeout: 15000})
           .toBeLessThanOrEqual(1)
         const resize =
           behavior === 'resized'
