@@ -501,3 +501,239 @@ it('does not hit maximum update depth when layout recompute oscillates across un
     else Reflect.deleteProperty(globalThis, 'ResizeObserver')
   }
 })
+
+it('anchors to the first fully-in-viewport row and keeps anchoring during long >1.5s touch momentum flings', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const originalCSS = Object.getOwnPropertyDescriptor(globalThis, 'CSS')
+  const originalRaf = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'requestAnimationFrame',
+  )
+  const originalCancelRaf = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'cancelAnimationFrame',
+  )
+  const originalDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const originalRO = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'ResizeObserver',
+  )
+
+  const listeners = new Map<string, Set<EventListener>>()
+  const docListeners = new Map<string, Set<EventListener>>()
+  let resizeCallback: ((entries: ResizeObserverEntry[]) => void) | undefined
+  let scrollY = 1200
+  let partialTopRowHeight = 400
+  let fullyVisibleRowDocTop = 1350
+  let now = 10_000
+  const nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now)
+  const scrollByCalls: Array<{top: number; behavior: string}> = []
+
+  const fakeWindow = {
+    innerHeight: 800,
+    get scrollY() {
+      return scrollY
+    },
+    set scrollY(value: number) {
+      scrollY = value
+    },
+    scrollBy: jest.fn(({top, behavior}: {top: number; behavior: string}) => {
+      scrollByCalls.push({top, behavior})
+      scrollY += top
+    }),
+    addEventListener(type: string, fn: EventListener) {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      listeners.get(type)!.add(fn)
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  const fakeDocument = {
+    body: {onbeforematch: null},
+    documentElement: {
+      scrollHeight: 8000,
+      clientHeight: 800,
+    },
+    addEventListener(type: string, fn: EventListener) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set())
+      docListeners.get(type)!.add(fn)
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      docListeners.get(type)?.delete(fn)
+    },
+  }
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: fakeWindow,
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: fakeDocument,
+  })
+  Object.defineProperty(globalThis, 'CSS', {
+    configurable: true,
+    value: {supports: () => false},
+  })
+  Object.defineProperty(globalThis, 'requestAnimationFrame', {
+    configurable: true,
+    value: (cb: FrameRequestCallback) => {
+      cb(0)
+      return 1
+    },
+  })
+  Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+    configurable: true,
+    value: () => {},
+  })
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: class {
+      constructor(cb: (entries: ResizeObserverEntry[]) => void) {
+        resizeCallback = cb
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  })
+
+  try {
+    const keys = Array.from({length: 10}, (_, i) => `pan-${i}`)
+    const marker = {
+      textContent: '',
+      offsetHeight: 1,
+      offsetWidth: 390,
+      getClientRects: () => [{top: 0}],
+      getBoundingClientRect: () => ({top: -scrollY, bottom: 1 - scrollY}),
+    } as unknown as HTMLElement
+    // Partially scrolled off the top edge: top = 950 - 1200 = -250, bottom = 150
+    const partialTopRow = {
+      textContent: '',
+      get offsetHeight() {
+        return partialTopRowHeight
+      },
+      offsetWidth: 390,
+      getClientRects: () => [{top: 0}],
+      getBoundingClientRect: () => ({
+        top: 950 - scrollY,
+        bottom: 950 - scrollY + partialTopRowHeight,
+      }),
+    } as unknown as HTMLElement
+    // Starts cleanly inside the viewport: top = 1350 - 1200 = 150
+    const fullyVisibleRow = {
+      textContent: '',
+      offsetHeight: 300,
+      offsetWidth: 390,
+      getClientRects: () => [{top: 0}],
+      getBoundingClientRect: () => ({
+        top: fullyVisibleRowDocTop - scrollY,
+        bottom: fullyVisibleRowDocTop - scrollY + 300,
+      }),
+    } as unknown as HTMLElement
+
+    const {result, rerender, unmount} = renderHook(
+      (_props: {tick: number}) =>
+        useListVirtualizer({
+          enabled: true,
+          keys,
+          initialNumToRender: 10,
+          scrollRootRef: null,
+          isActive: true,
+        }),
+      {initialProps: {tick: 0}},
+    )
+
+    act(() => {
+      result.current.markerRef.current = marker
+      result.current.observeRow?.('pan-0', partialTopRow)
+      result.current.observeRow?.('pan-1', fullyVisibleRow)
+      rerender({tick: 1})
+    })
+
+    // The partially-above row expands by +220px (e.g. image loads inside it),
+    // pushing fullyVisibleRow down by +220px while partialTopRow.top stays fixed.
+    const visibleTopBefore = fullyVisibleRow.getBoundingClientRect().top
+    partialTopRowHeight += 220
+    fullyVisibleRowDocTop += 220
+    act(() => {
+      resizeCallback?.([
+        {
+          target: partialTopRow,
+          borderBoxSize: [{blockSize: partialTopRowHeight, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+
+    expect(scrollByCalls).toEqual([{top: 220, behavior: 'instant'}])
+    expect(fullyVisibleRow.getBoundingClientRect().top).toBe(visibleTopBefore)
+
+    // Now simulate a >2s upward touch momentum fling (past the old 1.5s cutoff)
+    // where userScrollDirectionRef is not 'up' (e.g. slight downward end).
+    scrollByCalls.length = 0
+    act(() => {
+      for (const fn of listeners.get('touchstart') ?? []) {
+        fn({touches: [{clientY: 400}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('touchmove') ?? []) {
+        fn({touches: [{clientY: 380}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('touchend') ?? []) {
+        fn({} as Event)
+      }
+      // Decelerate upward for 2.2 seconds in 200ms steps.
+      for (let step = 0; step < 11; step++) {
+        now += 200
+        scrollY -= 25
+        for (const fn of listeners.get('scroll') ?? []) {
+          fn({} as Event)
+        }
+      }
+    })
+    expect(scrollByCalls).toHaveLength(0)
+
+    // At 2.2s into momentum, a row above expands by +180px; anchoring must still run.
+    const topBeforeLongMomentumResize =
+      fullyVisibleRow.getBoundingClientRect().top
+    partialTopRowHeight += 180
+    fullyVisibleRowDocTop += 180
+    act(() => {
+      resizeCallback?.([
+        {
+          target: partialTopRow,
+          borderBoxSize: [{blockSize: partialTopRowHeight, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+
+    expect(scrollByCalls).toEqual([{top: 180, behavior: 'instant'}])
+    expect(fullyVisibleRow.getBoundingClientRect().top).toBe(
+      topBeforeLongMomentumResize,
+    )
+
+    unmount()
+  } finally {
+    nowSpy.mockRestore()
+    if (originalWindow)
+      Object.defineProperty(globalThis, 'window', originalWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+    if (originalCSS) Object.defineProperty(globalThis, 'CSS', originalCSS)
+    else Reflect.deleteProperty(globalThis, 'CSS')
+    if (originalRaf)
+      Object.defineProperty(globalThis, 'requestAnimationFrame', originalRaf)
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+    if (originalCancelRaf)
+      Object.defineProperty(
+        globalThis,
+        'cancelAnimationFrame',
+        originalCancelRaf,
+      )
+    else Reflect.deleteProperty(globalThis, 'cancelAnimationFrame')
+    if (originalDoc) Object.defineProperty(globalThis, 'document', originalDoc)
+    else Reflect.deleteProperty(globalThis, 'document')
+    if (originalRO)
+      Object.defineProperty(globalThis, 'ResizeObserver', originalRO)
+    else Reflect.deleteProperty(globalThis, 'ResizeObserver')
+  }
+})

@@ -254,6 +254,8 @@ export function useListVirtualizer({
   const lastTouchYRef = useRef<number | null>(null)
   const touchMovedDuringGestureRef = useRef(false)
   const lastTouchScrollEndAtRef = useRef(0)
+  const touchMomentumActiveRef = useRef(false)
+  const lastTouchMomentumScrollAtRef = useRef(0)
   const userScrollDirectionRef = useRef<'up' | 'down' | null>(null)
   const lastScrollPosRef = useRef(0)
   const programmaticUpwardScrollAtRef = useRef(0)
@@ -310,11 +312,12 @@ export function useListVirtualizer({
     const viewport = getViewport()
     const {start: rangeStart, end: rangeEnd} = rangeRef.current
     const currentKeys = keysRef.current
+    let fallback: {key: string; top: number; scrollPos: number} | null = null
     for (let i = rangeStart; i < rangeEnd; i++) {
       const node = keyToNodeRef.current.get(currentKeys[i])
       if (!node || isHidden(node)) continue
       const rect = node.getBoundingClientRect()
-      if (rect.bottom > viewport.top) {
+      if (rect.top >= viewport.top && rect.top < viewport.bottom) {
         anchorRef.current = {
           key: currentKeys[i],
           top: rect.top,
@@ -322,7 +325,15 @@ export function useListVirtualizer({
         }
         return
       }
+      if (!fallback && rect.bottom > viewport.top) {
+        fallback = {
+          key: currentKeys[i],
+          top: rect.top,
+          scrollPos: viewport.scrollPos,
+        }
+      }
     }
+    anchorRef.current = fallback
   }, [getViewport])
 
   /*
@@ -463,6 +474,27 @@ export function useListVirtualizer({
             }
           } else {
             pinnedKeyRef.current = undefined
+          }
+        }
+        if (
+          !keepCurrentForPin &&
+          manualAnchoringRef.current &&
+          anchorRef.current
+        ) {
+          const anchorIndex = currentKeys.indexOf(anchorRef.current.key)
+          if (
+            anchorIndex !== -1 &&
+            anchorIndex >= current.start &&
+            anchorIndex < current.end
+          ) {
+            if (anchorIndex >= nextEnd && anchorIndex - nextEnd < 30) {
+              nextEnd = anchorIndex + 1
+            } else if (
+              anchorIndex < nextStart &&
+              nextStart - anchorIndex <= 30
+            ) {
+              nextStart = anchorIndex
+            }
           }
         }
         if (!keepCurrentForPin) {
@@ -665,6 +697,7 @@ export function useListVirtualizer({
     const target = scrollRootRef?.current ?? window
     const onTouchStart = (event: TouchEvent) => {
       touchingRef.current = true
+      touchMomentumActiveRef.current = false
       lastTouchYRef.current = event.touches?.[0]?.clientY ?? null
       touchMovedDuringGestureRef.current = false
       userScrollDirectionRef.current = null
@@ -697,7 +730,10 @@ export function useListVirtualizer({
       touchingRef.current = false
       lastTouchYRef.current = null
       if (touchMovedDuringGestureRef.current) {
-        lastTouchScrollEndAtRef.current = Date.now()
+        const now = Date.now()
+        lastTouchScrollEndAtRef.current = now
+        touchMomentumActiveRef.current = true
+        lastTouchMomentumScrollAtRef.current = now
         touchMovedDuringGestureRef.current = false
       }
       if (manualAnchoringRef.current && !isElasticWindow()) {
@@ -708,6 +744,7 @@ export function useListVirtualizer({
       recompute()
     }
     const onWheel = (event: WheelEvent) => {
+      touchMomentumActiveRef.current = false
       if (event.deltaY < 0) {
         userScrollDirectionRef.current = 'up'
         programmaticUpwardScrollAtRef.current = 0
@@ -716,6 +753,7 @@ export function useListVirtualizer({
       }
     }
     const onScrollEnd = () => {
+      touchMomentumActiveRef.current = false
       userScrollDirectionRef.current = null
     }
     lastScrollPosRef.current = scrollRootRef?.current
@@ -727,17 +765,28 @@ export function useListVirtualizer({
         : window.scrollY
       const delta = nextPos - lastScrollPosRef.current
       lastScrollPosRef.current = nextPos
+      const now = Date.now()
+      if (!touchingRef.current && touchMomentumActiveRef.current) {
+        if (now - lastTouchMomentumScrollAtRef.current <= 500) {
+          lastTouchMomentumScrollAtRef.current = now
+        } else {
+          touchMomentumActiveRef.current = false
+        }
+      }
       if (nextPos <= 0) {
+        touchMomentumActiveRef.current = false
         userScrollDirectionRef.current = null
       } else if (
         !touchingRef.current &&
+        !touchMomentumActiveRef.current &&
         delta < -1 &&
         userScrollDirectionRef.current !== 'up' &&
-        Date.now() - lastTouchScrollEndAtRef.current > 1500
+        now - lastTouchScrollEndAtRef.current > 1500
       ) {
-        programmaticUpwardScrollAtRef.current = Date.now()
+        programmaticUpwardScrollAtRef.current = now
       } else if (
         touchingRef.current ||
+        touchMomentumActiveRef.current ||
         delta > 1 ||
         userScrollDirectionRef.current === 'up'
       ) {

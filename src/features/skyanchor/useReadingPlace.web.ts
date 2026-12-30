@@ -79,6 +79,7 @@ export function useReadingPlace({
   const correctedScrollY = useRef<number | undefined>(undefined)
   const settled = useRef(false)
   const capturePaused = useRef(false)
+  const staleAfterPan = useRef(false)
   const localSaveFailed = useRef(false)
   const pendingTarget = useRef<{cancel: () => void; frame: number} | undefined>(
     undefined,
@@ -125,6 +126,7 @@ export function useReadingPlace({
     activated.current = false
     restoringEntry.current = false
     settled.current = false
+    staleAfterPan.current = false
     suspended.current = false
     leaving.current = false
     localSaveFailed.current = false
@@ -344,6 +346,7 @@ export function useReadingPlace({
     if (correcting.current || !initialized.current)
       return localSaveFailed.current ? undefined : desired.current
     const rawPlace = snapshot()
+    if (rawPlace) staleAfterPan.current = false
     const place = rawPlace
       ? preserveSubpixelPlace(rawPlace, intentional, reading)
       : undefined
@@ -484,19 +487,28 @@ export function useReadingPlace({
   }
 
   function correct(ignoreElastic = false, allowFollowUp = true) {
+    if (ignoreElastic === true) staleAfterPan.current = false
+    const backgroundCorrection =
+      ignoreElastic !== true &&
+      !switching.current &&
+      !exactTarget.current &&
+      !restoringEntry.current
     if (
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      (ignoreElastic !== true &&
-        (isElastic() ||
-          (settled.current &&
-            !restoringEntry.current &&
-            !exactTarget.current &&
-            hasExposedTopSpacer())))
+      (ignoreElastic !== true && isElastic()) ||
+      (backgroundCorrection &&
+        (scrollContact.current !== undefined ||
+          Date.now() < userScrollUntil.current ||
+          (settled.current && hasExposedTopSpacer())))
     )
       return
     if (Date.now() < panningUntil.current) return
+    if (backgroundCorrection && staleAfterPan.current) {
+      if (snapshot()) capture()
+      return
+    }
     if (jumpStart.current && Date.now() - jumpStart.current.at <= 250) return
     if (
       !lifetime.current.alive ||
@@ -785,14 +797,17 @@ export function useReadingPlace({
           latest.current.enabled &&
           !suspended.current &&
           !isElastic() &&
-          !snapshot() &&
-          retriesLeft > 0
+          !snapshot()
         ) {
-          panningUntil.current = Math.max(
-            panningUntil.current,
-            Date.now() + 300,
-          )
-          frame = requestAnimationFrame(() => runCapture(retriesLeft - 1))
+          if (retriesLeft > 0) {
+            panningUntil.current = Math.max(
+              panningUntil.current,
+              Date.now() + 300,
+            )
+            frame = requestAnimationFrame(() => runCapture(retriesLeft - 1))
+            return
+          }
+          staleAfterPan.current = true
           return
         }
         capture(allowIntent, allowReading)
@@ -891,14 +906,17 @@ export function useReadingPlace({
               latest.current.enabled &&
               !suspended.current &&
               !isElastic() &&
-              !snapshot() &&
-              retriesLeft > 0
+              !snapshot()
             ) {
-              panningUntil.current = Math.max(
-                panningUntil.current,
-                Date.now() + 300,
-              )
-              frame = requestAnimationFrame(() => retry(retriesLeft - 1))
+              if (retriesLeft > 0) {
+                panningUntil.current = Math.max(
+                  panningUntil.current,
+                  Date.now() + 300,
+                )
+                frame = requestAnimationFrame(() => retry(retriesLeft - 1))
+                return
+              }
+              staleAfterPan.current = true
               return
             }
             capture(true, reading)
@@ -1019,6 +1037,15 @@ export function useReadingPlace({
       clearScrollIntent()
       panningUntil.current = 0
     }
+    const onTouchCancel = () => {
+      // Cancel gesture ownership for sync sharing, but preserve a short pan
+      // grace window so native scroll handoff does not snap back immediately.
+      clearScrollIntent()
+      panningUntil.current = Math.max(
+        Number.isFinite(panningUntil.current) ? panningUntil.current : 0,
+        Date.now() + 300,
+      )
+    }
     const onPointerCancel = (event: PointerEvent) => {
       // Native touch scrolling cancels its pointer, not its touch gesture.
       if (scrollContact.current === event.pointerId) cancelIntent()
@@ -1048,7 +1075,7 @@ export function useReadingPlace({
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('pointerup', onPointerEnd, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
-    window.addEventListener('touchcancel', cancelIntent, {passive: true})
+    window.addEventListener('touchcancel', onTouchCancel, {passive: true})
     document.addEventListener('scrollend', onScrollEnd)
     window.addEventListener('resize', onResize)
     const onPageHide = () => {
@@ -1157,7 +1184,7 @@ export function useReadingPlace({
       window.removeEventListener('pointerdown', onPointerDown, true)
       window.removeEventListener('pointerup', onPointerEnd, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
-      window.removeEventListener('touchcancel', cancelIntent)
+      window.removeEventListener('touchcancel', onTouchCancel)
       window.removeEventListener('blur', onPageHide)
       document.removeEventListener('scrollend', onScrollEnd)
       window.removeEventListener('resize', onResize)
@@ -1196,6 +1223,7 @@ export function useReadingPlace({
     abandonTarget(update: () => void) {
       clearScrollIntent()
       restoringEntry.current = false
+      staleAfterPan.current = false
       pendingTarget.current?.cancel()
       desired.current = undefined
       capturePaused.current = true
@@ -1210,6 +1238,7 @@ export function useReadingPlace({
     ): Promise<void> {
       pendingTarget.current?.cancel()
       restoringEntry.current = false
+      staleAfterPan.current = false
       panningUntil.current = 0
       clearScrollIntent()
       capturePaused.current = false
