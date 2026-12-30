@@ -485,7 +485,7 @@
         {
           "id": "GHSA-5mp5-f8vr-fwgg",
           "supplierId": 1255070,
-          "cwe": "C",
+          "cwe": "CWE-436",
           "url": "https://github.com/advisories/GHSA-5mp5-f8vr-fwgg",
           "package": "tar",
           "severity": "moderate",
@@ -533,7 +533,7 @@
         {
           "id": "GHSA-8282-h5g3-523j",
           "supplierId": 1255082,
-          "cwe": "C",
+          "cwe": "CWE-436",
           "url": "https://github.com/advisories/GHSA-8282-h5g3-523j",
           "package": "tar",
           "severity": "moderate",
@@ -545,7 +545,7 @@
         {
           "id": "GHSA-844h-fxvq-x544",
           "supplierId": 1255083,
-          "cwe": "C",
+          "cwe": "CWE-436",
           "url": "https://github.com/advisories/GHSA-844h-fxvq-x544",
           "package": "tar",
           "severity": "moderate",
@@ -556,7 +556,7 @@
         },
         {
           "id": "GHSA-9239-v992-p74f",
-          "supplierId": 1251643,
+          "supplierId": 1253684,
           "cwe": "CWE-770",
           "url": "https://github.com/advisories/GHSA-9239-v992-p74f",
           "package": "tar",
@@ -701,7 +701,7 @@
         {
           "id": "GHSA-p4w4-63wp-74wq",
           "supplierId": 1255085,
-          "cwe": "C",
+          "cwe": "CWE-436",
           "url": "https://github.com/advisories/GHSA-p4w4-63wp-74wq",
           "package": "tar",
           "severity": "moderate",
@@ -737,7 +737,7 @@
         {
           "id": "GHSA-qm2x-gh7j-rqqf",
           "supplierId": 1255071,
-          "cwe": "C",
+          "cwe": "CWE-436",
           "url": "https://github.com/advisories/GHSA-qm2x-gh7j-rqqf",
           "package": "tar",
           "severity": "moderate",
