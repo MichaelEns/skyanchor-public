@@ -217,7 +217,7 @@ overrides:
   '@xmldom/xmldom@^0.8': 0.8.15
   baseline-browser-mapping@^2: 2.11.0
   svgo@^4: 4.1.0
-  node-forge@^1: 1.4.4
+  node-forge@^1: 1.4.5
   ua-parser-js@^0.7: 0.7.42
   ua-parser-js@^1: 1.0.42
   source-map-js@^1: 1.2.2
@@ -8270,8 +8270,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.4.5:
+    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -11979,7 +11979,7 @@ snapshots:
       glob: 13.0.7
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.4
+      node-forge: 1.4.5
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.4
@@ -12014,7 +12014,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.4.5
 
   '@expo/config-plugins@10.0.3(supports-color@10.2.2)':
     dependencies:
@@ -18685,7 +18685,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.4.5: {}
 
   node-int64@0.4.0: {}
 
