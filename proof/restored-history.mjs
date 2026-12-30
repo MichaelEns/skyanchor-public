@@ -136,16 +136,14 @@ export async function verifyRestoredHistory({
       const [source, destination] = pages
       await source.bringToFront()
       await signIn(source)
-      for (let attempt = 0; attempt < 8; attempt++) {
+      for (let attempt = 0; attempt < 16; attempt++) {
         if (
           (await measure(source)).rows.some(key =>
             key.startsWith(history[31].post.uri + '|'),
           )
         )
           break
-        await source.evaluate(() =>
-          scrollTo(0, document.documentElement.scrollHeight),
-        )
+        await source.evaluate(() => scrollBy(0, 1500))
         await source.waitForTimeout(300)
       }
       await expect
