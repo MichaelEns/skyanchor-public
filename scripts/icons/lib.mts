@@ -861,6 +861,16 @@ export async function applyNanoFonts({check, repoRoot}) {
   }
 
   const scratch = await fs.mkdtemp(path.join(repoRoot, 'node_modules/.cache-icon-fonts-'))
+  const originalReaddir = fs.readdir
+  const sortNtfs = (a, b) => {
+    const left = (typeof a === 'string' ? a : a.name).toUpperCase()
+    const right = (typeof b === 'string' ? b : b.name).toUpperCase()
+    return left < right ? -1 : left > right ? 1 : 0
+  }
+  fs.readdir = async (...args) => {
+    const entries = await originalReaddir(...args)
+    return Array.isArray(entries) ? [...entries].sort(sortNtfs) : entries
+  }
   try {
     const results = await buildAllFonts(
       iconSets.map(set => ({...set, outputDir: scratch})),
@@ -889,6 +899,7 @@ export async function applyNanoFonts({check, repoRoot}) {
     }
     return differences
   } finally {
+    fs.readdir = originalReaddir
     await fs.rm(scratch, {recursive: true, force: true})
   }
 }

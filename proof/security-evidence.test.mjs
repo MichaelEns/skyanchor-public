@@ -149,7 +149,7 @@ test('Expo certificate consumer round-trips generated keys, X.509 and CSR with t
   assert.equal(csr.subject.getField('CN').value, 'fixture.example.test')
 })
 
-test('Only the Expo export child receives bounded 4 GiB heap and one Metro worker without dropping source evidence', () => {
+test('Only the Expo export child receives bounded 4 GiB heap and bounded Metro workers without dropping source evidence', () => {
   const source = fs.readFileSync(
     path.join('scripts', 'skyanchor', 'build-web.mjs'),
     'utf8',
@@ -191,8 +191,15 @@ test('Only the Expo export child receives bounded 4 GiB heap and one Metro worke
     'web',
     '--dump-sourcemap',
     '--max-workers',
-    '1',
   ])
+  const workersIndex = args.elements.findIndex(
+    element => ts.isStringLiteral(element) && element.text === '--max-workers',
+  )
+  assert.equal(args.elements[workersIndex + 1]?.getText(tree), 'metroWorkers')
+  assert.match(
+    source,
+    /const metroWorkers = String\(\s*Number\(process\.env\.SKYANCHOR_METRO_WORKERS\) \|\|\s*Math\.max\(2, Math\.min\(4, os\.availableParallelism\(\)\)\),\s*\)/,
+  )
   assert.match(
     args.elements.at(-1).getText(tree),
     /process\.argv\.includes\('--clear'\)/,
@@ -552,6 +559,19 @@ test('Real npm CMD shims launch active pnpm despite stale bootstrap metadata in 
   }
 })
 
+function copyDereferenced(source, destination) {
+  const stats = fs.statSync(source)
+  if (stats.isDirectory()) {
+    fs.mkdirSync(destination, {recursive: true})
+    for (const entry of fs.readdirSync(source)) {
+      copyDereferenced(path.join(source, entry), path.join(destination, entry))
+    }
+    return
+  }
+  fs.mkdirSync(path.dirname(destination), {recursive: true})
+  fs.copyFileSync(source, destination)
+}
+
 test('Dereferenced fixture copies isolate linked bin directories and linked entries before writes', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skyanchor-linked-cli-'))
   try {
@@ -573,7 +593,7 @@ test('Dereferenced fixture copies isolate linked bin directories and linked entr
       fs.renameSync(original, path.join(source, 'bin', 'actual.mjs'))
       fs.symlinkSync(path.join(source, 'bin', 'actual.mjs'), original, 'file')
     }
-    fs.cpSync(linked, copy, {recursive: true, dereference: true})
+    copyDereferenced(linked, copy)
     const entry = path.join(copy, 'bin', 'pnpm.mjs')
     const relative = path.relative(
       fs.realpathSync(copy),
