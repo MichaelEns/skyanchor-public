@@ -319,7 +319,7 @@ export async function verifyYouTube({
       await expect(play).toHaveCount(0)
       assert.equal(requests.length, 3, 'Hidden source remains an external card')
       const otherRow = page.locator('[data-skyanchor-key]').nth(1)
-      await otherRow.scrollIntoViewIfNeeded()
+      await otherRow.evaluate(el => el.scrollIntoView({block: 'center'}))
       assert.equal(otherRequests.length, 0)
       await otherRow
         .getByRole('button', {name: 'Play Video', exact: true})
