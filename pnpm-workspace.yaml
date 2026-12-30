@@ -38,6 +38,8 @@ overrides:
   'baseline-browser-mapping@^2': '2.11.0'
   'svgo@^4': '4.1.0'
   'node-forge@^1': '1.4.4'
+  'ua-parser-js@^0.7': '0.7.42'
+  'ua-parser-js@^1': '1.0.42'
   'source-map-js@^1': '1.2.2'
   'glob@^13': '13.0.7'
   'semver@^6': '6.3.2'
