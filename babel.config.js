@@ -70,7 +70,7 @@ const isNodeModules = filename =>
   typeof filename === 'string' && /[/\\]node_modules[/\\]/.test(filename)
 
 const isWorkletsNodeModule = filename =>
-  /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller)[/\\]/.test(
+  /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller|react-native-drawer-layout|react-native-screens|sonner-native|@expo[/\\]ui)[/\\]/.test(
     filename,
   )
 
