@@ -1596,30 +1596,6 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        report,
-      }),
-    )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-        followingFeed: true,
-      }),
-    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1682,6 +1658,15 @@ async function runBrowserProof() {
         origin,
         report,
         labeler: api.moderation.did,
+      }),
+    )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
       }),
     )
     await timeStep('verifySettlement', () =>
@@ -1758,6 +1743,21 @@ async function runBrowserProof() {
         signIn,
         worker,
         report,
+      }),
+    )
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+        followingFeed: true,
       }),
     )
     assert.deepEqual(errors, [])
