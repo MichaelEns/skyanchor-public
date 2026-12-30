@@ -144,12 +144,10 @@ for (const command of commands) {
 wave1Tasks.push(...deferredTasks)
 
 /*
- * Wave 1: run the web export concurrently with two balanced verification lanes
- * so Miniflare tests never contend with Jest on 4-vCPU CI.
+ * Wave 1: run the web export concurrently with a single verification lane so
+ * Metro gets full CPU headroom while all non-export checks finish ahead of it.
  */
-const metroWorkers = String(
-  Math.max(2, Math.min(3, os.availableParallelism() - 1)),
-)
+const metroWorkers = String(Math.max(2, Math.min(4, os.availableParallelism())))
 await Promise.all([
   buildWeb
     ? runCommand(buildWeb, {
@@ -157,7 +155,7 @@ await Promise.all([
         SKYANCHOR_METRO_WORKERS: metroWorkers,
       })
     : Promise.resolve(),
-  runPool(wave1Tasks, 2),
+  runPool(wave1Tasks, 1),
 ])
 
 /*

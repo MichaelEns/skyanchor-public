@@ -17,132 +17,75 @@ export async function verifyForegroundReading({
   report,
   entries,
 }) {
-  for (const [index, browser] of [desktopBrowser, phoneBrowser].entries()) {
-    const did = 'did:plc:' + (index ? 'foregb' : 'forega').repeat(4)
-    const context = await browser.newContext({
-      viewport: index ? {width: 390, height: 844} : {width: 1280, height: 900},
-      ...(index
-        ? {
-            isMobile: true,
-            hasTouch: true,
-            userAgent: devices['iPhone 13'].userAgent,
-          }
-        : {}),
-      ignoreHTTPSErrors: true,
-      serviceWorkers: 'block',
-    })
-    try {
-      const controls = await mockUpstream(context, did)
-      controls.setTimeline([...entries])
-      const page = await context.newPage()
-      const errors = []
-      const puts = []
-      page.on('pageerror', error => errors.push(error.message))
-      page.on('request', request => {
-        if (
-          new URL(request.url()).pathname === '/api/skyanchor/place' &&
-          request.method() === 'PUT'
-        )
-          puts.push(Date.now())
-      })
-      await signIn(page, 'reader.test')
-      const cloud = () =>
-        worker.db
-          .prepare("SELECT * FROM places WHERE did = ? AND feed = 'following'")
-          .bind(did)
-          .first()
-      assert.equal(await cloud(), null)
-      await scrollReading(page, 1800)
-      await readingAction(page, 'Connect private sync')
-      await readingAction(page, 'Save my place')
-      await expect
-        .poll(async () => (await cloud())?.revision ?? 0)
-        .toBeGreaterThan(0)
-      await closeReadingPanel(page)
-      await page.waitForTimeout(1000)
-      const geometry = () =>
-        page.evaluate(did => {
-          const bottom =
-            document
-              .querySelector('[data-testid="mobileHomeHeader"]')
-              ?.getBoundingClientRect().bottom ?? 0
-          const row = [
-            ...document.querySelectorAll('[data-skyanchor-key]'),
-          ].find(node => node.getBoundingClientRect().bottom > bottom + 1)
-          return {
-            key: row?.dataset.skyanchorKey,
-            offset: row?.getBoundingClientRect().top - bottom,
-            y: scrollY,
-            local: JSON.parse(
-              localStorage.getItem('skyanchor:following:v1:' + did),
-            )?.place,
-          }
-        }, did)
-      const before = await geometry()
-      const shared = await cloud()
-      const writes = puts.length
-      await page.evaluate(() => {
-        dispatchEvent(new Event('blur'))
-        Object.defineProperty(document, 'visibilityState', {
-          configurable: true,
-          get: () => 'hidden',
-        })
-        document.dispatchEvent(new Event('visibilitychange'))
-        scrollBy(0, 61)
-        dispatchEvent(new Event('scroll'))
-      })
-      await page.waitForTimeout(300)
-      const hidden = await geometry()
-      assert.equal(hidden.y - before.y, 61)
-      await page.evaluate(() => {
-        delete document.visibilityState
-        document.dispatchEvent(new Event('visibilitychange'))
-        dispatchEvent(new Event('pageshow'))
-        dispatchEvent(new Event('focus'))
-      })
-      await expect
-        .poll(async () => {
-          const current = await geometry()
-          return (
-            current.key === before.key &&
-            Math.abs(current.offset - before.offset) <= 2
-          )
-        })
-        .toBe(true)
-      await readingPanel(page)
-      await expect(page.getByTestId('skyanchor-sharing-paused')).toHaveCount(0)
-      await expect(page.getByTestId('skyanchor-source-state')).toContainText(
-        'Current local place confirmed shared',
-      )
-      assert.deepEqual(await cloud(), shared)
-      assert.equal(
-        puts.length,
-        writes,
-        'Hidden/foreground layout is not reading intent',
-      )
-      await closeReadingPanel(page)
-      await scrollReading(page, 83)
-      await expect
-        .poll(
-          async () => {
-            const row = await cloud()
-            return (
-              row.revision > shared.revision &&
-              row.state === JSON.stringify((await geometry()).local)
-            )
-          },
-          {timeout: 10000},
-        )
-        .toBe(true)
-      const after = await cloud()
-      assert.equal(after.device, shared.device)
-      const otherContext = await browser.newContext({
-        viewport: {width: 1280, height: 900},
+  await Promise.all(
+    [desktopBrowser, phoneBrowser].map(async (browser, index) => {
+      const did = 'did:plc:' + (index ? 'foregb' : 'forega').repeat(4)
+      const context = await browser.newContext({
+        viewport: index
+          ? {width: 390, height: 844}
+          : {width: 1280, height: 900},
+        ...(index
+          ? {
+              isMobile: true,
+              hasTouch: true,
+              userAgent: devices['iPhone 13'].userAgent,
+            }
+          : {}),
         ignoreHTTPSErrors: true,
         serviceWorkers: 'block',
       })
-      let newer
       try {
+        const controls = await mockUpstream(context, did)
+        controls.setTimeline([...entries])
+        const page = await context.newPage()
+        const errors = []
+        const puts = []
+        page.on('pageerror', error => errors.push(error.message))
+        page.on('request', request => {
+          if (
+            new URL(request.url()).pathname === '/api/skyanchor/place' &&
+            request.method() === 'PUT'
+          )
+            puts.push(Date.now())
+        })
+        await signIn(page, 'reader.test')
+        const cloud = () =>
+          worker.db
+            .prepare(
+              "SELECT * FROM places WHERE did = ? AND feed = 'following'",
+            )
+            .bind(did)
+            .first()
+        assert.equal(await cloud(), null)
+        await scrollReading(page, 1800)
+        await readingAction(page, 'Connect private sync')
+        await readingAction(page, 'Save my place')
+        await expect
+          .poll(async () => (await cloud())?.revision ?? 0)
+          .toBeGreaterThan(0)
+        await closeReadingPanel(page)
+        await page.waitForTimeout(1000)
+        const geometry = () =>
+          page.evaluate(did => {
+            const bottom =
+              document
+                .querySelector('[data-testid="mobileHomeHeader"]')
+                ?.getBoundingClientRect().bottom ?? 0
+            const row = [
+              ...document.querySelectorAll('[data-skyanchor-key]'),
+            ].find(node => node.getBoundingClientRect().bottom > bottom + 1)
+            return {
+              key: row?.dataset.skyanchorKey,
+              offset: row?.getBoundingClientRect().top - bottom,
+              y: scrollY,
+              local: JSON.parse(
+                localStorage.getItem('skyanchor:following:v1:' + did),
+              )?.place,
+            }
+          }, did)
+        const before = await geometry()
+        const shared = await cloud()
+        const writes = puts.length
         await page.evaluate(() => {
           dispatchEvent(new Event('blur'))
           Object.defineProperty(document, 'visibilityState', {
@@ -150,58 +93,123 @@ export async function verifyForegroundReading({
             get: () => 'hidden',
           })
           document.dispatchEvent(new Event('visibilitychange'))
+          scrollBy(0, 61)
+          dispatchEvent(new Event('scroll'))
         })
-        const otherControls = await mockUpstream(otherContext, did)
-        otherControls.setTimeline([...entries])
-        const otherPage = await otherContext.newPage()
-        otherPage.on('pageerror', error => errors.push(error.message))
-        await signIn(otherPage, 'reader.test')
-        await scrollReading(otherPage, 2600)
-        await readingAction(otherPage, 'Connect private sync')
-        await readingAction(otherPage, 'Keep mine')
+        await page.waitForTimeout(300)
+        const hidden = await geometry()
+        assert.equal(hidden.y - before.y, 61)
+        await page.evaluate(() => {
+          delete document.visibilityState
+          document.dispatchEvent(new Event('visibilitychange'))
+          dispatchEvent(new Event('pageshow'))
+          dispatchEvent(new Event('focus'))
+        })
         await expect
-          .poll(async () => (await cloud()).revision)
-          .toBeGreaterThan(after.revision)
-        newer = await cloud()
-        assert.notEqual(newer.device, after.device)
-        await closeReadingPanel(otherPage)
+          .poll(async () => {
+            const current = await geometry()
+            return (
+              current.key === before.key &&
+              Math.abs(current.offset - before.offset) <= 2
+            )
+          })
+          .toBe(true)
+        await readingPanel(page)
+        await expect(page.getByTestId('skyanchor-sharing-paused')).toHaveCount(
+          0,
+        )
+        await expect(page.getByTestId('skyanchor-source-state')).toContainText(
+          'Current local place confirmed shared',
+        )
+        assert.deepEqual(await cloud(), shared)
+        assert.equal(
+          puts.length,
+          writes,
+          'Hidden/foreground layout is not reading intent',
+        )
+        await closeReadingPanel(page)
+        await scrollReading(page, 83)
+        await expect
+          .poll(
+            async () => {
+              const row = await cloud()
+              return (
+                row.revision > shared.revision &&
+                row.state === JSON.stringify((await geometry()).local)
+              )
+            },
+            {timeout: 10000},
+          )
+          .toBe(true)
+        const after = await cloud()
+        assert.equal(after.device, shared.device)
+        const otherContext = await browser.newContext({
+          viewport: {width: 1280, height: 900},
+          ignoreHTTPSErrors: true,
+          serviceWorkers: 'block',
+        })
+        let newer
+        try {
+          await page.evaluate(() => {
+            dispatchEvent(new Event('blur'))
+            Object.defineProperty(document, 'visibilityState', {
+              configurable: true,
+              get: () => 'hidden',
+            })
+            document.dispatchEvent(new Event('visibilitychange'))
+          })
+          const otherControls = await mockUpstream(otherContext, did)
+          otherControls.setTimeline([...entries])
+          const otherPage = await otherContext.newPage()
+          otherPage.on('pageerror', error => errors.push(error.message))
+          await signIn(otherPage, 'reader.test')
+          await scrollReading(otherPage, 2600)
+          await readingAction(otherPage, 'Connect private sync')
+          await readingAction(otherPage, 'Keep mine')
+          await expect
+            .poll(async () => (await cloud()).revision)
+            .toBeGreaterThan(after.revision)
+          newer = await cloud()
+          assert.notEqual(newer.device, after.device)
+          await closeReadingPanel(otherPage)
+        } finally {
+          await otherContext.close()
+        }
+        const writesBeforeReturn = puts.length
+        await page.bringToFront()
+        await page.evaluate(() => {
+          delete document.visibilityState
+          document.dispatchEvent(new Event('visibilitychange'))
+          dispatchEvent(new Event('pageshow'))
+          dispatchEvent(new Event('focus'))
+        })
+        await readingPanel(page)
+        await expect(page.getByTestId('skyanchor-sharing-paused')).toBeVisible()
+        await closeReadingPanel(page)
+        await scrollReading(page, 61)
+        await page.waitForTimeout(1400)
+        assert.deepEqual(await cloud(), newer)
+        assert.equal(puts.length, writesBeforeReturn)
+        assert.deepEqual(errors, [])
+        report.foregroundReading ??= []
+        report.foregroundReading.push({
+          engine: index ? 'phone WebKit' : 'Chromium',
+          before,
+          hidden,
+          restoredWithoutWriting: true,
+          sameSourceContinuesWithoutSaveOrKeepMine: true,
+          beforeRevision: shared.revision,
+          afterRevision: after.revision,
+          newerWriterRevision: newer.revision,
+          newerWriterProtectedAfterReturnAndReading: true,
+          noReceivingPut: true,
+          errors,
+        })
       } finally {
-        await otherContext.close()
+        await context.close()
       }
-      const writesBeforeReturn = puts.length
-      await page.bringToFront()
-      await page.evaluate(() => {
-        delete document.visibilityState
-        document.dispatchEvent(new Event('visibilitychange'))
-        dispatchEvent(new Event('pageshow'))
-        dispatchEvent(new Event('focus'))
-      })
-      await readingPanel(page)
-      await expect(page.getByTestId('skyanchor-sharing-paused')).toBeVisible()
-      await closeReadingPanel(page)
-      await scrollReading(page, 61)
-      await page.waitForTimeout(1400)
-      assert.deepEqual(await cloud(), newer)
-      assert.equal(puts.length, writesBeforeReturn)
-      assert.deepEqual(errors, [])
-      report.foregroundReading ??= []
-      report.foregroundReading.push({
-        engine: index ? 'phone WebKit' : 'Chromium',
-        before,
-        hidden,
-        restoredWithoutWriting: true,
-        sameSourceContinuesWithoutSaveOrKeepMine: true,
-        beforeRevision: shared.revision,
-        afterRevision: after.revision,
-        newerWriterRevision: newer.revision,
-        newerWriterProtectedAfterReturnAndReading: true,
-        noReceivingPut: true,
-        errors,
-      })
-    } finally {
-      await context.close()
-    }
-  }
+    }),
+  )
 }
 
 export async function verifyReadingBoundaries({
@@ -213,203 +221,211 @@ export async function verifyReadingBoundaries({
   report,
   entries,
 }) {
-  for (const [index, browser] of [desktopBrowser, phoneBrowser].entries()) {
-    const did = 'did:plc:' + (index ? 'boundb' : 'bounda').repeat(4)
-    const context = await browser.newContext({
-      viewport: index ? {width: 390, height: 844} : {width: 1280, height: 900},
-      ...(index
-        ? {
-            isMobile: true,
-            hasTouch: true,
-            userAgent: devices['iPhone 13'].userAgent,
-          }
-        : {}),
-      ignoreHTTPSErrors: true,
-      serviceWorkers: 'block',
-    })
-    try {
-      const controls = await mockUpstream(context, did)
-      controls.setTimeline([...entries])
-      const page = await context.newPage()
-      const errors = []
-      page.on('pageerror', error => errors.push(error.message))
-      await signIn(page, 'reader.test')
-      const local = () =>
-        page.evaluate(
-          did =>
-            JSON.parse(localStorage.getItem('skyanchor:following:v1:' + did))
-              ?.place,
-          did,
-        )
-      const jump = () =>
-        page.evaluate(
-          did => localStorage.getItem('skyanchor:jump-return:v1:' + did),
-          did,
-        )
-      const cloud = () =>
-        worker.db
-          .prepare("SELECT * FROM places WHERE did = ? AND feed = 'following'")
-          .bind(did)
-          .first()
-      const confirmed = async previous => {
-        await expect
-          .poll(
-            async () => {
-              const row = await cloud()
-              return (
-                row?.revision > previous &&
-                row.state === JSON.stringify(await local())
-              )
-            },
-            {timeout: 10000},
+  await Promise.all(
+    [desktopBrowser, phoneBrowser].map(async (browser, index) => {
+      const did = 'did:plc:' + (index ? 'boundb' : 'bounda').repeat(4)
+      const context = await browser.newContext({
+        viewport: index
+          ? {width: 390, height: 844}
+          : {width: 1280, height: 900},
+        ...(index
+          ? {
+              isMobile: true,
+              hasTouch: true,
+              userAgent: devices['iPhone 13'].userAgent,
+            }
+          : {}),
+        ignoreHTTPSErrors: true,
+        serviceWorkers: 'block',
+      })
+      try {
+        const controls = await mockUpstream(context, did)
+        controls.setTimeline([...entries])
+        const page = await context.newPage()
+        const errors = []
+        page.on('pageerror', error => errors.push(error.message))
+        await signIn(page, 'reader.test')
+        const local = () =>
+          page.evaluate(
+            did =>
+              JSON.parse(localStorage.getItem('skyanchor:following:v1:' + did))
+                ?.place,
+            did,
           )
-          .toBe(true)
-        return cloud()
-      }
-      assert.equal(await cloud(), null, 'Boundary proof owns a fresh account')
-      await scrollReading(page, 1800)
-      await readingAction(page, 'Connect private sync')
-      await readingAction(page, 'Save my place')
-      let shared = await confirmed(0)
-      await closeReadingPanel(page)
-      await page.waitForTimeout(300)
-      const sample = {engine: index ? 'phone WebKit' : 'Chromium'}
-      report.readingBoundaries ??= []
-      report.readingBoundaries.push(sample)
-      if (!process.argv.includes('--reading-top-only')) {
-        const beforeJump = await local()
-        await page.evaluate(() => scrollTo(0, 0))
-        await expect.poll(jump).not.toBeNull()
-        assert.deepEqual(JSON.parse(await jump()).snapshot.place, beforeJump)
-        const retained = await cloud()
-        assert.deepEqual(retained, shared, 'Browser-owned jump remains local')
-        await scrollReading(page, 193)
+        const jump = () =>
+          page.evaluate(
+            did => localStorage.getItem('skyanchor:jump-return:v1:' + did),
+            did,
+          )
+        const cloud = () =>
+          worker.db
+            .prepare(
+              "SELECT * FROM places WHERE did = ? AND feed = 'following'",
+            )
+            .bind(did)
+            .first()
+        const confirmed = async previous => {
+          await expect
+            .poll(
+              async () => {
+                const row = await cloud()
+                return (
+                  row?.revision > previous &&
+                  row.state === JSON.stringify(await local())
+                )
+              },
+              {timeout: 10000},
+            )
+            .toBe(true)
+          return cloud()
+        }
+        assert.equal(await cloud(), null, 'Boundary proof owns a fresh account')
+        await scrollReading(page, 1800)
+        await readingAction(page, 'Connect private sync')
+        await readingAction(page, 'Save my place')
+        let shared = await confirmed(0)
+        await closeReadingPanel(page)
+        await page.waitForTimeout(300)
+        const sample = {engine: index ? 'phone WebKit' : 'Chromium'}
+        report.readingBoundaries ??= []
+        report.readingBoundaries.push(sample)
+        if (!process.argv.includes('--reading-top-only')) {
+          const beforeJump = await local()
+          await page.evaluate(() => scrollTo(0, 0))
+          await expect.poll(jump).not.toBeNull()
+          assert.deepEqual(JSON.parse(await jump()).snapshot.place, beforeJump)
+          const retained = await cloud()
+          assert.deepEqual(retained, shared, 'Browser-owned jump remains local')
+          await scrollReading(page, 193)
+          shared = await confirmed(shared.revision)
+          const beforePost = await page.evaluate(() => {
+            const bottom =
+              document
+                .querySelector('[data-testid="mobileHomeHeader"]')
+                ?.getBoundingClientRect().bottom ?? 0
+            const row = [
+              ...document.querySelectorAll('[data-skyanchor-key]'),
+            ].find(node => node.getBoundingClientRect().bottom > bottom + 1)
+            return {
+              key: row.dataset.skyanchorKey,
+              offset: row.getBoundingClientRect().top - bottom,
+            }
+          })
+          const tapKey = await page
+            .locator('[data-skyanchor-key]')
+            .evaluateAll(nodes => {
+              const row = nodes.find(node => {
+                const rect = node.getBoundingClientRect()
+                return rect.top >= 160 && rect.bottom < innerHeight - 80
+              })
+              if (!row)
+                throw new Error('Back proof requires a fully visible post')
+              return row.dataset.skyanchorKey
+            })
+          const target = page
+            .locator(`[data-skyanchor-key="${tapKey}"]`)
+            .getByTestId('postText')
+            .first()
+          if (index) await target.tap()
+          else await target.click()
+          await expect(page).toHaveURL(/\/post\//)
+          await page.goBack()
+          await page.getByTestId('skyanchor-reading-button').waitFor()
+          await expect.poll(jump).toBeNull()
+          await expect(page.getByTestId('skyanchor-undo-jump')).toHaveCount(0)
+          await expect
+            .poll(async () => {
+              const place = await local()
+              sample.back = {before: beforePost, after: place}
+              return (
+                place.anchor === beforePost.key &&
+                Math.abs(place.offset - beforePost.offset) <= 2
+              )
+            })
+            .toBe(true)
+          assert.deepEqual(
+            await cloud(),
+            shared,
+            'Post/Back cannot share or create Undo',
+          )
+          sample.obsoleteJumpRemovedAfterReadingAndBack = true
+        }
+        await scrollReading(page, 1400)
         shared = await confirmed(shared.revision)
-        const beforePost = await page.evaluate(() => {
+        await page.waitForTimeout(300)
+        await page.evaluate(() => {
+          window.fixtureHoldTopScroll = true
+          window.fixtureTopScrollObserved = false
+          window.fixtureTopScrollBlock = event => {
+            if (window.fixtureHoldTopScroll) {
+              window.fixtureTopScrollObserved = true
+              event.stopImmediatePropagation()
+            }
+          }
+          addEventListener('scroll', window.fixtureTopScrollBlock, true)
+          const row = document.querySelector('[data-skyanchor-key]')
+          row.dispatchEvent(new Event('touchstart', {bubbles: true}))
+          row.dispatchEvent(new Event('touchmove', {bubbles: true}))
+          scrollTo(0, 0)
+          row.dispatchEvent(new Event('touchend', {bubbles: true}))
+        })
+        await page.waitForTimeout(500)
+        assert.equal(
+          await page.evaluate(() => window.fixtureTopScrollObserved),
+          true,
+        )
+        assert.equal(await page.evaluate(() => scrollY), 0)
+        await page.evaluate(() => {
+          window.fixtureHoldTopScroll = false
+          removeEventListener('scroll', window.fixtureTopScrollBlock, true)
+          dispatchEvent(new Event('scroll'))
+        })
+        const top = await confirmed(shared.revision)
+        assert.equal(top.device, shared.device)
+        const topGeometry = await page.evaluate(() => {
           const bottom =
             document
               .querySelector('[data-testid="mobileHomeHeader"]')
               ?.getBoundingClientRect().bottom ?? 0
-          const row = [
-            ...document.querySelectorAll('[data-skyanchor-key]'),
-          ].find(node => node.getBoundingClientRect().bottom > bottom + 1)
+          const nodes = [...document.querySelectorAll('[data-skyanchor-key]')]
+          const row = nodes.find(
+            node => node.getBoundingClientRect().bottom > bottom + 1,
+          )
           return {
-            key: row.dataset.skyanchorKey,
-            offset: row.getBoundingClientRect().top - bottom,
+            y: scrollY,
+            key: row?.dataset.skyanchorKey,
+            firstKey: nodes[0]?.dataset.skyanchorKey,
+            offset: row?.getBoundingClientRect().top - bottom,
           }
         })
-        const tapKey = await page
-          .locator('[data-skyanchor-key]')
-          .evaluateAll(nodes => {
-            const row = nodes.find(node => {
-              const rect = node.getBoundingClientRect()
-              return rect.top >= 160 && rect.bottom < innerHeight - 80
-            })
-            if (!row)
-              throw new Error('Back proof requires a fully visible post')
-            return row.dataset.skyanchorKey
-          })
-        const target = page
-          .locator(`[data-skyanchor-key="${tapKey}"]`)
-          .getByTestId('postText')
-          .first()
-        if (index) await target.tap()
-        else await target.click()
-        await expect(page).toHaveURL(/\/post\//)
-        await page.goBack()
-        await page.getByTestId('skyanchor-reading-button').waitFor()
-        await expect.poll(jump).toBeNull()
-        await expect(page.getByTestId('skyanchor-undo-jump')).toHaveCount(0)
-        await expect
-          .poll(async () => {
-            const place = await local()
-            sample.back = {before: beforePost, after: place}
-            return (
-              place.anchor === beforePost.key &&
-              Math.abs(place.offset - beforePost.offset) <= 2
-            )
-          })
-          .toBe(true)
-        assert.deepEqual(
-          await cloud(),
-          shared,
-          'Post/Back cannot share or create Undo',
+        assert.equal(topGeometry.y, 0)
+        assert.equal(topGeometry.key, topGeometry.firstKey)
+        assert.equal(JSON.parse(top.state).anchor, topGeometry.key)
+        assert.ok(
+          Math.abs(JSON.parse(top.state).offset - topGeometry.offset) <= 1,
         )
-        sample.obsoleteJumpRemovedAfterReadingAndBack = true
+        await readingPanel(page)
+        await expect(page.getByTestId('skyanchor-sharing-paused')).toHaveCount(
+          0,
+        )
+        await expect(page.getByTestId('skyanchor-source-state')).toContainText(
+          'Current local place confirmed shared',
+        )
+        assert.equal(await jump(), null)
+        assert.deepEqual(errors, [])
+        Object.assign(sample, {
+          latestWithDelayedScrollAutomaticallyShared: true,
+          beforeRevision: shared.revision,
+          afterRevision: top.revision,
+          noSaveOrKeepMineDuringReading: true,
+          topGeometry,
+          errors,
+        })
+      } finally {
+        await context.close()
       }
-      await scrollReading(page, 1400)
-      shared = await confirmed(shared.revision)
-      await page.waitForTimeout(300)
-      await page.evaluate(() => {
-        window.fixtureHoldTopScroll = true
-        window.fixtureTopScrollObserved = false
-        window.fixtureTopScrollBlock = event => {
-          if (window.fixtureHoldTopScroll) {
-            window.fixtureTopScrollObserved = true
-            event.stopImmediatePropagation()
-          }
-        }
-        addEventListener('scroll', window.fixtureTopScrollBlock, true)
-        const row = document.querySelector('[data-skyanchor-key]')
-        row.dispatchEvent(new Event('touchstart', {bubbles: true}))
-        row.dispatchEvent(new Event('touchmove', {bubbles: true}))
-        scrollTo(0, 0)
-        row.dispatchEvent(new Event('touchend', {bubbles: true}))
-      })
-      await page.waitForTimeout(500)
-      assert.equal(
-        await page.evaluate(() => window.fixtureTopScrollObserved),
-        true,
-      )
-      assert.equal(await page.evaluate(() => scrollY), 0)
-      await page.evaluate(() => {
-        window.fixtureHoldTopScroll = false
-        removeEventListener('scroll', window.fixtureTopScrollBlock, true)
-        dispatchEvent(new Event('scroll'))
-      })
-      const top = await confirmed(shared.revision)
-      assert.equal(top.device, shared.device)
-      const topGeometry = await page.evaluate(() => {
-        const bottom =
-          document
-            .querySelector('[data-testid="mobileHomeHeader"]')
-            ?.getBoundingClientRect().bottom ?? 0
-        const nodes = [...document.querySelectorAll('[data-skyanchor-key]')]
-        const row = nodes.find(
-          node => node.getBoundingClientRect().bottom > bottom + 1,
-        )
-        return {
-          y: scrollY,
-          key: row?.dataset.skyanchorKey,
-          firstKey: nodes[0]?.dataset.skyanchorKey,
-          offset: row?.getBoundingClientRect().top - bottom,
-        }
-      })
-      assert.equal(topGeometry.y, 0)
-      assert.equal(topGeometry.key, topGeometry.firstKey)
-      assert.equal(JSON.parse(top.state).anchor, topGeometry.key)
-      assert.ok(
-        Math.abs(JSON.parse(top.state).offset - topGeometry.offset) <= 1,
-      )
-      await readingPanel(page)
-      await expect(page.getByTestId('skyanchor-sharing-paused')).toHaveCount(0)
-      await expect(page.getByTestId('skyanchor-source-state')).toContainText(
-        'Current local place confirmed shared',
-      )
-      assert.equal(await jump(), null)
-      assert.deepEqual(errors, [])
-      Object.assign(sample, {
-        latestWithDelayedScrollAutomaticallyShared: true,
-        beforeRevision: shared.revision,
-        afterRevision: top.revision,
-        noSaveOrKeepMineDuringReading: true,
-        topGeometry,
-        errors,
-      })
-    } finally {
-      await context.close()
-    }
-  }
+    }),
+  )
 }
 
 export async function verifyNativeTouchReading({

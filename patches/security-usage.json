@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
   "lockSha256": "e2956efc512187edbf90156856e59700dec77e0669bd52c7dc7ed6caeb798aba",
-  "boundarySha256": "5ea3e147740175efffc0cb182de6c3a799ba31a2b3aa1854bbe3c6982b337f53",
+  "boundarySha256": "5a7a62eace9cf05fc28aa90be465c43ef5a319dee9d06b291ee0dda9f28b5185",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
