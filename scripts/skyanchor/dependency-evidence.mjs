@@ -85,7 +85,9 @@ export function advisoryIdentity(advisory) {
     severity: advisory.severity,
     title: advisory.title,
     vulnerable: advisory.vulnerable_versions,
-    patched: advisory.patched_versions,
+    ...(Object.hasOwn(advisory, 'patched_versions')
+      ? {patched: advisory.patched_versions}
+      : {}),
     versions: [
       ...new Set(advisory.findings.map(finding => finding.version)),
     ].sort(),
