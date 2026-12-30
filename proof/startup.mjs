@@ -81,37 +81,41 @@ export async function verifyStartup({
         ['foreground', 'aborted-refresh', 'fade-pause'].includes(scenario),
       )
     : scenarios
-  for (const scenario of Array.from(
-    {length: attribution ? 8 : 1},
-    () => selected,
-  ).flat()) {
-    if (
-      process.argv.includes('--startup-watchdog-only') &&
-      scenario !== 'boot-signal-delay'
-    )
-      continue
-    if (
-      process.argv.includes('--startup-foreground-only') &&
-      scenario !== 'foreground'
-    )
-      continue
-    if (
-      process.argv.includes('--startup-cached-adult-only') &&
-      scenario !== 'geo-cached-adult'
-    )
-      continue
-    if (
-      process.argv.includes('--startup-cached-geo-only') &&
-      scenario !== 'cached-geo'
-    )
-      continue
+  const queue = Array.from({length: attribution ? 8 : 1}, () => selected)
+    .flat()
+    .filter(scenario => {
+      if (
+        process.argv.includes('--startup-watchdog-only') &&
+        scenario !== 'boot-signal-delay'
+      )
+        return false
+      if (
+        process.argv.includes('--startup-foreground-only') &&
+        scenario !== 'foreground'
+      )
+        return false
+      if (
+        process.argv.includes('--startup-cached-adult-only') &&
+        scenario !== 'geo-cached-adult'
+      )
+        return false
+      if (
+        process.argv.includes('--startup-cached-geo-only') &&
+        scenario !== 'cached-geo'
+      )
+        return false
+      return true
+    })
+  const seedWithIndexedDB = queue.includes('geo-cached-adult')
+    ? await seedPage.context().storageState({indexedDB: true})
+    : null
+  const runScenario = async scenario => {
     console.log(
       `Startup fixture: ${phone ? 'WebKit phone' : 'Chromium'} ${scenario}`,
     )
-    const storageState =
-      scenario === 'geo-cached-adult'
-        ? await seedPage.context().storageState({indexedDB: true})
-        : structuredClone(seed)
+    const storageState = structuredClone(
+      scenario === 'geo-cached-adult' ? seedWithIndexedDB : seed,
+    )
     const entries = storageState.origins.find(
       entry => entry.origin === origin,
     ).localStorage
@@ -959,4 +963,14 @@ export async function verifyStartup({
       await context.close()
     }
   }
+  let cursor = 0
+  const concurrency = Math.min(2, queue.length)
+  await Promise.all(
+    Array.from({length: concurrency}, async () => {
+      while (cursor < queue.length) {
+        const scenario = queue[cursor++]
+        await runScenario(scenario)
+      }
+    }),
+  )
 }
