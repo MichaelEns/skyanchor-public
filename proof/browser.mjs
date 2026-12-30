@@ -1594,6 +1594,39 @@ async function runBrowserProof() {
         },
       }),
     )
+    await timeStep('verifyAuthContrast', async () =>
+      verifyAuthContrast({
+        desktopBrowser,
+        phoneBrowser,
+        origin,
+        mockUpstream,
+        seed: await page.evaluate(() =>
+          JSON.parse(localStorage.getItem('BSKY_STORAGE')),
+        ),
+        report,
+      }),
+    )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
+    await timeStep('verifyJumpUndo', () =>
+      verifyJumpUndo({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+        installViewportFixture,
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1642,15 +1675,6 @@ async function runBrowserProof() {
         worker,
         report,
         holdApi,
-      }),
-    )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        report,
       }),
     )
     await timeStep('verifyProfileLatest(profile)', () =>
@@ -1719,18 +1743,6 @@ async function runBrowserProof() {
         signIn,
         worker,
         report,
-      }),
-    )
-    await timeStep('verifyJumpUndo', () =>
-      verifyJumpUndo({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
-        installViewportFixture,
       }),
     )
     await timeStep('verifyProfileLatest(following)', () =>
@@ -2324,18 +2336,20 @@ async function runBrowserProof() {
   report.checks.push(
     'Fixed public AppView GET /xrpc/_health connectivity probe returns the version JSON used by checkIsOnline; all unknown upstream routes remain errors.',
   )
-  await timeStep('verifyAuthContrast', async () =>
-    verifyAuthContrast({
-      desktopBrowser,
-      phoneBrowser,
-      origin,
-      mockUpstream,
-      seed: await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('BSKY_STORAGE')),
-      ),
-      report,
-    }),
-  )
+  if (shard !== 'core') {
+    await timeStep('verifyAuthContrast', async () =>
+      verifyAuthContrast({
+        desktopBrowser,
+        phoneBrowser,
+        origin,
+        mockUpstream,
+        seed: await page.evaluate(() =>
+          JSON.parse(localStorage.getItem('BSKY_STORAGE')),
+        ),
+        report,
+      }),
+    )
+  }
   report.checks.push(
     'Actual production official Home signed in through PasswordSession in two independent browser contexts',
   )
