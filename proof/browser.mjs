@@ -533,9 +533,11 @@ function token(did, scope = 'com.atproto.access') {
   return value
 }
 const sessionTokens = new Map()
+const contextOwners = new WeakMap()
 const regionalPds = 'https://shimeji.us-east.host.bsky.network'
 async function mockUpstream(context, owner = didA) {
   const issuedAccess = []
+  contextOwners.set(context, {owner, issuedAccess})
   let failRefresh = false
   let timeline
   let threadReply = entries[22].post
@@ -1274,18 +1276,82 @@ async function runBrowserProof() {
     })
     await context.setOffline(offline)
   }
+  const cachedSignInTemplates = new Map()
   async function signIn(
     current,
     identifier = 'fixture@example.test',
     welcomeState,
   ) {
     const storageState = await current.context().storageState()
+    const originStorage = storageState.origins.find(
+      entry => entry.origin === origin,
+    )?.localStorage
+    const hasSession =
+      originStorage?.some(entry => entry.name === 'BSKY_STORAGE') ?? false
+    const contextInfo = contextOwners.get(current.context())
+    if (
+      !welcomeState &&
+      !hasSession &&
+      cachedSignInTemplates.has(identifier) &&
+      contextInfo
+    ) {
+      const cachedSignInTemplate = cachedSignInTemplates.get(identifier)
+      const loginDid =
+        identifier === 'other@example.test' ? didB : contextInfo.owner
+      const handle = loginDid === didB ? 'other.test' : 'reader.test'
+      const jwt = token(loginDid)
+      const refresh = token(loginDid, 'com.atproto.refresh')
+      const parsed = JSON.parse(cachedSignInTemplate.bskyStorage)
+      const baseAccount =
+        parsed.session?.accounts?.[0] ?? parsed.session?.currentAccount ?? {}
+      const account = {
+        ...baseAccount,
+        did: loginDid,
+        handle,
+        accessJwt: jwt,
+        refreshJwt: refresh,
+        pdsUrl: regionalPds,
+      }
+      const serviceOrigin = new URL(account.service || regionalPds).origin
+      worker.register(jwt, loginDid, serviceOrigin)
+      contextInfo.issuedAccess.push(jwt)
+      sessionTokens.set(jwt, loginDid)
+      sessionTokens.set(refresh, loginDid)
+      parsed.session = {
+        accounts: [account],
+        currentAccount: account,
+      }
+      await current.addInitScript(
+        ({bskyStorage, welcomeModalShown}) => {
+          if (
+            !sessionStorage.getItem('__skyanchor_fixture_seeded') &&
+            !localStorage.getItem('BSKY_STORAGE')
+          ) {
+            sessionStorage.setItem('__skyanchor_fixture_seeded', '1')
+            localStorage.setItem('BSKY_STORAGE', bskyStorage)
+            if (welcomeModalShown != null) {
+              localStorage.setItem('welcomeModalShown', welcomeModalShown)
+            }
+          }
+        },
+        {
+          bskyStorage: JSON.stringify(parsed),
+          welcomeModalShown: cachedSignInTemplate.welcomeModalShown,
+        },
+      )
+      await current.goto(origin + '/')
+      await current.getByTestId('HomeScreen').waitFor({timeout: 30_000})
+      await current
+        .locator('[data-skyanchor-key]')
+        .first()
+        .waitFor({timeout: 30_000})
+      await current.waitForTimeout(500)
+      return
+    }
     const welcomeShown =
-      storageState.origins
-        .find(entry => entry.origin === origin)
-        ?.localStorage.some(
-          entry => entry.name === 'welcomeModalShown' && entry.value === 'true',
-        ) ?? false
+      originStorage?.some(
+        entry => entry.name === 'welcomeModalShown' && entry.value === 'true',
+      ) ?? false
     if (welcomeState === 'shown') assert.equal(welcomeShown, true)
     if (welcomeState === 'transition' || welcomeState === 'auth-entry') {
       const time = new Date()
@@ -1415,6 +1481,15 @@ async function runBrowserProof() {
       .first()
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
+    if (!welcomeState && !cachedSignInTemplates.has(identifier)) {
+      const captured = await current.evaluate(() => ({
+        bskyStorage: localStorage.getItem('BSKY_STORAGE'),
+        welcomeModalShown: localStorage.getItem('welcomeModalShown'),
+      }))
+      if (captured.bskyStorage) {
+        cachedSignInTemplates.set(identifier, captured)
+      }
+    }
   }
   const timeStep = async (label, fn) => {
     const started = Date.now()
@@ -1485,29 +1560,6 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        report,
-      }),
-    )
-    await timeStep('verifyProfileLatest(profile)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-      }),
-    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1556,6 +1608,29 @@ async function runBrowserProof() {
         worker,
         report,
         holdApi,
+      }),
+    )
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        origin,
+        report,
+      }),
+    )
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
       }),
     )
     assert.deepEqual(errors, [])
