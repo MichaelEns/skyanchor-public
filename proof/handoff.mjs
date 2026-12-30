@@ -1375,18 +1375,43 @@ export async function verifyReverseHandoff({
     return page
   }
   async function confirmed(page, previous = 0) {
-    await expect
-      .poll(
-        async () => {
-          const row = await cloud()
-          return (
-            row?.revision > previous &&
-            row.state === JSON.stringify(await local(page))
-          )
-        },
-        {timeout: 20000},
+    try {
+      await expect
+        .poll(
+          async () => {
+            const row = await cloud()
+            return (
+              row?.revision > previous &&
+              row.state === JSON.stringify(await local(page))
+            )
+          },
+          {timeout: 20000},
+        )
+        .toBe(true)
+    } catch (error) {
+      const [row, localPlace, status, scrollY] = await Promise.all([
+        cloud().catch(e => ({error: String(e)})),
+        local(page).catch(e => ({error: String(e)})),
+        page
+          .getByTestId('skyanchor-connection-status')
+          .textContent()
+          .catch(() => null),
+        page.evaluate(() => window.scrollY).catch(() => null),
+      ])
+      console.error(
+        'verifyReverseHandoff confirmed() failed:',
+        JSON.stringify({
+          previous,
+          row,
+          localPlace,
+          status,
+          scrollY,
+          putsCount: puts.length,
+          errors,
+        }),
       )
-      .toBe(true)
+      throw error
+    }
     const row = await cloud()
     assert.ok(row.updated > 0)
     assert.equal(
