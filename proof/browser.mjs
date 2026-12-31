@@ -1637,15 +1637,16 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyJumpUndo', () =>
-      verifyJumpUndo({
+    await timeStep('verifyRestoredHistory', () =>
+      verifyRestoredHistory({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
+        origin,
         worker,
         report,
-        entries,
+        post,
         installViewportFixture,
       }),
     )
@@ -1714,12 +1715,13 @@ async function runBrowserProof() {
         holdApi,
       }),
     )
-    await timeStep('verifyPhoneSearch', () =>
-      verifyPhoneSearch({
+    await timeStep('verifyLocalSaving', () =>
+      verifyLocalSaving({
+        desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
-        origin,
+        worker,
         report,
       }),
     )
@@ -1782,13 +1784,12 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyLocalSaving', () =>
-      verifyLocalSaving({
-        desktopBrowser,
+    await timeStep('verifyPhoneSearch', () =>
+      verifyPhoneSearch({
         phoneBrowser,
         mockUpstream,
         signIn,
-        worker,
+        origin,
         report,
       }),
     )
@@ -1847,16 +1848,15 @@ async function runBrowserProof() {
         entries,
       }),
     )
-    await timeStep('verifyRestoredHistory', () =>
-      verifyRestoredHistory({
+    await timeStep('verifyJumpUndo', () =>
+      verifyJumpUndo({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
-        origin,
         worker,
         report,
-        post,
+        entries,
         installViewportFixture,
       }),
     )
