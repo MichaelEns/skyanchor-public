@@ -1138,7 +1138,7 @@ export async function verifyScrollInput({
      * those ends to exercise the bounded fallback of a continuous inertial run.
      */
     const clockStart = await phone.evaluate(() => Date.now())
-    await phone.clock.pauseAt(clockStart + 100)
+    await phone.clock.pauseAt(clockStart + 5000)
     let clockTick
     let stableClockSamples = 0
     await expect
