@@ -123,6 +123,7 @@ const chainedMiniflareNames = new Set([
   'skyanchor:worker:bench',
   'skyanchor:test',
   'skyanchor:zod:compat',
+  'skyanchor:zod:patch:typecheck',
 ])
 const buildWeb = byName('build-web')
 
@@ -131,6 +132,7 @@ const miniflareChain = [
   'skyanchor:worker:bench',
   'skyanchor:test',
   'skyanchor:zod:compat',
+  'skyanchor:zod:patch:typecheck',
 ]
   .map(byName)
   .filter(Boolean)
@@ -149,7 +151,6 @@ const fastWave1Names = [
   'skyanchor:format:check',
   'skyanchor:asset:notices',
   'typecheck:worker',
-  'skyanchor:zod:patch:typecheck',
   'skyanchor:publication',
   'lint',
 ]
@@ -306,6 +307,12 @@ const installWebkit =
         }
       })()
     : Promise.resolve()
+let firstWave1Error = null
+const recordWave1Failure = error => {
+  if (!firstWave1Error) firstWave1Error = error
+  wave1Abort.abort()
+  throw error
+}
 const wave1Branches = [
   buildWeb
     ? runCommand(
@@ -315,15 +322,13 @@ const wave1Branches = [
           SKYANCHOR_METRO_WORKERS: metroWorkers,
         },
         {signal: wave1Abort.signal},
-      ).catch(error => {
-        wave1Abort.abort()
-        throw error
-      })
+      ).catch(recordWave1Failure)
     : Promise.resolve(),
-  runPool(wave1Tasks, 2, wave1Abort),
-  installWebkit,
+  runPool(wave1Tasks, 2, wave1Abort).catch(recordWave1Failure),
+  installWebkit.catch(recordWave1Failure),
 ]
 const wave1Settled = await Promise.allSettled(wave1Branches)
+if (firstWave1Error) throw firstWave1Error
 const wave1Failure = wave1Settled.find(entry => entry.status === 'rejected')
 if (wave1Failure) throw wave1Failure.reason
 
