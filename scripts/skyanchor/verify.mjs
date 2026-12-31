@@ -115,9 +115,10 @@ const byName = name => commands.find(command => command[0] === name)
 const wave2Names = new Set([
   'check-web-browser-support',
   'skyanchor:worker:dry-run',
+  'skyanchor:security',
   'skyanchor:e2e',
 ])
-const wave3Names = new Set(['skyanchor:security'])
+const wave3Names = new Set()
 const chainedMiniflareNames = new Set([
   'skyanchor:worker:build',
   'skyanchor:worker:bench',
@@ -333,8 +334,9 @@ const wave1Failure = wave1Settled.find(entry => entry.status === 'rejected')
 if (wave1Failure) throw wave1Failure.reason
 
 /*
- * Wave 2: post-export checks and sharded browser E2E run concurrently,
- * aborting siblings immediately on first failure.
+ * Wave 2: post-export checks, security gate, and sharded browser E2E run
+ * concurrently, aborting siblings immediately on first failure so security or
+ * boundary regressions fail fast in ~4s instead of waiting for E2E.
  */
 const wave2Abort = new AbortController()
 const wave2Tasks = commands
@@ -343,7 +345,7 @@ const wave2Tasks = commands
     command => () =>
       runCommand(command, undefined, {signal: wave2Abort.signal}),
   )
-await runPool(wave2Tasks, 3, wave2Abort)
+await runPool(wave2Tasks, 4, wave2Abort)
 
 /*
  * Wave 3: final security gate after all build and E2E artifacts are sealed.

@@ -16,14 +16,24 @@ export function spawnPnpmAsync(invocation, args, options = {}) {
       resolve({status: 1, signal: 'SIGTERM'})
       return
     }
+    const useProcessGroup = process.platform !== 'win32'
     const child = spawn(invocation.command, [...invocation.args, ...args], {
       ...spawnOptions,
+      ...(useProcessGroup ? {detached: true} : {}),
       shell: false,
     })
     const onAbort = () => {
       try {
-        child.kill('SIGTERM')
-      } catch {}
+        if (useProcessGroup && child.pid) {
+          process.kill(-child.pid, 'SIGTERM')
+        } else {
+          child.kill('SIGTERM')
+        }
+      } catch {
+        try {
+          child.kill('SIGTERM')
+        } catch {}
+      }
     }
     signal?.addEventListener('abort', onAbort, {once: true})
     child.on('error', error => {
