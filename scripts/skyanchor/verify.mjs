@@ -58,13 +58,22 @@ function writeReport() {
   )
 }
 
-async function runCommand(command, extraEnv) {
+const lowPriorityPnpm =
+  process.platform === 'linux'
+    ? {command: 'nice', args: ['-n', '10', pnpm.command, ...pnpm.args]}
+    : pnpm
+
+async function runCommand(command, extraEnv, {lowPriority = false} = {}) {
   const started = Date.now()
   console.log(`[verify] start: ${command[0]}`)
-  const result = await spawnPnpmAsync(pnpm, command, {
-    stdio: 'inherit',
-    ...(extraEnv ? {env: {...process.env, ...extraEnv}} : {}),
-  })
+  const result = await spawnPnpmAsync(
+    lowPriority ? lowPriorityPnpm : pnpm,
+    command,
+    {
+      stdio: 'inherit',
+      ...(extraEnv ? {env: {...process.env, ...extraEnv}} : {}),
+    },
+  )
   const elapsed = ((Date.now() - started) / 1000).toFixed(1)
   console.log(`[verify] done (${result.status}) in ${elapsed}s: ${command[0]}`)
   results[commandIndex.get(command)] = {command, exit: result.status}
@@ -128,15 +137,16 @@ const testCmd = byName('test')
 const typecheckCmd = byName('typecheck')
 const lintCmd = byName('lint')
 const publicationCmd = byName('skyanchor:publication')
-if (testCmd) wave1Tasks.push(() => runCommand(testCmd))
-if (typecheckCmd) wave1Tasks.push(() => runCommand(typecheckCmd))
-if (lintCmd) wave1Tasks.push(() => runCommand(lintCmd))
+const runWave1 = command => runCommand(command, undefined, {lowPriority: true})
+if (testCmd) wave1Tasks.push(() => runWave1(testCmd))
+if (typecheckCmd) wave1Tasks.push(() => runWave1(typecheckCmd))
+if (lintCmd) wave1Tasks.push(() => runWave1(lintCmd))
 if (miniflareChain.length) {
   wave1Tasks.push(async () => {
-    for (const step of miniflareChain) await runCommand(step)
+    for (const step of miniflareChain) await runWave1(step)
   })
 }
-if (publicationCmd) wave1Tasks.push(() => runCommand(publicationCmd))
+if (publicationCmd) wave1Tasks.push(() => runWave1(publicationCmd))
 
 const scheduledWave1Names = new Set([
   'build-web',
@@ -154,7 +164,7 @@ for (const command of commands) {
     chainedMiniflareNames.has(name)
   )
     continue
-  wave1Tasks.push(() => runCommand(command))
+  wave1Tasks.push(() => runWave1(command))
 }
 
 function runShellAsync(command, args) {
@@ -188,9 +198,18 @@ async function installWebkitDeps() {
         : null
     const packages = match?.[1]?.trim().split(/\s+/).filter(Boolean) ?? []
     if (packages.length > 0) {
-      const update = await runShellAsync('sudo', ['apt-get', 'update'])
+      const update = await runShellAsync('sudo', [
+        'nice',
+        '-n',
+        '10',
+        'apt-get',
+        'update',
+      ])
       if (update.status === 0) {
         const install = await runShellAsync('sudo', [
+          'nice',
+          '-n',
+          '10',
           'apt-get',
           'install',
           '-y',
@@ -206,7 +225,7 @@ async function installWebkitDeps() {
     }
   }
   return spawnPnpmAsync(
-    pnpm,
+    lowPriorityPnpm,
     ['exec', 'playwright', 'install-deps', 'webkit'],
     {
       stdio: 'inherit',
@@ -226,9 +245,13 @@ const installWebkit =
         const started = Date.now()
         console.log('[verify] start: playwright install webkit + deps')
         const [browserResult, depsResult] = await Promise.all([
-          spawnPnpmAsync(pnpm, ['exec', 'playwright', 'install', 'webkit'], {
-            stdio: 'inherit',
-          }),
+          spawnPnpmAsync(
+            lowPriorityPnpm,
+            ['exec', 'playwright', 'install', 'webkit'],
+            {
+              stdio: 'inherit',
+            },
+          ),
           installWebkitDeps(),
         ])
         const elapsed = ((Date.now() - started) / 1000).toFixed(1)
