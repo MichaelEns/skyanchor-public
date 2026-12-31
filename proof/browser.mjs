@@ -1374,7 +1374,9 @@ async function runBrowserProof() {
         refreshJwt: refresh,
         pdsUrl: regionalPds,
       }
-      const serviceOrigin = new URL(account.service || regionalPds).origin
+      const serviceOrigin = new URL(
+        account.pdsUrl || account.service || regionalPds,
+      ).origin
       worker.register(jwt, loginDid, serviceOrigin)
       contextInfo.issuedAccess.push(jwt)
       sessionTokens.set(jwt, loginDid)
