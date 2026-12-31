@@ -1414,7 +1414,13 @@ async function runBrowserProof() {
         .locator('[data-skyanchor-key]')
         .first()
         .waitFor({timeout: 30_000})
-      await current.waitForTimeout(500)
+      await current.evaluate(
+        () =>
+          new Promise(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      )
+      await current.waitForTimeout(100)
       return
     }
     const welcomeShown =

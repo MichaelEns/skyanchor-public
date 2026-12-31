@@ -86,6 +86,8 @@ const stripSentryDebug = ({types}) => ({
   },
 })
 
+const fs = require('node:fs')
+
 const isNodeModules = filename =>
   typeof filename === 'string' && /[/\\]node_modules[/\\]/.test(filename)
 
@@ -100,6 +102,71 @@ const isStaticIcon = filename =>
   typeof filename === 'string' &&
   /[/\\]src[/\\]components[/\\]icons[/\\]/.test(filename) &&
   !/[/\\]nano(?:\.test)?\.tsx$/.test(filename)
+
+const isSkippableAppFile = filename =>
+  isNodeModules(filename) ||
+  isCompiledLocale(filename) ||
+  isGeneratedLexicon(filename) ||
+  isStaticIcon(filename)
+
+const workletSourceRe =
+  /worklet|reanimated|Gesture\.|runOn|scheduleOn|Animated|SharedValue|withTiming|withSpring|withDecay|withDelay|withRepeat|withSequence|makeShareable|LayoutAnimation/
+
+const reactSourceRe =
+  /from\s+['"]react['"]|\bReact\.|\buse[A-Z]\w*\s*\(|createElement|forwardRef/
+
+let lastSourceFilename = ''
+let lastSourceText = null
+
+/**
+ * Return source text or null when the filename cannot be read directly
+ * (for example virtual modules in tests). Callers fail open when null is
+ * returned. Caches the most recent filename because Babel evaluates all
+ * override predicates consecutively for the same file.
+ */
+function readSource(filename) {
+  if (typeof filename !== 'string') return null
+  if (filename === lastSourceFilename) return lastSourceText
+  try {
+    const text = fs.readFileSync(filename, 'utf8')
+    lastSourceFilename = filename
+    lastSourceText = text
+    return text
+  } catch {
+    return null
+  }
+}
+
+const needsLingui = filename => {
+  if (isSkippableAppFile(filename)) return false
+  const source = readSource(filename)
+  return source === null || source.includes('@lingui')
+}
+
+const needsReactCompiler = filename => {
+  if (isSkippableAppFile(filename)) return false
+  if (typeof filename === 'string' && /\.[jt]sx$/.test(filename)) return true
+  const source = readSource(filename)
+  return source === null || reactSourceRe.test(source)
+}
+
+const needsRemoveConsole = filename => {
+  if (isSkippableAppFile(filename)) return false
+  const source = readSource(filename)
+  return source === null || source.includes('console.')
+}
+
+const needsWorklets = filename => {
+  if (
+    isCompiledLocale(filename) ||
+    isGeneratedLexicon(filename) ||
+    isStaticIcon(filename)
+  )
+    return false
+  if (isNodeModules(filename)) return isWorkletsNodeModule(filename)
+  const source = readSource(filename)
+  return source === null || workletSourceRe.test(source)
+}
 
 const isWorkletsNodeModule = filename =>
   /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller|react-native-drawer-layout|react-native-screens|sonner-native|@expo[/\\]ui)[/\\]/.test(
@@ -166,20 +233,24 @@ module.exports = function (api) {
     ],
     overrides: [
       {
-        exclude: filename =>
-          isNodeModules(filename) ||
-          isCompiledLocale(filename) ||
-          isGeneratedLexicon(filename) ||
-          isStaticIcon(filename),
+        test: needsLingui,
         plugins: [
           ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
+        ],
+      },
+      {
+        test: needsReactCompiler,
+        plugins: [
           ['babel-plugin-react-compiler', {target: '19'}],
-          ...(api.env('production') ? ['transform-remove-console'] : []),
           ...(!isTest ? [stripSymbolLocs] : []),
         ],
       },
       ...(api.env('production')
         ? [
+            {
+              test: needsRemoveConsole,
+              plugins: ['transform-remove-console'],
+            },
             {
               test: filename =>
                 typeof filename !== 'string' ||
@@ -191,11 +262,7 @@ module.exports = function (api) {
       ...(!isTest
         ? [
             {
-              exclude: filename =>
-                isCompiledLocale(filename) ||
-                isGeneratedLexicon(filename) ||
-                isStaticIcon(filename) ||
-                (isNodeModules(filename) && !isWorkletsNodeModule(filename)),
+              test: needsWorklets,
               plugins: [
                 ['react-native-worklets/plugin', workletsPluginOptions],
               ], // NOTE: this plugin MUST be last

@@ -16,8 +16,7 @@ export async function verifyYouTube({
   real = false,
   desktopLaunchOptions,
 }) {
-  report.youtube = []
-  for (const browser of [desktopBrowser, phoneBrowser]) {
+  const verifyBrowser = async browser => {
     const phone = browser === phoneBrowser
     const ownedBrowser = await browser.browserType().launch({
       headless: true,
@@ -275,7 +274,7 @@ export async function verifyYouTube({
           limitation =
             after?.providerError || 'No advancing playable media element'
         }
-        report.youtube.push({
+        return {
           browser: phone ? 'phone WebKit' : 'desktop Chromium',
           realNetwork: true,
           actualPlayback: playing,
@@ -283,8 +282,7 @@ export async function verifyYouTube({
           after,
           limitation,
           providerResponses,
-        })
-        continue
+        }
       }
       await expect(
         frame.contentFrame().getByText('Provider controls ready'),
@@ -376,13 +374,13 @@ export async function verifyYouTube({
         [],
         'Media interactions never auto-save shared progress',
       )
-      report.youtube.push({
+      return {
         browser: phone ? 'phone WebKit' : 'desktop Chromium',
         requests,
         deterministicControls: true,
         actualPlayback: false,
         otherProviderNoReferrer: true,
-      })
+      }
     } catch (error) {
       report.youtubeFailure = {
         browser: phone ? 'phone WebKit' : 'desktop Chromium',
@@ -400,6 +398,9 @@ export async function verifyYouTube({
       }
     }
   }
+  report.youtube = await Promise.all(
+    [desktopBrowser, phoneBrowser].map(verifyBrowser),
+  )
   report.checks.push(
     real
       ? 'Real unauthenticated YouTube playback probe records media time advance or explicit provider/network limitation; a loaded frame alone is not playback.'
