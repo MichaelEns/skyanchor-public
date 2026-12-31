@@ -1637,14 +1637,16 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyLocalSaving', () =>
-      verifyLocalSaving({
+    await timeStep('verifyJumpUndo', () =>
+      verifyJumpUndo({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
         report,
+        entries,
+        installViewportFixture,
       }),
     )
     await timeStep('verifyYouTube', () =>
@@ -1668,6 +1670,18 @@ async function runBrowserProof() {
     return
   }
   if (shard === 'sync') {
+    await timeStep('verifyDeviceCheckpoints', () =>
+      verifyDeviceCheckpoints({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        holdApi,
+        entries,
+      }),
+    )
     await timeStep('verifySyncRecovery', () =>
       verifySyncRecovery({
         phoneBrowser,
@@ -1709,18 +1723,6 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyDeviceCheckpoints', () =>
-      verifyDeviceCheckpoints({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        holdApi,
-        entries,
-      }),
-    )
     await timeStep('verifyProfileLatest(profile)', () =>
       verifyProfileLatest({
         desktopBrowser,
@@ -1733,16 +1735,6 @@ async function runBrowserProof() {
         origin,
         report,
         labeler: api.moderation.did,
-      }),
-    )
-    await timeStep('verifySettlement', () =>
-      verifySettlement({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
       }),
     )
     assert.deepEqual(errors, [])
@@ -1790,16 +1782,14 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyJumpUndo', () =>
-      verifyJumpUndo({
+    await timeStep('verifyLocalSaving', () =>
+      verifyLocalSaving({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
         report,
-        entries,
-        installViewportFixture,
       }),
     )
     await timeStep('verifyNewContent', () =>
@@ -1822,6 +1812,17 @@ async function runBrowserProof() {
     return
   }
   if (shard === 'history') {
+    await timeStep('verifyReadingContinuity', () =>
+      verifyReadingContinuity({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      }),
+    )
     await timeStep('verifyProfileBack', () =>
       verifyProfileBack({
         desktopBrowser,
@@ -1859,9 +1860,8 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
-    await timeStep('verifyReadingContinuity', () =>
-      verifyReadingContinuity({
-        desktopBrowser,
+    await timeStep('verifySettlement', () =>
+      verifySettlement({
         phoneBrowser,
         mockUpstream,
         signIn,
