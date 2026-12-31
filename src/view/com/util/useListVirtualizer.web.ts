@@ -3,12 +3,13 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 /** Height assumed for a row until this list has measured any of its rows. */
 const DEFAULT_ESTIMATED_ROW_HEIGHT = 200
 /** How far past each edge of the viewport the window extends, in viewports. */
-const OVERSCAN = 2.5
+const TOP_OVERSCAN = 2.0
+const BOTTOM_OVERSCAN = 1.5
 /**
  * The window is only moved once the viewport gets this close to one of its
  * edges, in viewports, so scrolling re-renders in chunks rather than per row.
  */
-const MIN_OVERSCAN = 0.75
+const MIN_OVERSCAN = 0.5
 const HEIGHT_CACHE_LIMIT = 5000
 /**
  * Maximum synchronous range transitions allowed inside a single layout commit
@@ -437,8 +438,8 @@ export function useListVirtualizer({
           }
         }
       } else {
-        const targetTop = viewTop - viewportHeight * OVERSCAN
-        const targetBottom = viewBottom + viewportHeight * OVERSCAN
+        const targetTop = viewTop - viewportHeight * TOP_OVERSCAN
+        const targetBottom = viewBottom + viewportHeight * BOTTOM_OVERSCAN
         let nextStart = 0
         while (nextStart < count && offsets[nextStart + 1] <= targetTop) {
           nextStart++
