@@ -96,6 +96,11 @@ const isCompiledLocale = filename =>
 const isGeneratedLexicon = filename =>
   typeof filename === 'string' && /[/\\]src[/\\]lexicons[/\\]/.test(filename)
 
+const isStaticIcon = filename =>
+  typeof filename === 'string' &&
+  /[/\\]src[/\\]components[/\\]icons[/\\]/.test(filename) &&
+  !/[/\\]nano(?:\.test)?\.tsx$/.test(filename)
+
 const isWorkletsNodeModule = filename =>
   /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller|react-native-drawer-layout|react-native-screens|sonner-native|@expo[/\\]ui)[/\\]/.test(
     filename,
@@ -164,7 +169,8 @@ module.exports = function (api) {
         exclude: filename =>
           isNodeModules(filename) ||
           isCompiledLocale(filename) ||
-          isGeneratedLexicon(filename),
+          isGeneratedLexicon(filename) ||
+          isStaticIcon(filename),
         plugins: [
           ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
           ['babel-plugin-react-compiler', {target: '19'}],
@@ -188,6 +194,7 @@ module.exports = function (api) {
               exclude: filename =>
                 isCompiledLocale(filename) ||
                 isGeneratedLexicon(filename) ||
+                isStaticIcon(filename) ||
                 (isNodeModules(filename) && !isWorkletsNodeModule(filename)),
               plugins: [
                 ['react-native-worklets/plugin', workletsPluginOptions],
