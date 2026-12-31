@@ -246,10 +246,22 @@ export async function verifyYouTube({
         let before, after, limitation
         try {
           await frame.contentFrame().locator('body').waitFor({timeout: 30_000})
-          await page.waitForTimeout(10_000)
           const providerPlay = frame
             .contentFrame()
             .locator('.ytp-large-play-button')
+          await expect
+            .poll(
+              async () => {
+                if (await providerPlay.isVisible()) return 'play'
+                const state = await sample()
+                if (state.providerError || state.mediaError) return 'error'
+                if ((state.readyState ?? 0) >= 2) return 'ready'
+                return 'pending'
+              },
+              {timeout: 10_000, intervals: [250, 500, 1000]},
+            )
+            .not.toBe('pending')
+            .catch(() => {})
           if (await providerPlay.isVisible()) await providerPlay.click()
           before = await sample()
           await page.waitForTimeout(4000)

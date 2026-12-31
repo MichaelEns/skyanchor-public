@@ -1568,11 +1568,11 @@ async function runBrowserProof() {
     return result
   }
   if (shard === 'startup') {
-    await timeStep('signIn(desktop)', () =>
-      signIn(page, 'fixture@example.test'),
-    )
-    await timeStep('signIn(phone)', () =>
-      signIn(phonePage, 'fixture@example.test'),
+    await timeStep('signIn(desktop+phone)', () =>
+      Promise.all([
+        signIn(page, 'fixture@example.test'),
+        signIn(phonePage, 'fixture@example.test'),
+      ]),
     )
     for (const [browser, seedPage, isPhone] of [
       [desktopBrowser, page, false],

@@ -37,11 +37,21 @@ export async function readingPanel(page, feed) {
 }
 
 export async function closeReadingPanel(page) {
-  if (await page.getByTestId('skyanchor-toolbar').isVisible()) {
-    await page
-      .getByRole('button', {name: 'Close active dialog', exact: true})
-      .click()
-    await expect(page.getByTestId('skyanchor-toolbar')).toHaveCount(0)
+  const toolbar = page.getByTestId('skyanchor-toolbar')
+  if (await toolbar.isVisible()) {
+    await expect
+      .poll(async () => {
+        if ((await toolbar.count()) === 0) return true
+        const closeButton = page.getByRole('button', {
+          name: 'Close active dialog',
+          exact: true,
+        })
+        if (await closeButton.isVisible()) {
+          await closeButton.click({timeout: 1500}).catch(() => {})
+        }
+        return (await toolbar.count()) === 0
+      })
+      .toBe(true)
   }
 }
 
