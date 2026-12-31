@@ -1718,18 +1718,6 @@ async function runBrowserProof() {
         holdApi,
       }),
     )
-    await timeStep('verifyJumpUndo', () =>
-      verifyJumpUndo({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
-        installViewportFixture,
-      }),
-    )
     await timeStep('verifyProfileLatest(following)', () =>
       verifyProfileLatest({
         desktopBrowser,
@@ -1745,6 +1733,27 @@ async function runBrowserProof() {
         followingFeed: true,
       }),
     )
+    await timeStep('verifyScrollInput', () =>
+      verifyScrollInput({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+      }),
+    )
+    await timeStep('verifyJumpUndo', () =>
+      verifyJumpUndo({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+        installViewportFixture,
+      }),
+    )
     await timeStep('verifyNewContent', () =>
       verifyNewContent({
         desktopBrowser,
@@ -1757,15 +1766,6 @@ async function runBrowserProof() {
         entries,
         post,
         installViewportFixture,
-      }),
-    )
-    await timeStep('verifyScrollInput', () =>
-      verifyScrollInput({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
       }),
     )
     assert.deepEqual(errors, [])
