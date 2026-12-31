@@ -1703,20 +1703,6 @@ async function runBrowserProof() {
     return
   }
   if (shard === 'navigation') {
-    await timeStep('verifyNewContent', () =>
-      verifyNewContent({
-        desktopBrowser,
-        phoneBrowser,
-        origin,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
-        post,
-        installViewportFixture,
-      }),
-    )
     await timeStep('verifyHandoff', () =>
       verifyHandoff({
         desktopBrowser,
@@ -1757,6 +1743,20 @@ async function runBrowserProof() {
         report,
         labeler: api.moderation.did,
         followingFeed: true,
+      }),
+    )
+    await timeStep('verifyNewContent', () =>
+      verifyNewContent({
+        desktopBrowser,
+        phoneBrowser,
+        origin,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+        post,
+        installViewportFixture,
       }),
     )
     await timeStep('verifyScrollInput', () =>
