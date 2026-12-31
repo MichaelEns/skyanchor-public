@@ -114,7 +114,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   const started = Date.now()
   const runShard = async (name, index) => {
     if (index > 0)
-      await new Promise(resolve => setTimeout(resolve, index * 500))
+      await new Promise(resolve => setTimeout(resolve, index * 2000))
     return new Promise((resolve, reject) => {
       const shardStart = Date.now()
       const child = spawn(process.execPath, [script, `--shard=${name}`], {
@@ -1518,49 +1518,47 @@ async function runBrowserProof() {
     return result
   }
   if (shard === 'startup') {
-    await Promise.all([
-      timeStep('signIn(desktop)', () => signIn(page, 'fixture@example.test')),
-      timeStep('signIn(phone)', () =>
-        signIn(phonePage, 'fixture@example.test'),
-      ),
-    ])
-    await Promise.all(
-      [
-        [desktopBrowser, page, false],
-        [phoneBrowser, phonePage, true],
-      ].map(([browser, seedPage, isPhone]) =>
-        timeStep(
-          `verifyStartup(${isPhone ? 'phone' : 'desktop'})`,
-          async () => {
-            const startupBrowser = await browser.browserType().launch({
-              headless: true,
-              ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
-              ...(!isPhone
-                ? {
-                    args: [
-                      `--ignore-certificate-errors-spki-list=${fixtureSpki}`,
-                    ],
-                  }
-                : {}),
-            })
-            try {
-              await verifyStartup({
-                browser: startupBrowser,
-                phone: isPhone,
-                seedPage,
-                origin,
-                mockUpstream,
-                did: didA,
-                report,
-                worker,
-              })
-            } finally {
-              await startupBrowser.close()
-            }
-          },
-        ),
-      ),
+    await timeStep('signIn(desktop)', () =>
+      signIn(page, 'fixture@example.test'),
     )
+    await timeStep('signIn(phone)', () =>
+      signIn(phonePage, 'fixture@example.test'),
+    )
+    for (const [browser, seedPage, isPhone] of [
+      [desktopBrowser, page, false],
+      [phoneBrowser, phonePage, true],
+    ]) {
+      await timeStep(
+        `verifyStartup(${isPhone ? 'phone' : 'desktop'})`,
+        async () => {
+          const startupBrowser = await browser.browserType().launch({
+            headless: true,
+            ...(!isPhone && browserChannel ? {channel: browserChannel} : {}),
+            ...(!isPhone
+              ? {
+                  args: [
+                    `--ignore-certificate-errors-spki-list=${fixtureSpki}`,
+                  ],
+                }
+              : {}),
+          })
+          try {
+            await verifyStartup({
+              browser: startupBrowser,
+              phone: isPhone,
+              seedPage,
+              origin,
+              mockUpstream,
+              did: didA,
+              report,
+              worker,
+            })
+          } finally {
+            await startupBrowser.close()
+          }
+        },
+      )
+    }
     await timeStep('verifyForegroundShell', () =>
       verifyForegroundShell({
         desktopBrowser,
@@ -1581,35 +1579,6 @@ async function runBrowserProof() {
           JSON.parse(localStorage.getItem('BSKY_STORAGE')),
         ),
         report,
-      }),
-    )
-    await timeStep('verifyProfileLatest(profile)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-      }),
-    )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
       }),
     )
     assert.deepEqual(errors, [])
@@ -1669,6 +1638,20 @@ async function runBrowserProof() {
         report,
         holdApi,
         entries,
+      }),
+    )
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
       }),
     )
     await timeStep('verifySettlement', () =>
@@ -1814,6 +1797,21 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
+      }),
+    )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
       }),
     )
     assert.deepEqual(errors, [])
