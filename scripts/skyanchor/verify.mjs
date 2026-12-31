@@ -30,8 +30,111 @@ if (clean.status !== 0 || clean.stdout.trim())
     'Full release verification requires exact committed clean source',
   )
 const pnpm = pnpmCommand()
-const preparation = spawnPnpm(pnpm, ['skyanchor:prepare'], {stdio: 'inherit'})
-if (preparation.error) throw preparation.error
+const lowPriorityPnpm =
+  process.platform === 'linux'
+    ? {command: 'nice', args: ['-n', '10', pnpm.command, ...pnpm.args]}
+    : pnpm
+
+function runShellAsync(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {stdio: 'inherit'})
+    child.on('error', reject)
+    child.on('close', status => resolve({status: status ?? 1}))
+  })
+}
+
+async function installWebkitDeps() {
+  /*
+   * On Ubuntu 24.04 runners, playwright install-deps webkit passes libatomic1
+   * to apt-get install without --no-upgrade, which upgrades the entire gcc-14
+   * toolchain (~150s of CPU and disk contention). Installing the dry-run
+   * package list with --no-upgrade installs only missing WebKit libraries and
+   * falls back to playwright install-deps webkit if any package needs an
+   * upgrade.
+   */
+  if (process.platform === 'linux') {
+    const dryRun = spawnPnpm(
+      pnpm,
+      ['exec', 'playwright', 'install-deps', '--dry-run', 'webkit'],
+      {encoding: 'utf8'},
+    )
+    const match =
+      dryRun.status === 0
+        ? dryRun.stdout.match(
+            /apt-get install -y --no-install-recommends ([^\r\n"'&|;]+)/,
+          )
+        : null
+    const packages = match?.[1]?.trim().split(/\s+/).filter(Boolean) ?? []
+    if (packages.length > 0) {
+      const update = await runShellAsync('sudo', [
+        'nice',
+        '-n',
+        '10',
+        'apt-get',
+        'update',
+      ])
+      if (update.status === 0) {
+        const install = await runShellAsync('sudo', [
+          'nice',
+          '-n',
+          '10',
+          'apt-get',
+          'install',
+          '-y',
+          '--no-install-recommends',
+          '--no-upgrade',
+          ...packages,
+        ])
+        if (install.status === 0) return {status: 0}
+      }
+      console.log(
+        '[verify] apt-get --no-upgrade failed; falling back to playwright install-deps webkit',
+      )
+    }
+  }
+  return spawnPnpmAsync(
+    lowPriorityPnpm,
+    ['exec', 'playwright', 'install-deps', 'webkit'],
+    {
+      stdio: 'inherit',
+    },
+  )
+}
+
+/*
+ * Start CI WebKit installation before skyanchor:prepare so browser downloads
+ * and apt-get overlap with lexicon generation and catalog compilation.
+ */
+const installWebkit =
+  process.env.SKYANCHOR_INSTALL_WEBKIT === '1'
+    ? (async () => {
+        const started = Date.now()
+        console.log('[verify] start: playwright install webkit + deps')
+        const [browserResult, depsResult] = await Promise.all([
+          spawnPnpmAsync(
+            lowPriorityPnpm,
+            ['exec', 'playwright', 'install', 'webkit'],
+            {
+              stdio: 'inherit',
+            },
+          ),
+          installWebkitDeps(),
+        ])
+        const elapsed = ((Date.now() - started) / 1000).toFixed(1)
+        const status =
+          browserResult.status !== 0 ? browserResult.status : depsResult.status
+        console.log(
+          `[verify] done (${status}) in ${elapsed}s: playwright install webkit + deps`,
+        )
+        if (status !== 0)
+          throw new Error('Playwright WebKit installation failed')
+      })()
+    : Promise.resolve()
+installWebkit.catch(() => {})
+
+const preparation = await spawnPnpmAsync(pnpm, ['skyanchor:prepare'], {
+  stdio: 'inherit',
+})
 if (preparation.status !== 0)
   throw new Error('Release build-dependency preparation failed')
 const commands = releaseCommands
@@ -57,11 +160,6 @@ function writeReport() {
     JSON.stringify(report, null, 2) + '\n',
   )
 }
-
-const lowPriorityPnpm =
-  process.platform === 'linux'
-    ? {command: 'nice', args: ['-n', '10', pnpm.command, ...pnpm.args]}
-    : pnpm
 
 async function runCommand(command, extraEnv, {lowPriority = false} = {}) {
   const started = Date.now()
@@ -167,103 +265,12 @@ for (const command of commands) {
   wave1Tasks.push(() => runWave1(command))
 }
 
-function runShellAsync(command, args) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {stdio: 'inherit'})
-    child.on('error', reject)
-    child.on('close', status => resolve({status: status ?? 1}))
-  })
-}
-
-async function installWebkitDeps() {
-  /*
-   * On Ubuntu 24.04 runners, playwright install-deps webkit passes libatomic1
-   * to apt-get install without --no-upgrade, which upgrades the entire gcc-14
-   * toolchain (~150s of CPU and disk contention). Installing the dry-run
-   * package list with --no-upgrade installs only missing WebKit libraries and
-   * falls back to playwright install-deps webkit if any package needs an
-   * upgrade.
-   */
-  if (process.platform === 'linux') {
-    const dryRun = spawnPnpm(
-      pnpm,
-      ['exec', 'playwright', 'install-deps', '--dry-run', 'webkit'],
-      {encoding: 'utf8'},
-    )
-    const match =
-      dryRun.status === 0
-        ? dryRun.stdout.match(
-            /apt-get install -y --no-install-recommends ([^\r\n"'&|;]+)/,
-          )
-        : null
-    const packages = match?.[1]?.trim().split(/\s+/).filter(Boolean) ?? []
-    if (packages.length > 0) {
-      const update = await runShellAsync('sudo', [
-        'nice',
-        '-n',
-        '10',
-        'apt-get',
-        'update',
-      ])
-      if (update.status === 0) {
-        const install = await runShellAsync('sudo', [
-          'nice',
-          '-n',
-          '10',
-          'apt-get',
-          'install',
-          '-y',
-          '--no-install-recommends',
-          '--no-upgrade',
-          ...packages,
-        ])
-        if (install.status === 0) return {status: 0}
-      }
-      console.log(
-        '[verify] apt-get --no-upgrade failed; falling back to playwright install-deps webkit',
-      )
-    }
-  }
-  return spawnPnpmAsync(
-    lowPriorityPnpm,
-    ['exec', 'playwright', 'install-deps', 'webkit'],
-    {
-      stdio: 'inherit',
-    },
-  )
-}
-
 /*
  * Wave 1: run the web export concurrently with verification tasks (and optional
  * CI WebKit installation) so all non-export checks and browser binaries finish
  * ahead of Wave 2.
  */
 const metroWorkers = String(Math.max(2, Math.min(4, os.availableParallelism())))
-const installWebkit =
-  process.env.SKYANCHOR_INSTALL_WEBKIT === '1'
-    ? (async () => {
-        const started = Date.now()
-        console.log('[verify] start: playwright install webkit + deps')
-        const [browserResult, depsResult] = await Promise.all([
-          spawnPnpmAsync(
-            lowPriorityPnpm,
-            ['exec', 'playwright', 'install', 'webkit'],
-            {
-              stdio: 'inherit',
-            },
-          ),
-          installWebkitDeps(),
-        ])
-        const elapsed = ((Date.now() - started) / 1000).toFixed(1)
-        const status =
-          browserResult.status !== 0 ? browserResult.status : depsResult.status
-        console.log(
-          `[verify] done (${status}) in ${elapsed}s: playwright install webkit + deps`,
-        )
-        if (status !== 0)
-          throw new Error('Playwright WebKit installation failed')
-      })()
-    : Promise.resolve()
 await Promise.all([
   buildWeb
     ? runCommand(buildWeb, {

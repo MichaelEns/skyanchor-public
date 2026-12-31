@@ -103,7 +103,7 @@
     "lexicons:install": "lex install",
     "lexicons:update": "lex install --update",
     "lexicons:verify": "lex install --ci",
-    "typecheck": "pnpm run typecheck:ios && pnpm run typecheck:android && pnpm run typecheck:web",
+    "typecheck": "node ./scripts/skyanchor/typecheck.mjs",
     "typecheck:ios": "tsc --project ./tsconfig.check.ios.json",
     "typecheck:android": "tsc --project ./tsconfig.check.android.json",
     "typecheck:web": "tsc --project ./tsconfig.check.web.json",
