@@ -28,10 +28,15 @@ export async function verifyComposer(current, phone) {
     await expect(editor).toHaveText('')
   }
   await expect(editor).toBeVisible()
+  await expect(editor).toHaveClass(/ProseMirror-focused/)
   await clear()
-  await editor.pressSequentially('SkyAnchor')
+  await editor.pressSequentially('SkyAnchor', phone ? {delay: 15} : undefined)
   await editor.press('Enter')
-  await editor.pressSequentially('second line ')
+  await editor.pressSequentially(
+    'second line ',
+    phone ? {delay: 15} : undefined,
+  )
+  await expect(editor).toContainText('second line ')
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
   await editor.press('End')
