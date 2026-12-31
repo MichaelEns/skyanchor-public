@@ -8,15 +8,35 @@
  */
 const stripSymbolLocs = () => ({
   post(file) {
-    file.path.traverse({
-      enter(path) {
-        if (typeof path.node.loc === 'symbol') {
-          path.node.loc = undefined
+    const stack = [file.ast.program]
+    while (stack.length > 0) {
+      const node = stack.pop()
+      if (!node || typeof node !== 'object') {
+        continue
+      }
+      if (typeof node.loc === 'symbol') {
+        node.loc = undefined
+      }
+      for (const key in node) {
+        if (key === 'loc' || key === 'start' || key === 'end') {
+          continue
         }
-      },
-    })
-    if (typeof file.ast.program.loc === 'symbol') {
-      file.ast.program.loc = undefined
+        const value = node[key]
+        if (Array.isArray(value)) {
+          for (let i = 0; i < value.length; i++) {
+            const item = value[i]
+            if (item && typeof item === 'object') {
+              stack.push(item)
+            }
+          }
+        } else if (
+          value &&
+          typeof value === 'object' &&
+          typeof value.type === 'string'
+        ) {
+          stack.push(value)
+        }
+      }
     }
   },
 })
@@ -72,6 +92,9 @@ const isNodeModules = filename =>
 const isCompiledLocale = filename =>
   typeof filename === 'string' &&
   /[/\\]src[/\\]locale[/\\]locales[/\\][^/\\]+[/\\]messages\.ts$/.test(filename)
+
+const isGeneratedLexicon = filename =>
+  typeof filename === 'string' && /[/\\]src[/\\]lexicons[/\\]/.test(filename)
 
 const isWorkletsNodeModule = filename =>
   /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller|react-native-drawer-layout|react-native-screens|sonner-native|@expo[/\\]ui)[/\\]/.test(
@@ -139,7 +162,9 @@ module.exports = function (api) {
     overrides: [
       {
         exclude: filename =>
-          isNodeModules(filename) || isCompiledLocale(filename),
+          isNodeModules(filename) ||
+          isCompiledLocale(filename) ||
+          isGeneratedLexicon(filename),
         plugins: [
           ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
           ['babel-plugin-react-compiler', {target: '19'}],
@@ -162,6 +187,7 @@ module.exports = function (api) {
             {
               exclude: filename =>
                 isCompiledLocale(filename) ||
+                isGeneratedLexicon(filename) ||
                 (isNodeModules(filename) && !isWorkletsNodeModule(filename)),
               plugins: [
                 ['react-native-worklets/plugin', workletsPluginOptions],
