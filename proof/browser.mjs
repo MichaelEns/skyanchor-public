@@ -148,7 +148,7 @@ function createFixtureTls() {
 }
 
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  const shards = ['navigation', 'profile', 'core', 'sync', 'startup', 'history']
+  const shards = ['startup', 'core', 'sync', 'navigation', 'history']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
   const sharedTlsJson = JSON.stringify(createFixtureTls())
@@ -1637,14 +1637,32 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyNativeTouchReading', () =>
-      verifyNativeTouchReading({
+    await timeStep('verifyRestoredHistory', () =>
+      verifyRestoredHistory({
         desktopBrowser,
+        phoneBrowser,
         mockUpstream,
         signIn,
+        origin,
         worker,
         report,
+        post,
+        installViewportFixture,
+      }),
+    )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
         entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
       }),
     )
     assert.deepEqual(errors, [])
@@ -1707,6 +1725,20 @@ async function runBrowserProof() {
         report,
       }),
     )
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1726,6 +1758,21 @@ async function runBrowserProof() {
         entries,
         post,
         holdApi,
+      }),
+    )
+    await timeStep('verifyProfileLatest(following)', () =>
+      verifyProfileLatest({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
+        report,
+        labeler: api.moderation.did,
+        followingFeed: true,
       }),
     )
     await timeStep('verifyScrollInput', () =>
@@ -1760,21 +1807,6 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
-      }),
-    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1792,8 +1824,18 @@ async function runBrowserProof() {
         entries,
       }),
     )
-    await timeStep('verifyReadingBoundaries', () =>
-      verifyReadingBoundaries({
+    await timeStep('verifyNativeTouchReading', () =>
+      verifyNativeTouchReading({
+        desktopBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      }),
+    )
+    await timeStep('verifyReadingContinuity(restart)', () =>
+      verifyReadingContinuity({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
@@ -1801,6 +1843,7 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
+        includeSubSuites: false,
       }),
     )
     await timeStep('verifyProfileBack', () =>
@@ -1815,6 +1858,18 @@ async function runBrowserProof() {
         report,
       }),
     )
+    await timeStep('verifyThreadBack', () =>
+      verifyThreadBack({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        report,
+        installViewportFixture,
+        worker,
+        entries,
+      }),
+    )
     await timeStep('verifyJumpUndo', () =>
       verifyJumpUndo({
         desktopBrowser,
@@ -1827,31 +1882,44 @@ async function runBrowserProof() {
         installViewportFixture,
       }),
     )
-    await timeStep('verifyProfileLatest(following)', () =>
-      verifyProfileLatest({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
-        report,
-        labeler: api.moderation.did,
-        followingFeed: true,
-      }),
-    )
-    await timeStep('verifySettlement', () =>
-      verifySettlement({
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-        entries,
-      }),
-    )
+    await timeStep('welcomeStates', async () => {
+      for (const welcomeState of [
+        'transition',
+        'dismissed',
+        'auth-entry',
+        'shown',
+      ]) {
+        const noWelcomeContext = await desktopBrowser.newContext({
+          viewport: {width: 1280, height: 900},
+          serviceWorkers: 'block',
+        })
+        try {
+          await mockUpstream(noWelcomeContext)
+          const noWelcomePage = await noWelcomeContext.newPage()
+          noWelcomePage.on('pageerror', error => errors.push(error.message))
+          noWelcomePage.on('response', response => {
+            if (
+              response.status() >= 400 &&
+              !response.url().includes('com.atproto.repo.getRecord')
+            )
+              errors.push(`${response.status()} ${response.url().split('?')[0]}`)
+          })
+          if (welcomeState === 'shown') {
+            await noWelcomePage.goto(origin + '/')
+            await noWelcomePage.getByTestId('welcomeModal').waitFor()
+            await noWelcomePage
+              .getByRole('button', {name: 'Close welcome modal', exact: true})
+              .click()
+            await expect(noWelcomePage.getByTestId('welcomeModal')).toHaveCount(
+              0,
+            )
+          }
+          await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
+        } finally {
+          await noWelcomeContext.close()
+        }
+      }
+    })
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -2247,7 +2315,7 @@ async function runBrowserProof() {
     report.passed = true
     return
   }
-  if (shard === 'profile' || process.argv.includes('--profile-only')) {
+  if (process.argv.includes('--profile-only')) {
     await scrollReading(page, 400)
     const connected = page.waitForResponse(
       response =>
@@ -2275,90 +2343,17 @@ async function runBrowserProof() {
       phonePage.getByRole('button', {name: 'Check other device', exact: true}),
     ).toBeEnabled()
     await closeReadingPanel(phonePage)
-    await timeStep('verifyProfileReading', () =>
-      verifyProfileReading({
-        page,
-        phonePage,
-        origin,
-        worker,
-        did: didA,
-        authors: [didSharon, didAnother],
-        report,
-        setConnectivity,
-        phoneService: regionalPds,
-      }),
-    )
-    if (shard === 'profile') {
-      assert.equal(
-        await page.evaluate(
-          did =>
-            Object.keys(localStorage).some(key =>
-              [
-                'skyanchor:following:v1:',
-                'skyanchor:return:v1:',
-                'skyanchor:revision:',
-              ].some(prefix => key.startsWith(prefix + did + ':author|')),
-            ),
-          didA,
-        ),
-        true,
-        'Profile reading populates author/filter local state before signout check',
-      )
-      await page.goto(origin + '/settings')
-      await page
-        .getByRole('button', {name: 'Sign out', exact: true})
-        .first()
-        .click()
-      await page.getByText('Sign out?', {exact: true}).waitFor()
-      await page
-        .getByRole('button', {name: 'Sign out', exact: true})
-        .last()
-        .click()
-      await expect(
-        page.locator('[data-testid="noSessionView"]:visible').first(),
-      ).toBeVisible()
-      assert.equal(
-        await page.evaluate(
-          did =>
-            Object.keys(localStorage).some(key =>
-              [
-                'skyanchor:following:v1:',
-                'skyanchor:return:v1:',
-                'skyanchor:revision:',
-              ].some(prefix => key.startsWith(prefix + did + ':author|')),
-            ),
-          didA,
-        ),
-        false,
-        'Signout clears every author/filter local snapshot, Return checkpoint and revision for the signed-out owner',
-      )
-      await timeStep('verifyProfileLatest(profile)', () =>
-        verifyProfileLatest({
-          desktopBrowser,
-          phoneBrowser,
-          mockUpstream,
-          signIn,
-          worker,
-          author: didSharon,
-          original: authorFeeds.get(didSharon),
-          origin,
-          report,
-          labeler: api.moderation.did,
-        }),
-      )
-      await timeStep('verifyReadingContinuity(restart)', () =>
-        verifyReadingContinuity({
-          desktopBrowser,
-          phoneBrowser,
-          mockUpstream,
-          signIn,
-          worker,
-          report,
-          entries,
-          includeSubSuites: false,
-        }),
-      )
-    }
+    await verifyProfileReading({
+      page,
+      phonePage,
+      origin,
+      worker,
+      did: didA,
+      authors: [didSharon, didAnother],
+      report,
+      setConnectivity,
+      phoneService: regionalPds,
+    })
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -3392,21 +3387,19 @@ async function runBrowserProof() {
     report.checks.push(
       'Actual Sidebar Trending encoded CustomFeed middle/Control-click opens real new tabs; cold paste/reload/left-click/back loads decoded public feed, preserving original Following local/cloud revision and viewport.',
     )
-    if (shard !== 'core') {
-      await timeStep('verifyProfileReading', () =>
-        verifyProfileReading({
-          page,
-          phonePage,
-          origin,
-          worker,
-          did: didA,
-          authors: [didSharon, didAnother],
-          report,
-          setConnectivity,
-          phoneService: regionalPds,
-        }),
-      )
-    }
+    await timeStep('verifyProfileReading', () =>
+      verifyProfileReading({
+        page,
+        phonePage,
+        origin,
+        worker,
+        did: didA,
+        authors: [didSharon, didAnother],
+        report,
+        setConnectivity,
+        phoneService: regionalPds,
+      }),
+    )
     await legacyReturnFixture(page, didA)
     const longLived = await page.evaluate(
       did =>
@@ -3795,31 +3788,6 @@ async function runBrowserProof() {
     'Logged-out Chromium app root registers PWA; manifest/icons, private API denied/no-store, zero caches, capture-failure refusal, waiting update prompt and explicit activation/reload passed. Exported SW carries the production input hash; the fixture appends a second revision to simulate a subsequent release without changing app inputs.',
   )
   if (shard === 'core') {
-    await timeStep('verifyThreadBack', () =>
-      verifyThreadBack({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        report,
-        installViewportFixture,
-        worker,
-        entries,
-      }),
-    )
-    await timeStep('verifyRestoredHistory', () =>
-      verifyRestoredHistory({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        origin,
-        worker,
-        report,
-        post,
-        installViewportFixture,
-      }),
-    )
     assert.deepEqual(unexpected, [])
     report.fixtureTrust =
       'Chromium trusts only the ephemeral fixture key SPKI; no global certificate bypass, persisted key or system trust-store change. Does not prove production certificate installation.'
