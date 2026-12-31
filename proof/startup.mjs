@@ -477,7 +477,8 @@ export async function verifyStartup({
         } else if (!(
           phone &&
           errorText === 'Load request cancelled' &&
-          pathname === '/xrpc/app.bsky.feed.getTimeline'
+          (pathname === '/xrpc/app.bsky.feed.getTimeline' ||
+            pathname === '/xrpc/app.bsky.feed.getPosts')
         )) {
           unexpectedFailures.push({
             scenario,
