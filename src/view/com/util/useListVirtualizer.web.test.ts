@@ -715,8 +715,8 @@ it('anchors to the first fully-in-viewport row and keeps anchoring during long >
     // Releasing a touch pan while the mounted range still covers the viewport
     // defers recompute until scrollend/idle so momentum is not interrupted.
     const rangeBeforeRelease = {
-      startIndex: result.current.startIndex,
-      endIndex: result.current.endIndex,
+      start: result.current.start,
+      end: result.current.end,
     }
     act(() => {
       for (const fn of listeners.get('touchstart') ?? []) {
@@ -730,8 +730,8 @@ it('anchors to the first fully-in-viewport row and keeps anchoring during long >
       }
     })
     expect({
-      startIndex: result.current.startIndex,
-      endIndex: result.current.endIndex,
+      start: result.current.start,
+      end: result.current.end,
     }).toEqual(rangeBeforeRelease)
 
     unmount()
