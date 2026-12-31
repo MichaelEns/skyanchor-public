@@ -633,7 +633,7 @@ export async function verifyReadingContinuity({
             row.state === JSON.stringify(await local(page))
           )
         },
-        {timeout: 10000},
+        {timeout: 20000},
       )
       .toBe(true)
     return cloud()

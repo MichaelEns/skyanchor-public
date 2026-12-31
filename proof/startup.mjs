@@ -969,7 +969,11 @@ export async function verifyStartup({
       await context.close()
     }
   }
-  for (const scenario of queue) {
-    await runScenario(scenario)
-  }
+  const workers = Array.from({length: Math.min(2, queue.length)}, async () => {
+    while (queue.length) {
+      const scenario = queue.shift()
+      await runScenario(scenario)
+    }
+  })
+  await Promise.all(workers)
 }
