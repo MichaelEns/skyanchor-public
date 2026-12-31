@@ -32,17 +32,23 @@ export async function verifyComposer(current, phone) {
   await editor.pressSequentially('SkyAnchor')
   await editor.press('Enter')
   await editor.pressSequentially('second line ')
+  await editor.focus()
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
   await editor.press('End')
   await expect
     .poll(() =>
-      editor.evaluate(node => {
+      editor.evaluate(() => {
         const selection = window.getSelection()
-        return selection?.focusNode?.textContent?.slice(
-          0,
-          selection.focusOffset,
-        )
+        const focusNode = selection?.focusNode
+        if (!focusNode) return ''
+        if (focusNode.nodeType === Node.TEXT_NODE) {
+          return focusNode.textContent?.slice(0, selection.focusOffset) ?? ''
+        }
+        return Array.from(focusNode.childNodes)
+          .slice(0, selection.focusOffset)
+          .map(child => child.textContent ?? '')
+          .join('')
       }),
     )
     .toContain('👨‍👩‍👧‍👦')
