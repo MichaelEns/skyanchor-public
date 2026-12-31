@@ -1868,21 +1868,28 @@ export async function verifyNewContent({
         .poll(async () => (await snapshot()).place.anchor)
         .toBe(topKey)
       assert.ok(Math.abs((await snapshot()).y) <= 2)
-      const topRefreshPlace = (await snapshot()).place
+      let topRefreshPlace = (await snapshot()).place
       await expect
         .poll(
           async () => {
+            const latest = (await snapshot()).place
+            if (latest.anchor === topKey) topRefreshPlace = latest
             const shared = await cloud()
-            return (
-              shared.revision > beforeTopRefreshSave.revision &&
-              shared.device === beforeTopRefreshSave.device &&
-              JSON.stringify(JSON.parse(shared.state)) ===
-                JSON.stringify(topRefreshPlace)
-            )
+            return {
+              revisionAdvanced: shared.revision > beforeTopRefreshSave.revision,
+              sameDevice: shared.device === beforeTopRefreshSave.device,
+              stateMatches:
+                JSON.stringify(JSON.parse(shared.state)) ===
+                JSON.stringify(topRefreshPlace),
+            }
           },
           {timeout: 35_000},
         )
-        .toBe(true)
+        .toEqual({
+          revisionAdvanced: true,
+          sameDevice: true,
+          stateMatches: true,
+        })
       await readingPanel(current)
       await expect(current.getByTestId('skyanchor-source-state')).toContainText(
         'Current local place confirmed shared',
