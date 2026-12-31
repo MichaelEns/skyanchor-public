@@ -161,43 +161,112 @@ export async function verifyAuthContrast({
   report,
 }) {
   report.contrast = []
-  await Promise.all(
-    [
-      [desktopBrowser, {width: 1280, height: 900}],
-      [phoneBrowser, {width: 390, height: 844}],
-    ].map(async ([browser, viewport]) => {
-      for (const theme of ['light', 'dim', 'dark']) {
-        const context = await browser.newContext({
-          ...(viewport.width === 390 ? devices['iPhone 13'] : {}),
-          viewport,
-          ignoreHTTPSErrors: true,
-          serviceWorkers: 'block',
-        })
-        let page
-        try {
-          await mockUpstream(context)
-          await context.addInitScript(
-            ({seed, theme}) => {
-              localStorage.setItem(
-                'BSKY_STORAGE',
-                JSON.stringify({
-                  ...seed,
-                  colorMode: theme === 'light' ? 'light' : 'dark',
-                  darkTheme: theme === 'dim' ? 'dim' : 'dark',
-                  session: {accounts: []},
-                }),
+  for (const [browser, viewport] of [
+    [desktopBrowser, {width: 1280, height: 900}],
+    [phoneBrowser, {width: 390, height: 844}],
+  ]) {
+    for (const theme of ['light', 'dim', 'dark']) {
+      const context = await browser.newContext({
+        ...(viewport.width === 390 ? devices['iPhone 13'] : {}),
+        viewport,
+        ignoreHTTPSErrors: true,
+        serviceWorkers: 'block',
+      })
+      let page
+      try {
+        await mockUpstream(context)
+        await context.addInitScript(
+          ({seed, theme}) => {
+            localStorage.setItem(
+              'BSKY_STORAGE',
+              JSON.stringify({
+                ...seed,
+                colorMode: theme === 'light' ? 'light' : 'dark',
+                darkTheme: theme === 'dim' ? 'dim' : 'dark',
+                session: {accounts: []},
+              }),
+            )
+          },
+          {seed, theme},
+        )
+        page = await context.newPage()
+        const errors = []
+        page.on('pageerror', error => errors.push(error.message))
+        await page.goto(origin + '/')
+        report.contrastPhase = `${theme}/${viewport.width}/welcome`
+        await page.getByTestId('welcomeModal').waitFor({timeout: 30000})
+        await page.getByTestId('welcomeModal').evaluate(async node => {
+          await Promise.all(
+            node
+              .getAnimations({subtree: true})
+              .filter(
+                animation =>
+                  animation.effect.getComputedTiming().iterations !== Infinity,
               )
-            },
-            {seed, theme},
+              .map(animation => animation.finished),
           )
-          page = await context.newPage()
-          const errors = []
-          page.on('pageerror', error => errors.push(error.message))
-          await page.goto(origin + '/')
-          report.contrastPhase = `${theme}/${viewport.width}/welcome`
-          await page.getByTestId('welcomeModal').waitFor({timeout: 30000})
-          await page.getByTestId('welcomeModal').evaluate(async node => {
-            await Promise.all(
+        })
+        const closeGeometry = await page
+          .getByTestId('welcomeModal')
+          .getByRole('button', {name: 'Close welcome modal', exact: true})
+          .evaluate(button => {
+            const svg = button.querySelector('svg')
+            if (!svg) throw new Error('Welcome Close has no rendered SVG')
+            return {
+              viewBox: svg.getAttribute('viewBox'),
+              paths: [...svg.querySelectorAll('path')].map(path => {
+                if (!(path instanceof SVGPathElement))
+                  throw new Error('Close glyph must use actual SVG paths')
+                const start = path.getPointAtLength(0)
+                const end = path.getPointAtLength(path.getTotalLength())
+                const box = path.getBBox()
+                const style = getComputedStyle(path)
+                return {
+                  d: path.getAttribute('d'),
+                  start: [start.x, start.y],
+                  end: [end.x, end.y],
+                  box: [box.x, box.y, box.width, box.height],
+                  strokeWidth: style.strokeWidth,
+                  fill: style.fill,
+                  strokeLinecap: style.strokeLinecap,
+                  strokeLinejoin: style.strokeLinejoin,
+                }
+              }),
+            }
+          })
+        assert.equal(closeGeometry.viewBox, '0 0 24 24')
+        assert.equal(closeGeometry.paths.length, 2)
+        const expectedClose = [
+          {d: 'M18 6 6 18', start: [18, 6], end: [6, 18]},
+          {d: 'm6 6 12 12', start: [6, 6], end: [18, 18]},
+        ]
+        for (const [index, actual] of closeGeometry.paths.entries()) {
+          const expected = expectedClose[index]
+          assert.equal(actual.d, expected.d)
+          for (const field of ['start', 'end', 'box']) {
+            const values = field === 'box' ? [6, 6, 12, 12] : expected[field]
+            actual[field].forEach((value, i) =>
+              assert.ok(
+                Math.abs(value - values[i]) <= 0.01,
+                `Welcome Close ${theme}/${viewport.width} path ${index} ${field}[${i}] ${value} != ${values[i]}`,
+              ),
+            )
+          }
+          assert.equal(actual.fill, 'none')
+          assert.equal(actual.strokeWidth, '2px')
+          assert.equal(actual.strokeLinecap, 'round')
+          assert.equal(actual.strokeLinejoin, 'round')
+        }
+        report.closeGeometry ??= []
+        report.closeGeometry.push({
+          theme,
+          viewport: viewport.width,
+          ...closeGeometry,
+        })
+        const assertContrast = async (surface, state) => {
+          await surface.evaluate(async node => {
+            await document.fonts.ready
+            await Promise.allSettled(
               node
                 .getAnimations({subtree: true})
                 .filter(
@@ -207,163 +276,80 @@ export async function verifyAuthContrast({
                 )
                 .map(animation => animation.finished),
             )
+            await new Promise(resolve =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            )
           })
-          const closeGeometry = await page
-            .getByTestId('welcomeModal')
-            .getByRole('button', {name: 'Close welcome modal', exact: true})
-            .evaluate(button => {
-              const svg = button.querySelector('svg')
-              if (!svg) throw new Error('Welcome Close has no rendered SVG')
-              return {
-                viewBox: svg.getAttribute('viewBox'),
-                paths: [...svg.querySelectorAll('path')].map(path => {
-                  if (!(path instanceof SVGPathElement))
-                    throw new Error('Close glyph must use actual SVG paths')
-                  const start = path.getPointAtLength(0)
-                  const end = path.getPointAtLength(path.getTotalLength())
-                  const box = path.getBBox()
-                  const style = getComputedStyle(path)
-                  return {
-                    d: path.getAttribute('d'),
-                    start: [start.x, start.y],
-                    end: [end.x, end.y],
-                    box: [box.x, box.y, box.width, box.height],
-                    strokeWidth: style.strokeWidth,
-                    fill: style.fill,
-                    strokeLinecap: style.strokeLinecap,
-                    strokeLinejoin: style.strokeLinejoin,
-                  }
-                }),
-              }
-            })
-          assert.equal(closeGeometry.viewBox, '0 0 24 24')
-          assert.equal(closeGeometry.paths.length, 2)
-          const expectedClose = [
-            {d: 'M18 6 6 18', start: [18, 6], end: [6, 18]},
-            {d: 'm6 6 12 12', start: [6, 6], end: [18, 18]},
-          ]
-          for (const [index, actual] of closeGeometry.paths.entries()) {
-            const expected = expectedClose[index]
-            assert.equal(actual.d, expected.d)
-            for (const field of ['start', 'end', 'box']) {
-              const values = field === 'box' ? [6, 6, 12, 12] : expected[field]
-              actual[field].forEach((value, i) =>
-                assert.ok(
-                  Math.abs(value - values[i]) <= 0.01,
-                  `Welcome Close ${theme}/${viewport.width} path ${index} ${field}[${i}] ${value} != ${values[i]}`,
-                ),
-              )
-            }
-            assert.equal(actual.fill, 'none')
-            assert.equal(actual.strokeWidth, '2px')
-            assert.equal(actual.strokeLinecap, 'round')
-            assert.equal(actual.strokeLinejoin, 'round')
-          }
-          report.closeGeometry ??= []
-          report.closeGeometry.push({
+          const values = await measure(surface)
+          assert.ok(
+            values.length > 0,
+            'Contrast assertion must measure real visible content',
+          )
+          report.contrast.push({
             theme,
             viewport: viewport.width,
-            ...closeGeometry,
+            state,
+            measurements: values,
           })
-          const assertContrast = async (surface, state) => {
-            await surface.evaluate(async node => {
-              await document.fonts.ready
-              await Promise.allSettled(
-                node
-                  .getAnimations({subtree: true})
-                  .filter(
-                    animation =>
-                      animation.effect.getComputedTiming().iterations !==
-                      Infinity,
-                  )
-                  .map(animation => animation.finished),
-              )
-              await new Promise(resolve =>
-                requestAnimationFrame(() => requestAnimationFrame(resolve)),
-              )
-            })
-            const values = await measure(surface)
+          for (const value of values)
             assert.ok(
-              values.length > 0,
-              'Contrast assertion must measure real visible content',
+              value.ratio >= value.threshold,
+              `${theme}/${viewport.width}/${state}: ${value.kind} "${value.text}" ${value.ratio.toFixed(2)} < ${value.threshold}`,
             )
-            report.contrast.push({
-              theme,
-              viewport: viewport.width,
-              state,
-              measurements: values,
-            })
-            for (const value of values)
-              assert.ok(
-                value.ratio >= value.threshold,
-                `${theme}/${viewport.width}/${state}: ${value.kind} "${value.text}" ${value.ratio.toFixed(2)} < ${value.threshold}`,
-              )
-          }
-          await assertContrast(page.getByTestId('welcomeModal'), 'welcome')
-          await page.screenshot({
-            path: `proof-auth-${theme}-${viewport.width}-welcome.png`,
-          })
-          const welcomeSignin = page
-            .getByTestId('welcomeModal')
-            .getByRole('button', {name: 'Sign in', exact: true})
-          if (viewport.width !== 390) {
-            await welcomeSignin.hover()
-            await assertContrast(
-              page.getByTestId('welcomeModal'),
-              'welcome hover',
-            )
-          }
-          await welcomeSignin.focus()
+        }
+        await assertContrast(page.getByTestId('welcomeModal'), 'welcome')
+        await page.screenshot({
+          path: `proof-auth-${theme}-${viewport.width}-welcome.png`,
+        })
+        const welcomeSignin = page
+          .getByTestId('welcomeModal')
+          .getByRole('button', {name: 'Sign in', exact: true})
+        if (viewport.width !== 390) {
+          await welcomeSignin.hover()
           await assertContrast(
             page.getByTestId('welcomeModal'),
-            'welcome focus',
+            'welcome hover',
           )
-          await welcomeSignin.click()
-          await page.getByTestId('loginUsernameInput').waitFor()
-          await page.getByTestId('loginNextButton').waitFor()
-          await page
-            .getByTestId('loginPasswordInput')
-            .fill('not-a-real-password')
-          await page.getByTestId('loginUsernameInput').focus()
-          await assertContrast(
-            page.getByTestId('signIn'),
-            'login username focus',
-          )
-          await page.getByTestId('loginPasswordInput').focus()
-          await assertContrast(
-            page.getByTestId('signIn'),
-            'login password focus',
-          )
-          await page
-            .getByRole('button', {name: 'Forgot password?', exact: true})
-            .hover()
-          await assertContrast(page.getByTestId('signIn'), 'login hover')
-          await expect(page.locator('input')).toHaveCount(2)
-          await page.screenshot({
-            path: `proof-auth-${theme}-${viewport.width}-login.png`,
-          })
-          await page.goto(origin + '/?splash=true')
-          await page.getByTestId('signInButton').waitFor()
-          await assertContrast(page.locator('body'), 'signed-out splash')
-          assert.deepEqual(errors, [])
-        } catch (error) {
-          if (page && !page.isClosed()) {
-            await page.screenshot({
-              path: `proof-auth-${theme}-${viewport.width}-failure.png`,
-            })
-            report.contrastFailure = {
-              theme,
-              viewport,
-              text: await page.locator('body').innerText(),
-            }
-          }
-          throw error
-        } finally {
-          await context.close()
         }
+        await welcomeSignin.focus()
+        await assertContrast(page.getByTestId('welcomeModal'), 'welcome focus')
+        await welcomeSignin.click()
+        await page.getByTestId('loginUsernameInput').waitFor()
+        await page.getByTestId('loginNextButton').waitFor()
+        await page.getByTestId('loginPasswordInput').fill('not-a-real-password')
+        await page.getByTestId('loginUsernameInput').focus()
+        await assertContrast(page.getByTestId('signIn'), 'login username focus')
+        await page.getByTestId('loginPasswordInput').focus()
+        await assertContrast(page.getByTestId('signIn'), 'login password focus')
+        await page
+          .getByRole('button', {name: 'Forgot password?', exact: true})
+          .hover()
+        await assertContrast(page.getByTestId('signIn'), 'login hover')
+        await expect(page.locator('input')).toHaveCount(2)
+        await page.screenshot({
+          path: `proof-auth-${theme}-${viewport.width}-login.png`,
+        })
+        await page.goto(origin + '/?splash=true')
+        await page.getByTestId('signInButton').waitFor()
+        await assertContrast(page.locator('body'), 'signed-out splash')
+        assert.deepEqual(errors, [])
+      } catch (error) {
+        if (page && !page.isClosed()) {
+          await page.screenshot({
+            path: `proof-auth-${theme}-${viewport.width}-failure.png`,
+          })
+          report.contrastFailure = {
+            theme,
+            viewport,
+            text: await page.locator('body').innerText(),
+          }
+        }
+        throw error
+      } finally {
+        await context.close()
       }
-    }),
-  )
+    }
+  }
   report.checks.push(
     'Production welcome/login/splash contrast measured across light/dim/dark desktop and WebKit phone: normal text >=4.5, large text and essential icons/input boundaries >=3, including hover/focus; real two-field sign-in form without login or account writes.',
   )
