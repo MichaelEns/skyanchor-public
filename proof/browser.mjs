@@ -148,8 +148,7 @@ function createFixtureTls() {
 }
 
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  // Launch slowest shards first with a tight stagger so the critical path starts at t=0.
-  const shards = ['navigation', 'sync', 'core', 'startup', 'history']
+  const shards = ['core', 'startup', 'sync', 'navigation', 'history']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
   const sharedTlsJson = JSON.stringify(createFixtureTls())
@@ -168,7 +167,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   }
   const runShard = async (name, index) => {
     if (index > 0)
-      await new Promise(resolve => setTimeout(resolve, index * 1000))
+      await new Promise(resolve => setTimeout(resolve, index * 2000))
     if (shardFailed) return name
     return new Promise((resolve, reject) => {
       const shardStart = Date.now()
@@ -1376,11 +1375,12 @@ async function runBrowserProof() {
         did: loginDid,
         handle,
         service,
-        ...(identifier.includes('@') ? {email: identifier} : {}),
         accessJwt: jwt,
         refreshJwt: refresh,
         pdsUrl: regionalPds,
       }
+      if (identifier.includes('@')) account.email = identifier
+      else delete account.email
       const serviceOrigin = new URL(service).origin
       worker.register(jwt, loginDid, serviceOrigin)
       contextInfo.issuedAccess.push(jwt)
