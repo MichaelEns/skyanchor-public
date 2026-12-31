@@ -200,6 +200,11 @@ module.exports = function (api) {
         'babel-preset-expo',
         {
           lazyImports: true,
+          // Worklets are registered explicitly in `overrides` via `needsWorklets`
+          // with web-specific options; disable the preset's unconditional copy.
+          worklets: false,
+          reanimated: false,
+          ...(isWebBuild || isTest ? {expoUi: false} : {}),
           native: {
             // Disable ESM -> CJS compilation because Metro takes care of it.
             // However, we need it in Jest tests since those run without Metro.
