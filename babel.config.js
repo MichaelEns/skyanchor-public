@@ -69,14 +69,27 @@ const stripSentryDebug = ({types}) => ({
 const isNodeModules = filename =>
   typeof filename === 'string' && /[/\\]node_modules[/\\]/.test(filename)
 
+const isCompiledLocale = filename =>
+  typeof filename === 'string' &&
+  /[/\\]src[/\\]locale[/\\]locales[/\\][^/\\]+[/\\]messages\.ts$/.test(filename)
+
 const isWorkletsNodeModule = filename =>
   /[/\\]node_modules[/\\](?:react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-keyboard-controller|react-native-drawer-layout|react-native-screens|sonner-native|@expo[/\\]ui)[/\\]/.test(
     filename,
   )
 
+const isWebBuild = process.env.EAS_BUILD_PLATFORM === 'web'
+
 const workletsPluginOptions = {
-  bundleMode: process.env.EAS_BUILD_PLATFORM !== 'web',
+  bundleMode: !isWebBuild,
   strictGlobal: true, // optional, but recommended
+  ...(isWebBuild
+    ? {
+        omitNativeOnlyData: true,
+        disableSourceMaps: true,
+        substituteWebPlatformChecks: true,
+      }
+    : {}),
 }
 
 /**
@@ -123,22 +136,9 @@ module.exports = function (api) {
     ],
     overrides: [
       {
-        exclude: isNodeModules,
+        exclude: filename =>
+          isNodeModules(filename) || isCompiledLocale(filename),
         plugins: [
-          ...(!api.env('test')
-            ? [
-                [
-                  'module-resolver',
-                  {
-                    alias: {
-                      // This needs to be mirrored in tsconfig.json
-                      '#': './src',
-                      crypto: './src/platform/crypto.ts',
-                    },
-                  },
-                ],
-              ]
-            : []),
           ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
           ['babel-plugin-react-compiler', {target: '19'}],
           ...(api.env('production') ? ['transform-remove-console'] : []),
@@ -157,7 +157,8 @@ module.exports = function (api) {
         : []),
       {
         exclude: filename =>
-          isNodeModules(filename) && !isWorkletsNodeModule(filename),
+          isCompiledLocale(filename) ||
+          (isNodeModules(filename) && !isWorkletsNodeModule(filename)),
         plugins: [['react-native-worklets/plugin', workletsPluginOptions]], // NOTE: this plugin MUST be last
       },
     ],

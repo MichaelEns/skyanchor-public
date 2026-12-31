@@ -96,6 +96,13 @@ let config = getSentryExpoConfig(import.meta.dirname, {
     }
 
     const resolver: CustomResolver = (context, moduleName, platform) => {
+      if (moduleName === '#' || moduleName.startsWith('#/')) {
+        return context.resolveRequest(
+          context,
+          path.join(projectRoot, 'src', moduleName.slice(2)),
+          platform,
+        )
+      }
       if (moduleName === 'crypto') {
         return context.resolveRequest(
           context,
