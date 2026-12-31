@@ -10,13 +10,30 @@ export function spawnPnpm(invocation, args, options = {}) {
 }
 
 export function spawnPnpmAsync(invocation, args, options = {}) {
+  const {signal, ...spawnOptions} = options
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      resolve({status: 1, signal: 'SIGTERM'})
+      return
+    }
     const child = spawn(invocation.command, [...invocation.args, ...args], {
-      ...options,
+      ...spawnOptions,
       shell: false,
     })
-    child.on('error', reject)
-    child.on('close', (status, signal) => resolve({status, signal}))
+    const onAbort = () => {
+      try {
+        child.kill('SIGTERM')
+      } catch {}
+    }
+    signal?.addEventListener('abort', onAbort, {once: true})
+    child.on('error', error => {
+      signal?.removeEventListener('abort', onAbort)
+      reject(error)
+    })
+    child.on('close', (status, closeSignal) => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve({status, signal: closeSignal})
+    })
   })
 }
 

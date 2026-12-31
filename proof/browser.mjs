@@ -108,34 +108,101 @@ const hasFocusedFlag = process.argv
       arg === '--sequential' ||
       arg.startsWith('--shard='),
   )
+function createFixtureTls() {
+  if (process.env.SKYANCHOR_FIXTURE_TLS_JSON) {
+    return JSON.parse(process.env.SKYANCHOR_FIXTURE_TLS_JSON)
+  }
+  const nativeKeys = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: {type: 'spki', format: 'pem'},
+    privateKeyEncoding: {type: 'pkcs1', format: 'pem'},
+  })
+  const pair = {
+    publicKey: forge.pki.publicKeyFromPem(nativeKeys.publicKey),
+    privateKey: forge.pki.privateKeyFromPem(nativeKeys.privateKey),
+  }
+  const cert = forge.pki.createCertificate()
+  cert.publicKey = pair.publicKey
+  cert.serialNumber = '01'
+  cert.validity.notBefore = new Date(Date.now() - 60_000)
+  cert.validity.notAfter = new Date(Date.now() + 3_600_000)
+  cert.setSubject([{name: 'commonName', value: 'localhost'}])
+  cert.setIssuer(cert.subject.attributes)
+  cert.setExtensions([
+    {name: 'subjectAltName', altNames: [{type: 2, value: 'localhost'}]},
+  ])
+  cert.sign(pair.privateKey, forge.md.sha256.create())
+  const fixtureSpki = createHash('sha256')
+    .update(
+      createPublicKey(forge.pki.publicKeyToPem(pair.publicKey)).export({
+        type: 'spki',
+        format: 'der',
+      }),
+    )
+    .digest('base64')
+  return {
+    keyPem: forge.pki.privateKeyToPem(pair.privateKey),
+    certPem: forge.pki.certificateToPem(cert),
+    fixtureSpki,
+  }
+}
+
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  const shards = ['core', 'startup', 'sync', 'navigation', 'history']
+  // Launch slowest shards first with a tight stagger so the critical path starts at t=0.
+  const shards = ['navigation', 'sync', 'core', 'startup', 'history']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
+  const sharedTlsJson = JSON.stringify(createFixtureTls())
+  const activeShards = new Set()
+  let shardFailed = false
+  const abortShards = () => {
+    shardFailed = true
+    for (const activeChild of activeShards) {
+      try {
+        activeChild.kill('SIGTERM')
+      } catch {}
+    }
+  }
   const runShard = async (name, index) => {
     if (index > 0)
-      await new Promise(resolve => setTimeout(resolve, index * 2000))
+      await new Promise(resolve => setTimeout(resolve, index * 500))
+    if (shardFailed) return name
     return new Promise((resolve, reject) => {
       const shardStart = Date.now()
       const child = spawn(process.execPath, [script, `--shard=${name}`], {
         stdio: 'inherit',
-        env: {...process.env, SKYANCHOR_VERIFIED_PARENT: '1'},
+        env: {
+          ...process.env,
+          SKYANCHOR_VERIFIED_PARENT: '1',
+          SKYANCHOR_FIXTURE_TLS_JSON: sharedTlsJson,
+        },
       })
-      child.on('error', reject)
+      activeShards.add(child)
+      child.on('error', error => {
+        activeShards.delete(child)
+        abortShards()
+        reject(error)
+      })
       child.on('close', (code, signal) => {
+        activeShards.delete(child)
         const elapsed = ((Date.now() - shardStart) / 1000).toFixed(1)
         console.log(`[e2e:${name}] exited (${code ?? signal}) in ${elapsed}s`)
-        if (code !== 0)
+        if (code !== 0) {
+          abortShards()
           reject(
             new Error(
               `Browser proof shard "${name}" failed with ${code ?? signal}`,
             ),
           )
-        else resolve(name)
+        } else resolve(name)
       })
     })
   }
-  await Promise.all(shards.map((name, index) => runShard(name, index)))
+  const settled = await Promise.allSettled(
+    shards.map((name, index) => runShard(name, index)),
+  )
+  const firstFailure = settled.find(entry => entry.status === 'rejected')
+  if (firstFailure) throw firstFailure.reason
   const merged = {
     passed: true,
     shards: {},
@@ -179,34 +246,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   )
   process.exit(0)
 }
-const nativeKeys = generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-  publicKeyEncoding: {type: 'spki', format: 'pem'},
-  privateKeyEncoding: {type: 'pkcs1', format: 'pem'},
-})
-const pair = {
-  publicKey: forge.pki.publicKeyFromPem(nativeKeys.publicKey),
-  privateKey: forge.pki.privateKeyFromPem(nativeKeys.privateKey),
-}
-const cert = forge.pki.createCertificate()
-cert.publicKey = pair.publicKey
-cert.serialNumber = '01'
-cert.validity.notBefore = new Date(Date.now() - 60_000)
-cert.validity.notAfter = new Date(Date.now() + 3_600_000)
-cert.setSubject([{name: 'commonName', value: 'localhost'}])
-cert.setIssuer(cert.subject.attributes)
-cert.setExtensions([
-  {name: 'subjectAltName', altNames: [{type: 2, value: 'localhost'}]},
-])
-cert.sign(pair.privateKey, forge.md.sha256.create())
-const fixtureSpki = createHash('sha256')
-  .update(
-    createPublicKey(forge.pki.publicKeyToPem(pair.publicKey)).export({
-      type: 'spki',
-      format: 'der',
-    }),
-  )
-  .digest('base64')
+const {keyPem, certPem, fixtureSpki} = createFixtureTls()
 let serviceWorkerRevision = 0
 let worker
 let origin
@@ -237,8 +277,8 @@ let checkpointSocketNumber = 0
 let checkpointRequestNumber = 0
 const server = https.createServer(
   {
-    key: forge.pki.privateKeyToPem(pair.privateKey),
-    cert: forge.pki.certificateToPem(cert),
+    key: keyPem,
+    cert: certPem,
   },
   async (request, response) => {
     try {
@@ -1303,7 +1343,7 @@ async function runBrowserProof() {
     })
     await context.setOffline(offline)
   }
-  const cachedSignInTemplates = new Map()
+  let cachedSignInTemplate
   async function signIn(
     current,
     identifier = 'fixture@example.test',
@@ -1316,13 +1356,7 @@ async function runBrowserProof() {
     const hasSession =
       originStorage?.some(entry => entry.name === 'BSKY_STORAGE') ?? false
     const contextInfo = contextOwners.get(current.context())
-    if (
-      !welcomeState &&
-      !hasSession &&
-      cachedSignInTemplates.has(identifier) &&
-      contextInfo
-    ) {
-      const cachedSignInTemplate = cachedSignInTemplates.get(identifier)
+    if (!welcomeState && !hasSession && cachedSignInTemplate && contextInfo) {
       const loginDid =
         identifier === 'other@example.test' ? didB : contextInfo.owner
       const handle = loginDid === didB ? 'other.test' : 'reader.test'
@@ -1335,6 +1369,7 @@ async function runBrowserProof() {
         ...baseAccount,
         did: loginDid,
         handle,
+        ...(identifier.includes('@') ? {email: identifier} : {}),
         accessJwt: jwt,
         refreshJwt: refresh,
         pdsUrl: regionalPds,
@@ -1372,7 +1407,9 @@ async function runBrowserProof() {
         .locator('[data-skyanchor-key]')
         .first()
         .waitFor({timeout: 30_000})
-      await current.waitForTimeout(500)
+      await current
+        .getByTestId('skyanchor-reading-button')
+        .waitFor({timeout: 30_000})
       return
     }
     const welcomeShown =
@@ -1508,13 +1545,13 @@ async function runBrowserProof() {
       .first()
       .waitFor({timeout: 30_000})
     await current.waitForTimeout(500)
-    if (!welcomeState && !cachedSignInTemplates.has(identifier)) {
+    if (!welcomeState && !cachedSignInTemplate) {
       const captured = await current.evaluate(() => ({
         bskyStorage: localStorage.getItem('BSKY_STORAGE'),
         welcomeModalShown: localStorage.getItem('welcomeModalShown'),
       }))
       if (captured.bskyStorage) {
-        cachedSignInTemplates.set(identifier, captured)
+        cachedSignInTemplate = captured
       }
     }
   }
