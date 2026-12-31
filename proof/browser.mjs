@@ -1157,10 +1157,13 @@ async function runBrowserProof() {
   const browserChannel =
     process.env.SKYANCHOR_BROWSER_CHANNEL ??
     (process.platform === 'win32' ? 'msedge' : undefined)
-  desktopBrowser = await chromium.launch({
-    ...(browserChannel ? {channel: browserChannel} : {}),
-    args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-  })
+  ;[desktopBrowser, phoneBrowser] = await Promise.all([
+    chromium.launch({
+      ...(browserChannel ? {channel: browserChannel} : {}),
+      args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+    }),
+    webkit.launch(),
+  ])
   report.desktopBrowser = {
     channel: browserChannel ?? 'chromium',
     version: desktopBrowser.version(),
@@ -1169,39 +1172,44 @@ async function runBrowserProof() {
     Number.parseInt(report.desktopBrowser.version, 10) >= 157,
     'Chromium 157+ is required for upstream no-store streamed-response completion; select an installed fixed browser with SKYANCHOR_BROWSER_CHANNEL',
   )
-  phoneBrowser = await webkit.launch()
-  desktop = await desktopBrowser.newContext({
-    viewport: {width: 1280, height: 900},
-    ignoreHTTPSErrors: true,
-    serviceWorkers: 'block',
-  })
-  phone = await phoneBrowser.newContext({
-    viewport: {width: 390, height: 844},
-    userAgent: devices['iPhone 13'].userAgent,
-    isMobile: true,
-    hasTouch: true,
-    ignoreHTTPSErrors: true,
-    serviceWorkers: 'block',
-  })
-  // Windows WebKit retains Win32 even with mobile emulation; match iPhone keymaps.
-  await phone.addInitScript(() => {
-    Object.defineProperty(navigator, 'platform', {get: () => 'iPhone'})
-  })
-  await phone.addInitScript(installViewportFixture)
-  await desktop.addInitScript(() => {
-    Object.defineProperty(window, 'visualViewport', {
-      value: undefined,
-      configurable: true,
-    })
-  })
   report.contexts = [
     'Chromium desktop 1280x900; service workers blocked so all upstream traffic is intercepted',
     'WebKit simulated phone 390x844; not a physical iPhone; service workers blocked for mock isolation',
   ]
-  await Promise.all([mockUpstream(desktop), mockUpstream(phone)])
-  page = await desktop.newPage()
-  const phonePage = await phone.newPage()
-  for (const current of [page, phonePage]) {
+  const needsDefaultPages =
+    shard !== 'sync' && shard !== 'navigation' && shard !== 'history'
+  let phonePage
+  if (needsDefaultPages) {
+    ;[desktop, phone] = await Promise.all([
+      desktopBrowser.newContext({
+        viewport: {width: 1280, height: 900},
+        ignoreHTTPSErrors: true,
+        serviceWorkers: 'block',
+      }),
+      phoneBrowser.newContext({
+        viewport: {width: 390, height: 844},
+        userAgent: devices['iPhone 13'].userAgent,
+        isMobile: true,
+        hasTouch: true,
+        ignoreHTTPSErrors: true,
+        serviceWorkers: 'block',
+      }),
+    ])
+    // Windows WebKit retains Win32 even with mobile emulation; match iPhone keymaps.
+    await phone.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', {get: () => 'iPhone'})
+    })
+    await phone.addInitScript(installViewportFixture)
+    await desktop.addInitScript(() => {
+      Object.defineProperty(window, 'visualViewport', {
+        value: undefined,
+        configurable: true,
+      })
+    })
+    await Promise.all([mockUpstream(desktop), mockUpstream(phone)])
+    ;[page, phonePage] = await Promise.all([desktop.newPage(), phone.newPage()])
+  }
+  for (const current of needsDefaultPages ? [page, phonePage] : []) {
     const label = current === phonePage ? 'webkit' : 'chromium'
     const isPollRequest = request =>
       /^https:\/\/bsky\.social\/xrpc\/(?:chat\.bsky\.convo\.getLog|app\.bsky\.notification\.listNotifications)(?:\?|$)/.test(
@@ -1591,6 +1599,21 @@ async function runBrowserProof() {
         report,
       }),
     )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1797,21 +1820,6 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
-      }),
-    )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
       }),
     )
     assert.deepEqual(errors, [])
