@@ -1855,7 +1855,7 @@ let PostFeed = ({
       Math.max(headerOffset, 32) * (IS_WEB ? 1 : 2) +
       (IS_WEB ? bottomBarOffset : 0)
 
-    return isFetchingNextPage ? (
+    return isFetchingNextPage && !(isError && !isEmpty) ? (
       <View style={[styles.feedFooter]}>
         <ActivityIndicator />
         <View style={{height: offset}} />
@@ -1871,6 +1871,8 @@ let PostFeed = ({
     )
   }, [
     isFetchingNextPage,
+    isError,
+    isEmpty,
     shouldRenderPageFillLimit,
     shouldRenderEndOfFeed,
     renderEndOfFeed,

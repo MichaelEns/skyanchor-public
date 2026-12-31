@@ -49,10 +49,10 @@ const place = {
   offset: -41,
   neighbors: [],
 }
-function clientWithPosts() {
+function clientWithPosts(posts: app.bsky.feed.defs.PostView[] = [post]) {
   const call = jest.fn(() =>
     Promise.resolve(
-      new Response(JSON.stringify({posts: [post]}), {
+      new Response(JSON.stringify({posts}), {
         headers: {'content-type': 'application/json'},
       }),
     ),
@@ -540,4 +540,82 @@ it('retains same-URI distinct reposts and reply contexts across composition with
   expect(tuner.tune([later])).toHaveLength(0)
   const followingTuner = new FeedTuner([FeedTuner.dedupThreads])
   expect(followingTuner.tune([{post}, repost, later])).toHaveLength(1)
+})
+
+it('falls back to readingTailNeighbors when the exact cached tail is unavailable', async () => {
+  const neighborPost = {
+    ...post,
+    uri: `at://${did}/app.bsky.feed.post/neighbor` as const,
+  }
+  const olderPost = {
+    ...post,
+    uri: `at://${did}/app.bsky.feed.post/older1` as const,
+  }
+  const missingTail = rawKey({
+    post: {...post, uri: `at://${did}/app.bsky.feed.post/deleted` as const},
+  })
+  const neighborKey = rawKey({post: neighborPost})
+  const {client} = clientWithPosts([neighborPost, olderPost])
+  mockFetch.mockReset()
+  mockFetch.mockImplementation(({cursor}: {cursor?: string}) => {
+    if (!cursor) {
+      return Promise.resolve({
+        feed: [{post: neighborPost}, {post: olderPost}],
+        cursor: 'next-cursor',
+      })
+    }
+    return Promise.resolve({feed: [], cursor: undefined})
+  })
+
+  const result = await loadOlderReadingWindow(
+    did,
+    client,
+    missingTail,
+    'following',
+    new AbortController().signal,
+    [neighborKey],
+  )
+  expect(result.feed.map(item => item.post.uri)).toEqual([olderPost.uri])
+  expect(result.cursor).toBe('next-cursor')
+})
+
+it('advances subsequent pages when the matched tail sits at the end of a page', async () => {
+  const tailPost = {
+    ...post,
+    uri: `at://${did}/app.bsky.feed.post/tail` as const,
+  }
+  const olderPost = {
+    ...post,
+    uri: `at://${did}/app.bsky.feed.post/older2` as const,
+  }
+  const {client} = clientWithPosts([tailPost, olderPost])
+  mockFetch.mockReset()
+  mockFetch.mockImplementation(({cursor}: {cursor?: string}) => {
+    if (!cursor) {
+      return Promise.resolve({
+        feed: [{post: tailPost}],
+        cursor: 'page-2',
+      })
+    }
+    if (cursor === 'page-2') {
+      return Promise.resolve({
+        feed: [{post: tailPost}],
+        cursor: 'page-3',
+      })
+    }
+    return Promise.resolve({
+      feed: [{post: olderPost}],
+      cursor: 'page-4',
+    })
+  })
+
+  const result = await loadOlderReadingWindow(
+    did,
+    client,
+    rawKey({post: tailPost}),
+    'following',
+    new AbortController().signal,
+  )
+  expect(result.feed.map(item => item.post.uri)).toEqual([olderPost.uri])
+  expect(result.cursor).toBe('page-4')
 })

@@ -550,18 +550,85 @@ export async function loadOlderReadingWindow(
   tail: string,
   identity: ReadingFeed,
   signal: AbortSignal,
+  tailNeighbors: string[] = [],
 ) {
-  const page = await recoverRemoteWindow(
-    did,
-    client,
-    {version: 1, anchor: tail, offset: 0, neighbors: []},
-    identity,
-    () => !signal.aborted,
-    signal,
-  )
-  const index = page.feed.findIndex(item => rawKey(item) === tail)
+  const candidates = [tail, ...tailNeighbors.filter(key => key && key !== tail)]
+  const seenKeys = new Set(candidates)
+  let page: FeedPageUnselected | undefined
+  let matchedKey: string | undefined
+  let lastUnavailable: RemoteRecoveryError | undefined
+
+  for (const candidate of candidates) {
+    try {
+      page = await recoverRemoteWindow(
+        did,
+        client,
+        {version: 1, anchor: candidate, offset: 0, neighbors: []},
+        identity,
+        () => !signal.aborted,
+        signal,
+      )
+      matchedKey = candidate
+      break
+    } catch (error) {
+      if (
+        error instanceof RemoteRecoveryError &&
+        error.reason === 'unavailable'
+      ) {
+        lastUnavailable = error
+        continue
+      }
+      throw error
+    }
+  }
+
+  if (!page || !matchedKey) {
+    throw lastUnavailable ?? new RemoteRecoveryError('unavailable')
+  }
+
+  const index = page.feed.findIndex(item => rawKey(item) === matchedKey)
   if (index === -1) throw new RemoteRecoveryError('unavailable')
-  return {...page, feed: page.feed.slice(index + 1)}
+
+  let older = page.feed.slice(index + 1).filter(item => {
+    const key = rawKey(item)
+    if (seenKeys.has(key)) return false
+    seenKeys.add(key)
+    return true
+  })
+  let nextCursor = page.cursor
+  const seenCursors = new Set<string>(nextCursor ? [nextCursor] : [])
+
+  /*
+   * When the matched tail was at the end of a page (or followed only by items
+   * already in the restored window), advance up to 5 subsequent pages so
+   * tapping "Retry older posts" loads actual older items instead of an empty
+   * slice.
+   */
+  for (let extra = 0; extra < 5 && older.length === 0 && nextCursor; extra++) {
+    signal.throwIfAborted()
+    const nextPage = await page.api.fetch({
+      cursor: nextCursor,
+      limit: 30,
+      signal,
+    })
+    const batch = nextPage.feed.filter(item => {
+      const key = rawKey(item)
+      if (seenKeys.has(key)) return false
+      seenKeys.add(key)
+      return true
+    })
+    if (batch.length > 0) {
+      older = batch
+    }
+    if (!nextPage.cursor || seenCursors.has(nextPage.cursor)) {
+      nextCursor = undefined
+      break
+    }
+    seenCursors.add(nextPage.cursor)
+    nextCursor = nextPage.cursor
+  }
+
+  return {...page, cursor: nextCursor, feed: older}
 }
 
 /** Revalidate every saved post and reply context through the active, labeler-configured appview. */
@@ -658,11 +725,20 @@ export async function restoreWindow(
   })
   const api = readingFeedAPI(client, identity)
   if (recovery) return {...recovery.page, feed}
+  const readingTail = feed.length ? rawKey(feed[feed.length - 1]) : undefined
+  const readingTailNeighbors =
+    feed.length > 1
+      ? feed
+          .slice(Math.max(0, feed.length - 9), feed.length - 1)
+          .reverse()
+          .map(item => rawKey(item))
+      : undefined
   return {
     api,
     feed,
     cursor: undefined,
-    readingTail: feed.length ? rawKey(feed[feed.length - 1]) : undefined,
+    readingTail,
+    readingTailNeighbors,
     fetchedAt: Date.now(),
   }
 }

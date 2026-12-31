@@ -82,7 +82,13 @@ export interface FeedParams {
 }
 
 type RQPageParam =
-  {cursor: string | undefined; api: FeedAPI; readingTail?: string} | undefined
+  | {
+      cursor: string | undefined
+      api: FeedAPI
+      readingTail?: string
+      readingTailNeighbors?: string[]
+    }
+  | undefined
 
 export const RQKEY_ROOT = 'post-feed'
 export function RQKEY(feedDesc: FeedDescriptor, params?: FeedParams) {
@@ -121,6 +127,7 @@ export interface FeedPageUnselected {
   api: FeedAPI
   cursor: string | undefined
   readingTail?: string
+  readingTailNeighbors?: string[]
   feed: app.bsky.feed.defs.FeedViewPost[]
   fetchedAt: number
 }
@@ -211,6 +218,7 @@ export function usePostFeedQuery(
           pageParam.readingTail,
           feedDesc,
           signal,
+          pageParam.readingTailNeighbors,
         )
       }
       if (
@@ -273,7 +281,12 @@ export function usePostFeedQuery(
             api: lastPage.api,
             cursor: lastPage.cursor,
             ...(lastPage.readingTail
-              ? {readingTail: lastPage.readingTail}
+              ? {
+                  readingTail: lastPage.readingTail,
+                  ...(lastPage.readingTailNeighbors?.length
+                    ? {readingTailNeighbors: lastPage.readingTailNeighbors}
+                    : {}),
+                }
               : {}),
           }
         : undefined,

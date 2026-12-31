@@ -712,6 +712,28 @@ it('anchors to the first fully-in-viewport row and keeps anchoring during long >
       topBeforeLongMomentumResize,
     )
 
+    // Releasing a touch pan while the mounted range still covers the viewport
+    // defers recompute until scrollend/idle so momentum is not interrupted.
+    const rangeBeforeRelease = {
+      start: result.current.start,
+      end: result.current.end,
+    }
+    act(() => {
+      for (const fn of listeners.get('touchstart') ?? []) {
+        fn({touches: [{clientY: 400}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('touchmove') ?? []) {
+        fn({touches: [{clientY: 380}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('touchend') ?? []) {
+        fn({} as Event)
+      }
+    })
+    expect({
+      start: result.current.start,
+      end: result.current.end,
+    }).toEqual(rangeBeforeRelease)
+
     unmount()
   } finally {
     nowSpy.mockRestore()
