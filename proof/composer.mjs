@@ -32,7 +32,6 @@ export async function verifyComposer(current, phone) {
   await editor.pressSequentially('SkyAnchor')
   await editor.press('Enter')
   await editor.pressSequentially('second line ')
-  await editor.focus()
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
   await editor.press('End')
