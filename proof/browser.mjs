@@ -1581,6 +1581,16 @@ async function runBrowserProof() {
         report,
       }),
     )
+    await timeStep('verifyLocalSaving', () =>
+      verifyLocalSaving({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+      }),
+    )
     assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     report.passed = true
@@ -1662,16 +1672,6 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
-      }),
-    )
-    await timeStep('verifyLocalSaving', () =>
-      verifyLocalSaving({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
       }),
     )
     assert.deepEqual(errors, [])

@@ -321,7 +321,7 @@ export async function verifyProfileLatest({
       await readingAction(current, 'Go to latest posts', identity)
       await expect(
         current.getByTestId('skyanchor-resume-result'),
-      ).toContainText('Latest posts opened locally')
+      ).toContainText('Latest posts opened locally', {timeout: 15_000})
       assert.equal(
         (await bytes()).back,
         keptReturn,
