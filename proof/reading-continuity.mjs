@@ -564,6 +564,7 @@ export async function verifyReadingContinuity({
   worker,
   report,
   entries,
+  includeSubSuites = true,
 }) {
   const did = 'did:plc:pppppppppppppppppppppppp'
   const contexts = []
@@ -791,32 +792,34 @@ export async function verifyReadingContinuity({
     return {row: confirmedPlace, samples}
   }
   try {
-    await verifyForegroundReading({
-      desktopBrowser,
-      phoneBrowser,
-      mockUpstream,
-      signIn,
-      worker,
-      report,
-      entries,
-    })
-    await verifyReadingBoundaries({
-      desktopBrowser,
-      phoneBrowser,
-      mockUpstream,
-      signIn,
-      worker,
-      report,
-      entries,
-    })
-    await verifyNativeTouchReading({
-      desktopBrowser,
-      mockUpstream,
-      signIn,
-      worker,
-      report,
-      entries,
-    })
+    if (includeSubSuites) {
+      await verifyForegroundReading({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      })
+      await verifyReadingBoundaries({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      })
+      await verifyNativeTouchReading({
+        desktopBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      })
+    }
     assert.equal(await cloud(), null)
     const source = await fresh()
     await scrollReading(source.page, 1100)
