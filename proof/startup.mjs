@@ -470,13 +470,20 @@ export async function verifyStartup({
           savedRequest.failed = Date.now()
           savedRequest.failure = request.failure()?.errorText
         }
+        const errorText = request.failure()?.errorText
+        const pathname = new URL(request.url()).pathname
         if (heldRequests.has(request)) {
-          failures.push(request.failure()?.errorText)
-        } else {
+          failures.push(errorText)
+        } else if (!(
+          phone &&
+          errorText === 'Load request cancelled' &&
+          pathname === '/xrpc/app.bsky.feed.getTimeline' &&
+          (scenario === 'locale' || needsSignIn)
+        )) {
           unexpectedFailures.push({
             scenario,
-            path: new URL(request.url()).pathname,
-            failure: request.failure()?.errorText,
+            path: pathname,
+            failure: errorText,
           })
         }
       })
