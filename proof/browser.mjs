@@ -1583,16 +1583,33 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyDeviceCheckpoints', () =>
-      verifyDeviceCheckpoints({
+    await timeStep('verifyProfileLatest(profile)', () =>
+      verifyProfileLatest({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
+        author: didSharon,
+        original: authorFeeds.get(didSharon),
+        origin,
         report,
-        holdApi,
+        labeler: api.moderation.did,
+      }),
+    )
+    await timeStep('verifyYouTube', () =>
+      verifyYouTube({
+        desktopBrowser,
+        phoneBrowser,
+        mockUpstream,
+        signIn,
         entries,
+        origin,
+        report,
+        desktopLaunchOptions: {
+          ...(browserChannel ? {channel: browserChannel} : {}),
+          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
+        },
       }),
     )
     assert.deepEqual(errors, [])
@@ -1642,18 +1659,16 @@ async function runBrowserProof() {
         report,
       }),
     )
-    await timeStep('verifyProfileLatest(profile)', () =>
-      verifyProfileLatest({
+    await timeStep('verifyDeviceCheckpoints', () =>
+      verifyDeviceCheckpoints({
         desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
         worker,
-        author: didSharon,
-        original: authorFeeds.get(didSharon),
-        origin,
         report,
-        labeler: api.moderation.did,
+        holdApi,
+        entries,
       }),
     )
     await timeStep('verifySettlement', () =>
@@ -1666,8 +1681,9 @@ async function runBrowserProof() {
         entries,
       }),
     )
-    await timeStep('verifyScrollInput', () =>
-      verifyScrollInput({
+    await timeStep('verifyLocalSaving', () =>
+      verifyLocalSaving({
+        desktopBrowser,
         phoneBrowser,
         mockUpstream,
         signIn,
@@ -1710,16 +1726,6 @@ async function runBrowserProof() {
         holdApi,
       }),
     )
-    await timeStep('verifyLocalSaving', () =>
-      verifyLocalSaving({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        worker,
-        report,
-      }),
-    )
     await timeStep('verifyJumpUndo', () =>
       verifyJumpUndo({
         desktopBrowser,
@@ -1745,6 +1751,15 @@ async function runBrowserProof() {
         report,
         labeler: api.moderation.did,
         followingFeed: true,
+      }),
+    )
+    await timeStep('verifyScrollInput', () =>
+      verifyScrollInput({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
       }),
     )
     assert.deepEqual(errors, [])
@@ -1799,21 +1814,6 @@ async function runBrowserProof() {
         worker,
         report,
         entries,
-      }),
-    )
-    await timeStep('verifyYouTube', () =>
-      verifyYouTube({
-        desktopBrowser,
-        phoneBrowser,
-        mockUpstream,
-        signIn,
-        entries,
-        origin,
-        report,
-        desktopLaunchOptions: {
-          ...(browserChannel ? {channel: browserChannel} : {}),
-          args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
-        },
       }),
     )
     assert.deepEqual(errors, [])
