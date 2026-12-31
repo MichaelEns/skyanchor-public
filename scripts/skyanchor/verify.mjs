@@ -6,6 +6,8 @@ import {pnpmCommand, spawnPnpm, spawnPnpmAsync} from './pnpm-cli.mjs'
 import {releaseCommands} from './release-commands.mjs'
 import {createHash} from 'node:crypto'
 
+const fastOnly = process.argv.includes('--fast')
+
 if (process.env.SKYANCHOR_ZOD_CANDIDATE)
   throw new Error('Candidate Zod tests cannot establish an installed release')
 if (
@@ -51,6 +53,7 @@ const commandIndex = new Map(commands.map((command, index) => [command, index]))
 const results = new Array(commands.length)
 
 function writeReport() {
+  if (fastOnly) return
   report.commands = results.filter(Boolean)
   fs.writeFileSync(
     'proof-release-report.json',
@@ -157,8 +160,12 @@ const fastWave1Names = [
 ]
 const typecheckCmd = byName('typecheck')
 const runWave1 = command =>
-  runCommand(command, undefined, {lowPriority: true, signal: wave1Abort.signal})
+  runCommand(command, undefined, {
+    lowPriority: !fastOnly,
+    signal: wave1Abort.signal,
+  })
 if (testCmd) wave1Tasks.push(() => runWave1(testCmd))
+if (fastOnly && typecheckCmd) wave1Tasks.push(() => runWave1(typecheckCmd))
 for (const name of fastWave1Names) {
   const cmd = byName(name)
   if (cmd) wave1Tasks.push(() => runWave1(cmd))
@@ -168,7 +175,7 @@ if (miniflareChain.length) {
     for (const step of miniflareChain) await runWave1(step)
   })
 }
-if (typecheckCmd) wave1Tasks.push(() => runWave1(typecheckCmd))
+if (!fastOnly && typecheckCmd) wave1Tasks.push(() => runWave1(typecheckCmd))
 
 const scheduledWave1Names = new Set([
   'build-web',
@@ -281,7 +288,7 @@ async function installWebkitDeps(signal) {
  */
 const metroWorkers = String(Math.max(2, Math.min(4, os.availableParallelism())))
 const installWebkit =
-  process.env.SKYANCHOR_INSTALL_WEBKIT === '1'
+  !fastOnly && process.env.SKYANCHOR_INSTALL_WEBKIT === '1'
     ? (async () => {
         const started = Date.now()
         console.log('[verify] start: playwright install webkit + deps')
@@ -315,7 +322,7 @@ const recordWave1Failure = error => {
   throw error
 }
 const wave1Branches = [
-  buildWeb
+  !fastOnly && buildWeb
     ? runCommand(
         buildWeb,
         {
@@ -325,13 +332,18 @@ const wave1Branches = [
         {signal: wave1Abort.signal},
       ).catch(recordWave1Failure)
     : Promise.resolve(),
-  runPool(wave1Tasks, 2, wave1Abort).catch(recordWave1Failure),
+  runPool(wave1Tasks, fastOnly ? 3 : 2, wave1Abort).catch(recordWave1Failure),
   installWebkit.catch(recordWave1Failure),
 ]
 const wave1Settled = await Promise.allSettled(wave1Branches)
 if (firstWave1Error) throw firstWave1Error
 const wave1Failure = wave1Settled.find(entry => entry.status === 'rejected')
 if (wave1Failure) throw wave1Failure.reason
+
+if (fastOnly) {
+  console.log('[verify:fast] all fast static and unit checks passed')
+  process.exit(0)
+}
 
 /*
  * Wave 2: post-export checks, security gate, and sharded browser E2E run
