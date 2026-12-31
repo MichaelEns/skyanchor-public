@@ -148,7 +148,7 @@ function createFixtureTls() {
 }
 
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  const shards = ['startup', 'core', 'sync', 'navigation', 'history']
+  const shards = ['history', 'startup', 'sync', 'navigation', 'core']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
   const sharedTlsJson = JSON.stringify(createFixtureTls())
@@ -1824,9 +1824,10 @@ async function runBrowserProof() {
         entries,
       }),
     )
-    await timeStep('verifyNativeTouchReading', () =>
-      verifyNativeTouchReading({
+    await timeStep('verifyReadingBoundaries', () =>
+      verifyReadingBoundaries({
         desktopBrowser,
+        phoneBrowser,
         mockUpstream,
         signIn,
         worker,
@@ -2369,42 +2370,48 @@ async function runBrowserProof() {
     ),
     'Actual handle sign-in authenticates at the resolved regional PDS',
   )
-  await timeStep('welcomeStates', async () => {
-    for (const welcomeState of [
-      'transition',
-      'dismissed',
-      'auth-entry',
-      'shown',
-    ]) {
-      const noWelcomeContext = await desktopBrowser.newContext({
-        viewport: {width: 1280, height: 900},
-        serviceWorkers: 'block',
-      })
-      try {
-        await mockUpstream(noWelcomeContext)
-        const noWelcomePage = await noWelcomeContext.newPage()
-        noWelcomePage.on('pageerror', error => errors.push(error.message))
-        noWelcomePage.on('response', response => {
-          if (
-            response.status() >= 400 &&
-            !response.url().includes('com.atproto.repo.getRecord')
-          )
-            errors.push(`${response.status()} ${response.url().split('?')[0]}`)
+  if (shard !== 'core') {
+    await timeStep('welcomeStates', async () => {
+      for (const welcomeState of [
+        'transition',
+        'dismissed',
+        'auth-entry',
+        'shown',
+      ]) {
+        const noWelcomeContext = await desktopBrowser.newContext({
+          viewport: {width: 1280, height: 900},
+          serviceWorkers: 'block',
         })
-        if (welcomeState === 'shown') {
-          await noWelcomePage.goto(origin + '/')
-          await noWelcomePage.getByTestId('welcomeModal').waitFor()
-          await noWelcomePage
-            .getByRole('button', {name: 'Close welcome modal', exact: true})
-            .click()
-          await expect(noWelcomePage.getByTestId('welcomeModal')).toHaveCount(0)
+        try {
+          await mockUpstream(noWelcomeContext)
+          const noWelcomePage = await noWelcomeContext.newPage()
+          noWelcomePage.on('pageerror', error => errors.push(error.message))
+          noWelcomePage.on('response', response => {
+            if (
+              response.status() >= 400 &&
+              !response.url().includes('com.atproto.repo.getRecord')
+            )
+              errors.push(
+                `${response.status()} ${response.url().split('?')[0]}`,
+              )
+          })
+          if (welcomeState === 'shown') {
+            await noWelcomePage.goto(origin + '/')
+            await noWelcomePage.getByTestId('welcomeModal').waitFor()
+            await noWelcomePage
+              .getByRole('button', {name: 'Close welcome modal', exact: true})
+              .click()
+            await expect(noWelcomePage.getByTestId('welcomeModal')).toHaveCount(
+              0,
+            )
+          }
+          await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
+        } finally {
+          await noWelcomeContext.close()
         }
-        await signIn(noWelcomePage, 'fixture@example.test', welcomeState)
-      } finally {
-        await noWelcomeContext.close()
       }
-    }
-  })
+    })
+  }
   report.checks.push(
     'Production sign-in resolves a new gesture only after the actual welcome phase is ready: fresh/open, late presentation after an initial outer lookup, real dismissal, previously shown preference across navigation, or isolated pre-timer auth entry. Each phase has one eligible action and completes two-field fake-account Home navigation; advancing the clock with login fields visible never presents welcome over auth entry.',
   )
@@ -3790,6 +3797,16 @@ async function runBrowserProof() {
     'Logged-out Chromium app root registers PWA; manifest/icons, private API denied/no-store, zero caches, capture-failure refusal, waiting update prompt and explicit activation/reload passed. Exported SW carries the production input hash; the fixture appends a second revision to simulate a subsequent release without changing app inputs.',
   )
   if (shard === 'core') {
+    await timeStep('verifyNativeTouchReading', () =>
+      verifyNativeTouchReading({
+        desktopBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
+      }),
+    )
     assert.deepEqual(unexpected, [])
     report.fixtureTrust =
       'Chromium trusts only the ephemeral fixture key SPKI; no global certificate bypass, persisted key or system trust-store change. Does not prove production certificate installation.'
