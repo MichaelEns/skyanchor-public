@@ -1902,7 +1902,9 @@ async function runBrowserProof() {
               response.status() >= 400 &&
               !response.url().includes('com.atproto.repo.getRecord')
             )
-              errors.push(`${response.status()} ${response.url().split('?')[0]}`)
+              errors.push(
+                `${response.status()} ${response.url().split('?')[0]}`,
+              )
           })
           if (welcomeState === 'shown') {
             await noWelcomePage.goto(origin + '/')
