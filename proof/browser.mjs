@@ -3558,10 +3558,9 @@ async function runBrowserProof() {
     await closeReadingPanel(page)
     await closeReadingPanel(phonePage)
   }
-  report.composer = await timeStep('verifyComposer', async () => [
-    await verifyComposer(page, false),
-    await verifyComposer(phonePage, true),
-  ])
+  report.composer = await timeStep('verifyComposer', () =>
+    Promise.all([verifyComposer(page, false), verifyComposer(phonePage, true)]),
+  )
   report.checks.push(
     'Production Tiptap 3 custom composer passes desktop/phone paste, emoji, multiline, undo/redo, mention/tag/link, composition and navigation checks without publishing; own-__proto__ DOMSerializer advisory payload cannot inherit executable attributes.',
   )
