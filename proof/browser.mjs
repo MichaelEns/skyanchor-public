@@ -167,7 +167,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   }
   const runShard = async (name, index) => {
     if (index > 0)
-      await new Promise(resolve => setTimeout(resolve, index * 1000))
+      await new Promise(resolve => setTimeout(resolve, index * 2000))
     if (shardFailed) return name
     return new Promise((resolve, reject) => {
       const shardStart = Date.now()
