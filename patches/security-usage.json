@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "scope": "Reviewed personal static-web release commands only, not general Expo/native/Atlas tooling safety. No exemption may apply to a bundled browser or Worker package.",
   "lockSha256": "e2956efc512187edbf90156856e59700dec77e0669bd52c7dc7ed6caeb798aba",
-  "boundarySha256": "f4140f2fa127c5930f4dc68e27e5d2da87a5408b619e1a976f27c31d22615fb5",
+  "boundarySha256": "f6e77fb62a138ea630de81aa631cf3fe879370513bc75acdddce23e0704f5b2a",
   "boundaryFiles": [
     ".gitattributes",
     "worker/index.ts",
@@ -58,6 +58,7 @@
     ".github/workflows/skyanchor-candidate.yml",
     ".github/workflows/skyanchor-upstream.yml",
     ".github/workflows/skyanchor-owner-merge.yml",
+    ".github/workflows/skyanchor-pr-fast.yml",
     ".github/workflows/asset-notices.yml",
     ".github/workflows/zizmor.yml"
   ],

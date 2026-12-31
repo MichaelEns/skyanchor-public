@@ -1,0 +1,37 @@
+name: SkyAnchor PR fast check
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: skyanchor-pr-fast-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fast-check:
+    name: SkyAnchor PR fast check
+    if: github.repository == 'MichaelEns/skyanchor-public' && github.event.repository.private == false && vars.SKYANCHOR_ZERO_SPEND_VERIFIED == 'true' && vars.SKYANCHOR_AUTOMATION_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.22.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 11.28.5
+          standalone: false
+      - run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
+      - name: Resolve installed pnpm executable
+        shell: pwsh
+        run: |
+          $candidates = @(Get-Command pnpm -CommandType Application -ErrorAction Stop | Select-Object -ExpandProperty Source)
+          $env:SKYANCHOR_PNPM_CANDIDATES = ConvertTo-Json -InputObject $candidates -Compress
+          $binary = @(node scripts/skyanchor/pnpm-cli.mjs resolve)
+          if ($LASTEXITCODE -ne 0 -or $binary.Count -ne 1) { throw 'Pinned pnpm discovery failed' }
+          "SKYANCHOR_PNPM_BINARY=$($binary[0])" >> $env:GITHUB_ENV
+      - run: node scripts/skyanchor/verify.mjs --fast
