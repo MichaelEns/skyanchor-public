@@ -792,9 +792,11 @@ export async function verifyThreadBack({
           Math.abs(late.offset - continued.offset) <= 2,
           'Late layout must follow resumed reading, not the previous departure/checkpoint',
         )
-        await page
-          .locator('[data-fixture-thread-late]')
-          .evaluate(node => node.remove())
+        await page.evaluate(() =>
+          document
+            .querySelectorAll('[data-fixture-thread-late]')
+            .forEach(node => node.remove()),
+        )
         await page.waitForTimeout(300)
         assert.deepEqual(
           await cloudBytes(),
