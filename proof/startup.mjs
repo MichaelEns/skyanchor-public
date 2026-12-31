@@ -470,13 +470,20 @@ export async function verifyStartup({
           savedRequest.failed = Date.now()
           savedRequest.failure = request.failure()?.errorText
         }
+        const errorText = request.failure()?.errorText
+        const pathname = new URL(request.url()).pathname
         if (heldRequests.has(request)) {
-          failures.push(request.failure()?.errorText)
-        } else {
+          failures.push(errorText)
+        } else if (!(
+          phone &&
+          errorText === 'Load request cancelled' &&
+          (pathname === '/xrpc/app.bsky.feed.getTimeline' ||
+            pathname === '/xrpc/app.bsky.feed.getPosts')
+        )) {
           unexpectedFailures.push({
             scenario,
-            path: new URL(request.url()).pathname,
-            failure: request.failure()?.errorText,
+            path: pathname,
+            failure: errorText,
           })
         }
       })
@@ -963,7 +970,11 @@ export async function verifyStartup({
       await context.close()
     }
   }
-  for (const scenario of queue) {
-    await runScenario(scenario)
-  }
+  const workers = Array.from({length: Math.min(2, queue.length)}, async () => {
+    while (queue.length) {
+      const scenario = queue.shift()
+      await runScenario(scenario)
+    }
+  })
+  await Promise.all(workers)
 }

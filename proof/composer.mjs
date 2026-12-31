@@ -28,21 +28,42 @@ export async function verifyComposer(current, phone) {
     await expect(editor).toHaveText('')
   }
   await expect(editor).toBeVisible()
-  await clear()
-  await editor.pressSequentially('SkyAnchor')
-  await editor.press('Enter')
-  await editor.pressSequentially('second line ')
+  // Wait for Composer's zoom_fade_in (0.1s delay + 0.3s duration) to finish so
+  // WebKit does not blur the contenteditable editor mid-typing when the
+  // animation settles.
+  await dialog.evaluate(el =>
+    Promise.all(
+      el.getAnimations({subtree: true}).map(a => a.finished.catch(() => {})),
+    ),
+  )
+  await expect
+    .poll(
+      async () => {
+        await clear()
+        await editor.pressSequentially('SkyAnchor', {delay: 10})
+        await editor.press('Enter')
+        await editor.pressSequentially('second line ', {delay: 10})
+        return (await editor.textContent()) ?? ''
+      },
+      {timeout: 15000, intervals: [100]},
+    )
+    .toContain('second line ')
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
   await editor.press('End')
   await expect
     .poll(() =>
-      editor.evaluate(node => {
+      editor.evaluate(() => {
         const selection = window.getSelection()
-        return selection?.focusNode?.textContent?.slice(
-          0,
-          selection.focusOffset,
-        )
+        const focusNode = selection?.focusNode
+        if (!focusNode) return ''
+        if (focusNode.nodeType === Node.TEXT_NODE) {
+          return focusNode.textContent?.slice(0, selection.focusOffset) ?? ''
+        }
+        return Array.from(focusNode.childNodes)
+          .slice(0, selection.focusOffset)
+          .map(child => child.textContent ?? '')
+          .join('')
       }),
     )
     .toContain('👨‍👩‍👧‍👦')

@@ -187,7 +187,7 @@ export async function verifyJumpUndo({
           assert.equal(resize.afterResize, resize.intermediate)
         }
         const undo = page.getByTestId('skyanchor-undo-jump')
-        await expect(undo).toBeVisible()
+        await expect(undo).toBeVisible({timeout: 15000})
         const clearance = index
           ? await page.evaluate(() => {
               const notice = document

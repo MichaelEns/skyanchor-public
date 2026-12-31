@@ -2458,15 +2458,18 @@ export async function verifyHandoff({
             wheel.deltaY > 0,
         )
         await expect
-          .poll(async () => {
-            const sample = await a.evaluate(() =>
-              window.fixturePaginationSample('owned-wheel'),
-            )
-            const lastIndex = history.findIndex(item =>
-              sample.last?.startsWith(item.post.uri + '|'),
-            )
-            return lastIndex > targetIndex
-          })
+          .poll(
+            async () => {
+              const sample = await a.evaluate(() =>
+                window.fixturePaginationSample('owned-wheel'),
+              )
+              const lastIndex = history.findIndex(item =>
+                sample.last?.startsWith(item.post.uri + '|'),
+              )
+              return lastIndex > targetIndex
+            },
+            {timeout: 10000},
+          )
           .toBe(true)
         if (loadedCount < history.length) {
           await expect

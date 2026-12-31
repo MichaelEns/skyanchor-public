@@ -334,6 +334,10 @@ export async function verifyYouTube({
             const barRect = bar?.getBoundingClientRect()
             if (barRect && rect.bottom > barRect.top - 8) {
               el.scrollIntoView({block: 'center'})
+              const after = el.getBoundingClientRect()
+              if (after.bottom > barRect.top - 8) {
+                window.scrollBy(0, Math.ceil(after.bottom - barRect.top + 48))
+              }
               return false
             }
             return true

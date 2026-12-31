@@ -234,6 +234,18 @@
           "vulnerable": ">=10.4.0 <=15.0.4",
           "patched": ">=15.0.5",
           "versions": ["10.5.0", "11.1.0", "13.0.7"]
+        },
+        {
+          "id": "GHSA-w4g8-mp59-hhc3",
+          "supplierId": 1255221,
+          "cwe": "CWE-863",
+          "url": "https://github.com/advisories/GHSA-w4g8-mp59-hhc3",
+          "package": "glob",
+          "severity": "low",
+          "title": "Glob: Bypass of childrenIgnored() in GlobWalker.#step() and Processor.processPatterns() for Literal Path Prefixes",
+          "vulnerable": ">=9.2.0 <15.0.14",
+          "patched": ">=15.0.14",
+          "versions": ["10.5.0", "11.1.0", "13.0.7", "9.3.5"]
         }
       ]
     },
@@ -1031,6 +1043,54 @@
           "title": "ws: DoS via uncaught TypeError when parsing WebSocket frames",
           "vulnerable": ">=7.0.0 <7.5.15",
           "patched": ">=7.5.15",
+          "versions": ["7.5.14"]
+        },
+        {
+          "id": "GHSA-8862-65x6-997w",
+          "supplierId": 1255226,
+          "cwe": "CWE-409",
+          "url": "https://github.com/advisories/GHSA-8862-65x6-997w",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: DoS via unaborted decompression after payload limit exceeded",
+          "vulnerable": ">=8.0.0 <8.23.4",
+          "patched": ">=8.23.4",
+          "versions": ["8.23.0"]
+        },
+        {
+          "id": "GHSA-8862-65x6-997w",
+          "supplierId": 1255227,
+          "cwe": "CWE-409",
+          "url": "https://github.com/advisories/GHSA-8862-65x6-997w",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: DoS via unaborted decompression after payload limit exceeded",
+          "vulnerable": ">=7.0.0 <7.5.16",
+          "patched": ">=7.5.16",
+          "versions": ["7.5.14"]
+        },
+        {
+          "id": "GHSA-25qv-j4h4-x525",
+          "supplierId": 1255230,
+          "cwe": "CWE-400, CWE-407",
+          "url": "https://github.com/advisories/GHSA-25qv-j4h4-x525",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: DoS via event loop blocking when parsing WebSocket frames",
+          "vulnerable": ">=8.0.0 <8.23.4",
+          "patched": ">=8.23.4",
+          "versions": ["8.23.0"]
+        },
+        {
+          "id": "GHSA-25qv-j4h4-x525",
+          "supplierId": 1255231,
+          "cwe": "CWE-400, CWE-407",
+          "url": "https://github.com/advisories/GHSA-25qv-j4h4-x525",
+          "package": "ws",
+          "severity": "high",
+          "title": "ws: DoS via event loop blocking when parsing WebSocket frames",
+          "vulnerable": ">=7.0.0 <7.5.16",
+          "patched": ">=7.5.16",
           "versions": ["7.5.14"]
         }
       ]
