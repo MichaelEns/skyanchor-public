@@ -3,12 +3,12 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 /** Height assumed for a row until this list has measured any of its rows. */
 const DEFAULT_ESTIMATED_ROW_HEIGHT = 200
 /** How far past each edge of the viewport the window extends, in viewports. */
-const OVERSCAN = 1.5
+const OVERSCAN = 2.5
 /**
  * The window is only moved once the viewport gets this close to one of its
  * edges, in viewports, so scrolling re-renders in chunks rather than per row.
  */
-const MIN_OVERSCAN = 0.5
+const MIN_OVERSCAN = 0.75
 const HEIGHT_CACHE_LIMIT = 5000
 /**
  * Maximum synchronous range transitions allowed inside a single layout commit
@@ -695,7 +695,43 @@ export function useListVirtualizer({
   useEffect(() => {
     if (!enabled || !isActive) return
     const target = scrollRootRef?.current ?? window
+    let momentumIdleTimer: ReturnType<typeof setTimeout> | null = null
+    const clearMomentumIdleTimer = () => {
+      if (momentumIdleTimer != null) {
+        clearTimeout(momentumIdleTimer)
+        momentumIdleTimer = null
+      }
+    }
+    const isViewportCoveredByMountedRange = () => {
+      const marker = markerRef.current
+      if (!marker || isHidden(marker)) return false
+      const count = keysRef.current.length
+      if (count === 0) return true
+      const offsets = getOffsets()
+      const viewport = getViewport()
+      const listTop = marker.getBoundingClientRect().top
+      const viewTop = viewport.top - listTop
+      const viewBottom = viewport.bottom - listTop
+      const current = rangeRef.current
+      const coveredTop =
+        current.start === 0 ? -Infinity : offsets[current.start]
+      const coveredBottom =
+        current.end === count ? Infinity : offsets[current.end]
+      return coveredTop <= viewTop && coveredBottom >= viewBottom
+    }
+    const scheduleMomentumIdleRecompute = () => {
+      clearMomentumIdleTimer()
+      momentumIdleTimer = setTimeout(() => {
+        momentumIdleTimer = null
+        touchMomentumActiveRef.current = false
+        userScrollDirectionRef.current = null
+        if (!touchingRef.current) {
+          recompute()
+        }
+      }, 180)
+    }
     const onTouchStart = (event: TouchEvent) => {
+      clearMomentumIdleTimer()
       touchingRef.current = true
       touchMomentumActiveRef.current = false
       lastTouchYRef.current = event.touches?.[0]?.clientY ?? null
@@ -741,9 +777,18 @@ export function useListVirtualizer({
       } else {
         anchorRef.current = null
       }
+      if (
+        manualAnchoringRef.current &&
+        touchMomentumActiveRef.current &&
+        isViewportCoveredByMountedRange()
+      ) {
+        scheduleMomentumIdleRecompute()
+        return
+      }
       recompute()
     }
     const onWheel = (event: WheelEvent) => {
+      clearMomentumIdleTimer()
       touchMomentumActiveRef.current = false
       if (event.deltaY < 0) {
         userScrollDirectionRef.current = 'up'
@@ -753,8 +798,13 @@ export function useListVirtualizer({
       }
     }
     const onScrollEnd = () => {
+      const hadDeferredMomentum = momentumIdleTimer != null
+      clearMomentumIdleTimer()
       touchMomentumActiveRef.current = false
       userScrollDirectionRef.current = null
+      if (hadDeferredMomentum && !touchingRef.current) {
+        recompute()
+      }
     }
     lastScrollPosRef.current = scrollRootRef?.current
       ? scrollRootRef.current.scrollTop
@@ -774,6 +824,7 @@ export function useListVirtualizer({
         }
       }
       if (nextPos <= 0) {
+        clearMomentumIdleTimer()
         touchMomentumActiveRef.current = false
         userScrollDirectionRef.current = null
       } else if (
@@ -792,6 +843,16 @@ export function useListVirtualizer({
       ) {
         programmaticUpwardScrollAtRef.current = 0
       }
+      if (
+        momentumIdleTimer != null &&
+        manualAnchoringRef.current &&
+        touchMomentumActiveRef.current &&
+        isViewportCoveredByMountedRange()
+      ) {
+        scheduleMomentumIdleRecompute()
+        return
+      }
+      clearMomentumIdleTimer()
       scheduleRecompute()
     }
     const onResize = () => {
@@ -807,6 +868,7 @@ export function useListVirtualizer({
     window.addEventListener('touchcancel', onTouchEnd, {passive: true})
     scheduleRecompute()
     return () => {
+      clearMomentumIdleTimer()
       target.removeEventListener('scroll', onScroll)
       document.removeEventListener('scrollend', onScrollEnd)
       window.removeEventListener('resize', onResize)
@@ -819,6 +881,8 @@ export function useListVirtualizer({
   }, [
     captureAnchor,
     enabled,
+    getOffsets,
+    getViewport,
     isActive,
     isElasticWindow,
     maintainAnchor,
