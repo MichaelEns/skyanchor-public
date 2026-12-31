@@ -76,10 +76,7 @@
           "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
           "vulnerable": "<11.1.1",
           "patched": ">=11.1.1",
-          "versions": [
-            "7.0.3",
-            "8.3.2"
-          ]
+          "versions": ["7.0.3", "8.3.2"]
         }
       ]
     },
@@ -97,9 +94,7 @@
           "title": "sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591",
           "vulnerable": "<0.35.0",
           "patched": ">=0.35.0",
-          "versions": [
-            "0.33.5"
-          ]
+          "versions": ["0.33.5"]
         },
         {
           "id": "GHSA-rgj7-g3m4-5g8c",
@@ -111,9 +106,7 @@
           "title": "sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545",
           "vulnerable": "<0.35.4",
           "patched": ">=0.35.4",
-          "versions": [
-            "0.33.5"
-          ]
+          "versions": ["0.33.5"]
         },
         {
           "id": "GHSA-wq5f-xc86-pv6w",
@@ -125,9 +118,7 @@
           "title": "sharp : Vulnerability in librsvg dependency CVE-2026-96889",
           "vulnerable": "<0.35.5",
           "patched": ">=0.35.5",
-          "versions": [
-            "0.33.5"
-          ]
+          "versions": ["0.33.5"]
         }
       ]
     },
@@ -145,9 +136,7 @@
           "title": "stream-json: pick/ignore/filter/replace filters are O(depth²) on nested input — small crafted JSON blocks the event loop for seconds→minutes (DoS)",
           "vulnerable": "<=3.4.0",
           "patched": ">=3.5.0",
-          "versions": [
-            "1.9.1"
-          ]
+          "versions": ["1.9.1"]
         },
         {
           "id": "GHSA-hqr4-qq8f-hg3x",
@@ -159,9 +148,7 @@
           "title": "stream-json: JSONC parser and verifier re-scan the whole accumulated comment on every input chunk",
           "vulnerable": "<=3.5.0",
           "patched": ">=3.6.0",
-          "versions": [
-            "1.9.1"
-          ]
+          "versions": ["1.9.1"]
         },
         {
           "id": "GHSA-mjw6-4jj6-33hc",
@@ -173,9 +160,7 @@
           "title": "stream-json has a prototype pollution issue: Assembler writes this.current[this.key] on plain objects",
           "vulnerable": "<3.6.0",
           "patched": ">=3.6.0",
-          "versions": [
-            "1.9.1"
-          ]
+          "versions": ["1.9.1"]
         }
       ]
     },
@@ -194,9 +179,7 @@
           "title": "deepmerge mergeObject() allows prototype poisoning of returned objects",
           "vulnerable": ">=4.2.0 <=4.3.1",
           "patched": null,
-          "versions": [
-            "4.3.1"
-          ]
+          "versions": ["4.3.1"]
         }
       ]
     },
@@ -214,11 +197,7 @@
           "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
           "vulnerable": ">=9.0.0 <13.0.7",
           "patched": ">=14.0.0",
-          "versions": [
-            "10.5.0",
-            "11.1.0",
-            "9.3.5"
-          ]
+          "versions": ["10.5.0", "11.1.0", "9.3.5"]
         },
         {
           "id": "GHSA-qxr8-q827-836c",
@@ -230,9 +209,7 @@
           "title": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
           "vulnerable": ">=13.0.5 <=14.0.5",
           "patched": ">=14.0.6",
-          "versions": [
-            "13.0.7"
-          ]
+          "versions": ["13.0.7"]
         },
         {
           "id": "GHSA-c6wh-w8c3-cv3g",
@@ -244,13 +221,7 @@
           "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
           "vulnerable": "<=14.0.5",
           "patched": ">=14.0.6",
-          "versions": [
-            "10.5.0",
-            "11.1.0",
-            "13.0.7",
-            "7.2.3",
-            "9.3.5"
-          ]
+          "versions": ["10.5.0", "11.1.0", "13.0.7", "7.2.3", "9.3.5"]
         },
         {
           "id": "GHSA-ph72-6qx5-m2gq",
@@ -262,11 +233,7 @@
           "title": "Glob: includeChildMatches:false ignore pattern built from unescaped directory name leaks children and suppresses siblings",
           "vulnerable": ">=10.4.0 <=15.0.4",
           "patched": ">=15.0.5",
-          "versions": [
-            "10.5.0",
-            "11.1.0",
-            "13.0.7"
-          ]
+          "versions": ["10.5.0", "11.1.0", "13.0.7"]
         }
       ]
     },
@@ -285,10 +252,7 @@
           "title": "picomatch vulnerable to ReDoS through single-branch repeated extglobs",
           "vulnerable": "<=4.0.7",
           "patched": null,
-          "versions": [
-            "2.3.2",
-            "4.0.4"
-          ]
+          "versions": ["2.3.2", "4.0.4"]
         }
       ]
     },
@@ -306,11 +270,7 @@
           "title": "minimatch has potential denial of service via globparts amplification",
           "vulnerable": ">=7.0.0 <11.0.1",
           "patched": ">=11.0.1",
-          "versions": [
-            "10.2.5",
-            "8.0.7",
-            "9.0.9"
-          ]
+          "versions": ["10.2.5", "8.0.7", "9.0.9"]
         },
         {
           "id": "GHSA-c859-jr93-m5j4",
@@ -322,11 +282,7 @@
           "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
           "vulnerable": ">=7.4.0 <=11.0.7",
           "patched": ">=11.0.8",
-          "versions": [
-            "10.2.5",
-            "8.0.7",
-            "9.0.9"
-          ]
+          "versions": ["10.2.5", "8.0.7", "9.0.9"]
         }
       ]
     },
@@ -344,9 +300,7 @@
           "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
           "vulnerable": ">=5.0.0 <5.51.3",
           "patched": ">=5.51.3",
-          "versions": [
-            "5.47.1"
-          ]
+          "versions": ["5.47.1"]
         }
       ]
     },
@@ -364,9 +318,7 @@
           "title": "parse5: denial of service through incorrect low-surrogate pairing",
           "vulnerable": ">=7.0.0 <8.1.1",
           "patched": ">=8.1.1",
-          "versions": [
-            "7.3.0"
-          ]
+          "versions": ["7.3.0"]
         }
       ]
     },
@@ -384,9 +336,7 @@
           "title": "domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets()",
           "vulnerable": ">=1.3.0 <=4.0.2",
           "patched": ">=4.1.0",
-          "versions": [
-            "3.2.2"
-          ]
+          "versions": ["3.2.2"]
         },
         {
           "id": "GHSA-qx47-vpjg-465w",
@@ -398,9 +348,7 @@
           "title": "domutils: Deeply nested documents make find() and findAll() take quadratic time",
           "vulnerable": ">=3.1.0 <=4.0.2",
           "patched": ">=4.1.0",
-          "versions": [
-            "3.2.2"
-          ]
+          "versions": ["3.2.2"]
         },
         {
           "id": "GHSA-f3vc-4w2g-4762",
@@ -412,9 +360,7 @@
           "title": "domutils: Deeply nested documents overflow the call stack during text extraction",
           "vulnerable": ">=1.1.0 <=4.0.2",
           "patched": ">=4.1.0",
-          "versions": [
-            "3.2.2"
-          ]
+          "versions": ["3.2.2"]
         },
         {
           "id": "GHSA-5pwf-qwq7-cwxj",
@@ -426,9 +372,7 @@
           "title": "domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById()",
           "vulnerable": ">=1.0.0 <=4.0.2",
           "patched": ">=4.1.0",
-          "versions": [
-            "3.2.2"
-          ]
+          "versions": ["3.2.2"]
         },
         {
           "id": "GHSA-pvqx-4ghw-x6gp",
@@ -440,9 +384,7 @@
           "title": "domutils: Comparing the positions of deeply nested nodes takes quadratic time",
           "vulnerable": ">=1.5.0 <=4.0.2",
           "patched": ">=4.1.0",
-          "versions": [
-            "3.2.2"
-          ]
+          "versions": ["3.2.2"]
         },
         {
           "id": "GHSA-67qx-9g9r-35qr",
@@ -454,9 +396,7 @@
           "title": "domutils: Nested feed items multiply media objects in getFeed()",
           "vulnerable": ">=2.8.0 <=4.0.2",
           "patched": ">=4.1.0",
-          "versions": [
-            "3.2.2"
-          ]
+          "versions": ["3.2.2"]
         }
       ]
     },
@@ -474,10 +414,7 @@
           "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
           "vulnerable": ">=3.0.0 <8.1.0",
           "patched": ">=8.1.0",
-          "versions": [
-            "6.2.2",
-            "7.0.0"
-          ]
+          "versions": ["6.2.2", "7.0.0"]
         },
         {
           "id": "GHSA-2xp8-p559-r942",
@@ -489,10 +426,7 @@
           "title": "css-what: Deeply nested selectors overflow the parser call stack",
           "vulnerable": ">=2.0.0 <8.1.0",
           "patched": ">=8.1.0",
-          "versions": [
-            "6.2.2",
-            "7.0.0"
-          ]
+          "versions": ["6.2.2", "7.0.0"]
         },
         {
           "id": "GHSA-9j36-46c5-8qff",
@@ -504,10 +438,7 @@
           "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
           "vulnerable": ">=3.0.0 <8.1.0",
           "patched": ">=8.1.0",
-          "versions": [
-            "6.2.2",
-            "7.0.0"
-          ]
+          "versions": ["6.2.2", "7.0.0"]
         }
       ]
     },
@@ -525,9 +456,7 @@
           "title": "node-tar: A header with a checksum of 8 digits fails, so the parser reads the body of the entry as headers and shows entries that other tar programs do not show",
           "vulnerable": "<=8.1.5",
           "patched": ">=8.1.6",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-343g-5v7x-x325",
@@ -539,9 +468,7 @@
           "title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-3wwj-8j6r-q339",
@@ -553,9 +480,7 @@
           "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
           "vulnerable": ">=7.5.5 <8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-4pf9-5fpx-xmr6",
@@ -567,9 +492,7 @@
           "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
           "vulnerable": ">=7.5.5 <8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-5mp5-f8vr-fwgg",
@@ -581,9 +504,7 @@
           "title": "node-tar: Oversized PAX header is silently ignored, causing a parser differential that hides archive entries from other tar implementations",
           "vulnerable": "<=8.0.3",
           "patched": ">=8.0.4",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-5qxq-cgm8-6j7r",
@@ -595,9 +516,7 @@
           "title": "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-5vw7-xqq4-x9hg",
@@ -609,9 +528,7 @@
           "title": "node-tar: Quadratic splitPrefix() on header re-encode (delete / create @archive) enables O(N^2) CPU-amplification DoS from untrusted archive bytes",
           "vulnerable": ">=7.0.0 <8.1.4",
           "patched": ">=8.1.4",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-7c32-79xj-j3jp",
@@ -623,9 +540,7 @@
           "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
           "vulnerable": "<8.0.2",
           "patched": ">=8.0.2",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-8282-h5g3-523j",
@@ -637,9 +552,7 @@
           "title": "node-tar ignores the ustar path prefix when the version field isn't '00', unlike GNU tar and Python",
           "vulnerable": "<=8.0.4",
           "patched": ">=8.0.5",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-844h-fxvq-x544",
@@ -651,9 +564,7 @@
           "title": "node-tar prefers a PAX path over a preceding GNU long name, unlike Python tarfile",
           "vulnerable": "<=8.0.4",
           "patched": ">=8.0.5",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-9239-v992-p74f",
@@ -665,9 +576,7 @@
           "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-9hmx-4f52-v64x",
@@ -679,9 +588,7 @@
           "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-9pfw-68pj-348w",
@@ -693,9 +600,7 @@
           "title": "node-tar: PAX record key with leading whitespace is honored by GNU tar but ignored by node-tar, causing an entry-name differential",
           "vulnerable": "<=8.1.2",
           "patched": ">=8.1.3",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-ffhw-4r4q-5cwv",
@@ -707,9 +612,7 @@
           "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-fv35-hr65-fh5c",
@@ -721,9 +624,7 @@
           "title": "node-tar: Archive paths of repeated `c:` roots cost quadratic CPU on extraction",
           "vulnerable": ">=6.1.9 <8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-gvrf-jx37-rjv5",
@@ -735,9 +636,7 @@
           "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-hjrx-998g-jwmr",
@@ -749,9 +648,7 @@
           "title": "node-tar does not consume GNU oldgnu sparse (typeflag 'S') continuation blocks, causing an entry-framing differential",
           "vulnerable": "<8.1.1",
           "patched": ">=8.1.1",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-hqgx-p3r3-2cfg",
@@ -763,9 +660,7 @@
           "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-jmj2-9c5q-vw73",
@@ -777,9 +672,7 @@
           "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
           "vulnerable": ">=7.5.5 <8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-mhqm-9wj8-w7r4",
@@ -791,9 +684,7 @@
           "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-mpg7-vg3p-wc3m",
@@ -805,9 +696,7 @@
           "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-p4w4-63wp-74wq",
@@ -819,9 +708,7 @@
           "title": "node-tar: Trailing-slash regular-file header coerced to Directory discards native size, smuggling body bytes as extra entries past GNU tar",
           "vulnerable": "<=8.0.4",
           "patched": ">=8.0.5",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-p96f-8xj2-g85p",
@@ -833,9 +720,7 @@
           "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
           "vulnerable": ">=7.0.0 <8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-ph3c-p786-j4rp",
@@ -847,9 +732,7 @@
           "title": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
           "vulnerable": ">=7.0.0 <7.5.24",
           "patched": ">=7.5.24",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-q375-c72j-q2hj",
@@ -861,9 +744,7 @@
           "title": "node-tar: Windows Drive Root Bypasses preservePaths False in PackBase.#finish() via Post-Strip winchars.decode()",
           "vulnerable": "<=8.2.0",
           "patched": ">=8.2.1",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-qm2x-gh7j-rqqf",
@@ -875,9 +756,7 @@
           "title": "node-tar: After a header the parser refuses, its body is read as headers and its PAX fields go to the next entry",
           "vulnerable": "<=8.0.2",
           "patched": ">=8.0.3",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-qv2w-fc3h-pm27",
@@ -889,9 +768,7 @@
           "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-rgjp-p5j7-w36x",
@@ -903,9 +780,7 @@
           "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
           "vulnerable": ">=7.5.0 <8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-wpwg-r92p-fjjh",
@@ -917,9 +792,7 @@
           "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         },
         {
           "id": "GHSA-xm6h-2993-3ch9",
@@ -931,9 +804,7 @@
           "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
           "vulnerable": "<8.0.0",
           "patched": ">=8.0.0",
-          "versions": [
-            "7.5.21"
-          ]
+          "versions": ["7.5.21"]
         }
       ]
     },
@@ -951,9 +822,7 @@
           "title": "Forge: pem.decode() reads a different PEM message than other parsers",
           "vulnerable": "<1.5.0",
           "patched": ">=1.5.0",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-4f24-j528-49r3",
@@ -965,9 +834,7 @@
           "title": "Forge: Certificates can be changed without invalidating their signature through another encoding",
           "vulnerable": "<1.5.0",
           "patched": ">=1.5.0",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-54mv-5qqw-jjmg",
@@ -978,9 +845,7 @@
           "severity": "high",
           "title": "Forge: Denial of service via long host names in X.509 name constraint checks",
           "vulnerable": "=1.4.5",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-6jp5-wpxx-g65c",
@@ -992,9 +857,7 @@
           "title": "Forge: Denial of service via many signature checks in certificate chain verification",
           "vulnerable": "<1.5.0",
           "patched": ">=1.5.0",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-7v6x-962f-pq9p",
@@ -1006,9 +869,7 @@
           "title": "Forge: TLS certificate verification bypass when replies are processed synchronously",
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-8vcw-c7rf-mfwq",
@@ -1020,9 +881,7 @@
           "title": "Forge: X.509 name constraints are not applied to SmtpUTF8Mailbox names",
           "vulnerable": ">=1.4.3 <1.5.0",
           "patched": ">=1.5.0",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-9qhm-wq3j-j774",
@@ -1034,9 +893,7 @@
           "title": "Forge: Host name check of forge.http ignores the names in subjectAltName",
           "vulnerable": ">=1.4.3 <1.5.0",
           "patched": ">=1.5.0",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-cr65-7wx4-q5vw",
@@ -1048,9 +905,7 @@
           "title": "Forge: X.509 name constraints bypass via multi-valued RDNs in directory names",
           "vulnerable": ">=1.4.3 <=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-gf9w-p28v-g2cc",
@@ -1062,9 +917,7 @@
           "title": "Forge: PKCS#12 and X.509 authentication bypass via ASN.1 BMPString values accepted as OCTET STRINGs",
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-j9p8-jr9h-jf4f",
@@ -1076,9 +929,7 @@
           "title": "Forge: Restrictions of an issuer in the CA store are not enforced by verifyCertificateChain()",
           "vulnerable": "<1.5.0",
           "patched": ">=1.5.0",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-q5xr-2c22-5qfr",
@@ -1090,9 +941,7 @@
           "title": " Forge: Certificates can be changed without invalidating their signature through a misplaced \"=\" in base64 data",
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-v27q-xm59-5w47",
@@ -1104,9 +953,7 @@
           "title": "Forge: Certificates can be issued for a different name if a name has characters above 0xFF",
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-w9q8-q27m-pgqx",
@@ -1118,9 +965,7 @@
           "title": "Forge: TLS client certificate requirement bypass via session resumption",
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         },
         {
           "id": "GHSA-wh4r-fjr5-fj52",
@@ -1132,9 +977,7 @@
           "title": "Forge: TLS server certificate verification bypass via sessions of other hosts",
           "vulnerable": "<=1.4.5",
           "patched": ">=1.4.6",
-          "versions": [
-            "1.4.5"
-          ]
+          "versions": ["1.4.5"]
         }
       ]
     },
@@ -1152,9 +995,7 @@
           "title": "ws: Memory exhaustion DoS via retained backing buffers",
           "vulnerable": ">=8.0.0 <8.23.2",
           "patched": ">=8.23.2",
-          "versions": [
-            "8.23.0"
-          ]
+          "versions": ["8.23.0"]
         },
         {
           "id": "GHSA-rx28-c24h-x234",
@@ -1166,9 +1007,7 @@
           "title": "ws: Memory exhaustion DoS via retained backing buffers",
           "vulnerable": ">=7.0.0 <7.5.15",
           "patched": ">=7.5.15",
-          "versions": [
-            "7.5.14"
-          ]
+          "versions": ["7.5.14"]
         },
         {
           "id": "GHSA-w7p6-25gg-jppr",
@@ -1180,9 +1019,7 @@
           "title": "ws: DoS via uncaught TypeError when parsing WebSocket frames",
           "vulnerable": ">=8.0.0 <8.23.2",
           "patched": ">=8.23.2",
-          "versions": [
-            "8.23.0"
-          ]
+          "versions": ["8.23.0"]
         },
         {
           "id": "GHSA-w7p6-25gg-jppr",
@@ -1194,9 +1031,7 @@
           "title": "ws: DoS via uncaught TypeError when parsing WebSocket frames",
           "vulnerable": ">=7.0.0 <7.5.15",
           "patched": ">=7.5.15",
-          "versions": [
-            "7.5.14"
-          ]
+          "versions": ["7.5.14"]
         }
       ]
     },
@@ -1214,9 +1049,7 @@
           "title": "js-yaml: Uncontrolled Resource Consumption",
           "vulnerable": ">=4.0.0 <4.3.3",
           "patched": ">=4.3.3",
-          "versions": [
-            "4.3.2"
-          ]
+          "versions": ["4.3.2"]
         },
         {
           "id": "GHSA-2xrw-5p2q-h55j",
@@ -1228,9 +1061,7 @@
           "title": "js-yaml: Uncontrolled Resource Consumption",
           "vulnerable": ">=3.0.0 <3.15.3",
           "patched": ">=3.15.3",
-          "versions": [
-            "3.15.2"
-          ]
+          "versions": ["3.15.2"]
         }
       ]
     }
