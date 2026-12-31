@@ -97,6 +97,8 @@ const workletsPluginOptions = {
  * @returns {import("@babel/core").InputOptions}
  */
 module.exports = function (api) {
+  const isTest = api.env('test')
+
   return {
     presets: [
       [
@@ -106,7 +108,7 @@ module.exports = function (api) {
           native: {
             // Disable ESM -> CJS compilation because Metro takes care of it.
             // However, we need it in Jest tests since those run without Metro.
-            disableImportExportTransform: !api.env('test'),
+            disableImportExportTransform: !isTest,
           },
         },
       ],
@@ -114,7 +116,7 @@ module.exports = function (api) {
     plugins: [
       // cannot use `env` field because it will put them after
       // the `react-native-worklets/plugin` plugin
-      ...(api.env('test')
+      ...(isTest
         ? [
             [
               'module-resolver',
@@ -142,7 +144,7 @@ module.exports = function (api) {
           ['@lingui/babel-plugin-lingui-macro', {stripMessageField: false}],
           ['babel-plugin-react-compiler', {target: '19'}],
           ...(api.env('production') ? ['transform-remove-console'] : []),
-          stripSymbolLocs,
+          ...(!isTest ? [stripSymbolLocs] : []),
         ],
       },
       ...(api.env('production')
@@ -155,12 +157,18 @@ module.exports = function (api) {
             },
           ]
         : []),
-      {
-        exclude: filename =>
-          isCompiledLocale(filename) ||
-          (isNodeModules(filename) && !isWorkletsNodeModule(filename)),
-        plugins: [['react-native-worklets/plugin', workletsPluginOptions]], // NOTE: this plugin MUST be last
-      },
+      ...(!isTest
+        ? [
+            {
+              exclude: filename =>
+                isCompiledLocale(filename) ||
+                (isNodeModules(filename) && !isWorkletsNodeModule(filename)),
+              plugins: [
+                ['react-native-worklets/plugin', workletsPluginOptions],
+              ], // NOTE: this plugin MUST be last
+            },
+          ]
+        : []),
     ],
   }
 }
