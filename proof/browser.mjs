@@ -155,7 +155,10 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   const sharedTlsJson = JSON.stringify(createFixtureTls())
   const activeShards = new Set()
   let shardFailed = false
-  const abortShards = () => {
+  let firstShardError = null
+  const abortShards = error => {
+    if (!firstShardError && error) firstShardError = error
+    if (shardFailed) return
     shardFailed = true
     for (const activeChild of activeShards) {
       try {
@@ -165,7 +168,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   }
   const runShard = async (name, index) => {
     if (index > 0)
-      await new Promise(resolve => setTimeout(resolve, index * 500))
+      await new Promise(resolve => setTimeout(resolve, index * 1000))
     if (shardFailed) return name
     return new Promise((resolve, reject) => {
       const shardStart = Date.now()
@@ -180,7 +183,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
       activeShards.add(child)
       child.on('error', error => {
         activeShards.delete(child)
-        abortShards()
+        abortShards(error)
         reject(error)
       })
       child.on('close', (code, signal) => {
@@ -188,12 +191,11 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
         const elapsed = ((Date.now() - shardStart) / 1000).toFixed(1)
         console.log(`[e2e:${name}] exited (${code ?? signal}) in ${elapsed}s`)
         if (code !== 0) {
-          abortShards()
-          reject(
-            new Error(
-              `Browser proof shard "${name}" failed with ${code ?? signal}`,
-            ),
+          const error = new Error(
+            `Browser proof shard "${name}" failed with ${code ?? signal}`,
           )
+          abortShards(error)
+          reject(error)
         } else resolve(name)
       })
     })
@@ -201,6 +203,7 @@ if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
   const settled = await Promise.allSettled(
     shards.map((name, index) => runShard(name, index)),
   )
+  if (firstShardError) throw firstShardError
   const firstFailure = settled.find(entry => entry.status === 'rejected')
   if (firstFailure) throw firstFailure.reason
   const merged = {
