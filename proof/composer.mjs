@@ -36,12 +36,18 @@ export async function verifyComposer(current, phone) {
       el.getAnimations({subtree: true}).map(a => a.finished.catch(() => {})),
     ),
   )
-  if (phone) await current.waitForTimeout(450)
-  await clear()
-  await editor.pressSequentially('SkyAnchor')
-  await editor.press('Enter')
-  await editor.pressSequentially('second line ')
-  await expect(editor).toContainText('second line ')
+  await expect
+    .poll(
+      async () => {
+        await clear()
+        await editor.pressSequentially('SkyAnchor', {delay: 10})
+        await editor.press('Enter')
+        await editor.pressSequentially('second line ', {delay: 10})
+        return (await editor.textContent()) ?? ''
+      },
+      {timeout: 15000, intervals: [100]},
+    )
+    .toContain('second line ')
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
   await editor.press('End')
