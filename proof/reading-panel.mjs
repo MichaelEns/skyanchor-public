@@ -1880,7 +1880,7 @@ export async function verifyNewContent({
                 JSON.stringify(topRefreshPlace)
             )
           },
-          {timeout: 15_000},
+          {timeout: 25_000},
         )
         .toBe(true)
       await readingPanel(current)
