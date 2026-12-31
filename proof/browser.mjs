@@ -1365,18 +1365,20 @@ async function runBrowserProof() {
       const parsed = JSON.parse(cachedSignInTemplate.bskyStorage)
       const baseAccount =
         parsed.session?.accounts?.[0] ?? parsed.session?.currentAccount ?? {}
+      const service = identifier.includes('@')
+        ? 'https://bsky.social'
+        : regionalPds
       const account = {
         ...baseAccount,
         did: loginDid,
         handle,
+        service,
         ...(identifier.includes('@') ? {email: identifier} : {}),
         accessJwt: jwt,
         refreshJwt: refresh,
         pdsUrl: regionalPds,
       }
-      const serviceOrigin = new URL(
-        account.pdsUrl || account.service || regionalPds,
-      ).origin
+      const serviceOrigin = new URL(service).origin
       worker.register(jwt, loginDid, serviceOrigin)
       contextInfo.issuedAccess.push(jwt)
       sessionTokens.set(jwt, loginDid)
