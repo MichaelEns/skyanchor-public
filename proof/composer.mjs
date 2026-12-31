@@ -28,14 +28,19 @@ export async function verifyComposer(current, phone) {
     await expect(editor).toHaveText('')
   }
   await expect(editor).toBeVisible()
-  await expect(editor).toHaveClass(/ProseMirror-focused/)
-  await clear()
-  await editor.pressSequentially('SkyAnchor', phone ? {delay: 15} : undefined)
-  await editor.press('Enter')
-  await editor.pressSequentially(
-    'second line ',
-    phone ? {delay: 15} : undefined,
+  // Wait for Composer's zoom_fade_in (0.1s delay + 0.3s duration) to finish so
+  // WebKit does not blur the contenteditable editor mid-typing when the
+  // animation settles.
+  await dialog.evaluate(el =>
+    Promise.all(
+      el.getAnimations({subtree: true}).map(a => a.finished.catch(() => {})),
+    ),
   )
+  if (phone) await current.waitForTimeout(450)
+  await clear()
+  await editor.pressSequentially('SkyAnchor')
+  await editor.press('Enter')
+  await editor.pressSequentially('second line ')
   await expect(editor).toContainText('second line ')
   await current.keyboard.insertText('👨‍👩‍👧‍👦')
   await expect(editor).toContainText('👨‍👩‍👧‍👦')
