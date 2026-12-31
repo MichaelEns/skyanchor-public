@@ -66,14 +66,14 @@ const lowPriorityPnpm =
 async function runCommand(
   command,
   extraEnv,
-  {lowPriority = false, signal} = {},
+  {lowPriority = false, signal, extraArgs = []} = {},
 ) {
   if (signal?.aborted) throw new Error(`Release gate aborted: ${command[0]}`)
   const started = Date.now()
   console.log(`[verify] start: ${command[0]}`)
   const result = await spawnPnpmAsync(
     lowPriority ? lowPriorityPnpm : pnpm,
-    command,
+    extraArgs.length ? [...command, ...extraArgs] : command,
     {
       stdio: 'inherit',
       signal,
@@ -156,9 +156,18 @@ const fastWave1Names = [
   'lint',
 ]
 const typecheckCmd = byName('typecheck')
-const runWave1 = command =>
-  runCommand(command, undefined, {lowPriority: true, signal: wave1Abort.signal})
-if (testCmd) wave1Tasks.push(() => runWave1(testCmd))
+const runWave1 = (command, options) =>
+  runCommand(command, undefined, {
+    lowPriority: true,
+    signal: wave1Abort.signal,
+    ...options,
+  })
+/*
+ * Cap Jest to 2 workers during Wave 1 so it finishes ahead of build-web while
+ * leaving CPU and memory headroom for Metro's 4 bundle workers on 4-vCPU CI.
+ */
+if (testCmd)
+  wave1Tasks.push(() => runWave1(testCmd, {extraArgs: ['--maxWorkers=2']}))
 for (const name of fastWave1Names) {
   const cmd = byName(name)
   if (cmd) wave1Tasks.push(() => runWave1(cmd))
