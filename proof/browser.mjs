@@ -148,7 +148,7 @@ function createFixtureTls() {
 }
 
 if (!shard && !hasFocusedFlag && process.env.SKYANCHOR_SMOKE_ONLY !== '1') {
-  const shards = ['history', 'startup', 'sync', 'navigation', 'core']
+  const shards = ['startup', 'history', 'sync', 'navigation', 'core']
   const script = fileURLToPath(import.meta.url)
   const started = Date.now()
   const sharedTlsJson = JSON.stringify(createFixtureTls())
@@ -1663,6 +1663,16 @@ async function runBrowserProof() {
           ...(browserChannel ? {channel: browserChannel} : {}),
           args: [`--ignore-certificate-errors-spki-list=${fixtureSpki}`],
         },
+      }),
+    )
+    await timeStep('verifySettlement', () =>
+      verifySettlement({
+        phoneBrowser,
+        mockUpstream,
+        signIn,
+        worker,
+        report,
+        entries,
       }),
     )
     assert.deepEqual(errors, [])
