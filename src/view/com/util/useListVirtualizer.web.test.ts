@@ -1023,3 +1023,143 @@ it('defers window recompute during touch momentum even when native scroll anchor
     else Reflect.deleteProperty(globalThis, 'ResizeObserver')
   }
 })
+
+it('keeps anchorKey mounted when posts are inserted below a pinned post after initial render', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const originalCSS = Object.getOwnPropertyDescriptor(globalThis, 'CSS')
+  const originalRaf = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'requestAnimationFrame',
+  )
+  const originalCancelRaf = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'cancelAnimationFrame',
+  )
+  const originalDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const originalRO = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'ResizeObserver',
+  )
+
+  const fakeWindow = {
+    innerHeight: 800,
+    scrollY: 0,
+    scrollBy: jest.fn(),
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  }
+
+  Object.defineProperty(globalThis, 'window', {
+    value: fakeWindow,
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, 'CSS', {
+    value: {supports: () => false},
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, 'requestAnimationFrame', {
+    value: (cb: FrameRequestCallback) => {
+      cb(0)
+      return 1
+    },
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+    value: () => {},
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, 'document', {
+    value: {
+      documentElement: {
+        scrollHeight: 40000,
+        clientHeight: 800,
+      },
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    },
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    value: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+    configurable: true,
+    writable: true,
+  })
+
+  try {
+    const initialKeys = [
+      'pinned-0',
+      ...Array.from({length: 30}, (_, i) => `old-${i}`),
+    ]
+    const marker = {
+      getBoundingClientRect: () => ({top: 0}),
+    } as unknown as HTMLElement
+
+    const {result, rerender, unmount} = renderHook(
+      (props: {keys: string[]; anchorKey?: string}) =>
+        useListVirtualizer({
+          enabled: true,
+          keys: props.keys,
+          initialNumToRender: 10,
+          scrollRootRef: null,
+          isActive: true,
+          anchorKey: props.anchorKey,
+        }),
+      {initialProps: {keys: initialKeys, anchorKey: undefined}},
+    )
+
+    act(() => {
+      result.current.markerRef.current = marker
+      rerender({keys: initialKeys, anchorKey: undefined})
+    })
+
+    // Initial render is anchored at the top (pinned post at index 0).
+    expect(result.current.start).toBe(0)
+
+    // Prepend 30 new posts below the pinned post while preserving old-3.
+    const bridgedKeys = [
+      'pinned-0',
+      ...Array.from({length: 30}, (_, i) => `new-${i}`),
+      ...Array.from({length: 30}, (_, i) => `old-${i}`),
+    ]
+    act(() => {
+      rerender({keys: bridgedKeys, anchorKey: 'old-3'})
+    })
+
+    const anchorIndex = bridgedKeys.indexOf('old-3')
+    expect(anchorIndex).toBe(34)
+    expect(result.current.start).toBeLessThanOrEqual(anchorIndex)
+    expect(result.current.end).toBeGreaterThan(anchorIndex)
+
+    unmount()
+  } finally {
+    if (originalWindow)
+      Object.defineProperty(globalThis, 'window', originalWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+    if (originalCSS) Object.defineProperty(globalThis, 'CSS', originalCSS)
+    else Reflect.deleteProperty(globalThis, 'CSS')
+    if (originalRaf)
+      Object.defineProperty(globalThis, 'requestAnimationFrame', originalRaf)
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+    if (originalCancelRaf)
+      Object.defineProperty(
+        globalThis,
+        'cancelAnimationFrame',
+        originalCancelRaf,
+      )
+    else Reflect.deleteProperty(globalThis, 'cancelAnimationFrame')
+    if (originalDoc) Object.defineProperty(globalThis, 'document', originalDoc)
+    else Reflect.deleteProperty(globalThis, 'document')
+    if (originalRO)
+      Object.defineProperty(globalThis, 'ResizeObserver', originalRO)
+    else Reflect.deleteProperty(globalThis, 'ResizeObserver')
+  }
+})

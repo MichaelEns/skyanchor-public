@@ -174,8 +174,7 @@ export function useListVirtualizer({
       start = shiftedStart
     }
   }
-  const activePinnedKey =
-    pinnedKeyRef.current ?? (range === null ? anchorKey : undefined)
+  const activePinnedKey = anchorKey ?? pinnedKeyRef.current
   if (enabled && activePinnedKey !== undefined) {
     const pinnedIndex = keys.indexOf(activePinnedKey)
     if (pinnedIndex !== -1 && (pinnedIndex < start || pinnedIndex >= end)) {
@@ -346,7 +345,11 @@ export function useListVirtualizer({
    */
   const maintainAnchor = useCallback(() => {
     if (!manualAnchoringRef.current) return
-    if (isElasticWindow() || pinnedKeyRef.current !== undefined) {
+    if (
+      isElasticWindow() ||
+      pinnedKeyRef.current !== undefined ||
+      anchorKeyRef.current !== undefined
+    ) {
       anchorRef.current = null
       return
     }
@@ -458,23 +461,29 @@ export function useListVirtualizer({
           nextEnd++
         }
         let keepCurrentForPin = false
-        const activePinned = pinnedKeyRef.current
+        const activePinned = anchorKeyRef.current ?? pinnedKeyRef.current
         if (activePinned !== undefined) {
           const pinnedIndex = currentKeys.indexOf(activePinned)
           if (pinnedIndex !== -1) {
             if (pinnedIndex < nextStart || pinnedIndex >= nextEnd) {
               if (pinnedIndex >= current.start && pinnedIndex < current.end) {
                 keepCurrentForPin = true
-                next = prev ?? {
-                  start: current.start,
-                  end: current.end,
-                  startKey: currentKeys[current.start],
-                }
+                next =
+                  prev &&
+                  prev.start === current.start &&
+                  prev.end === current.end &&
+                  prev.startKey === currentKeys[current.start]
+                    ? prev
+                    : {
+                        start: current.start,
+                        end: current.end,
+                        startKey: currentKeys[current.start],
+                      }
               }
-            } else {
+            } else if (activePinned === pinnedKeyRef.current) {
               pinnedKeyRef.current = undefined
             }
-          } else {
+          } else if (activePinned === pinnedKeyRef.current) {
             pinnedKeyRef.current = undefined
           }
         }
