@@ -255,7 +255,6 @@ export function useListVirtualizer({
   const lastTouchYRef = useRef<number | null>(null)
   const touchStartScrollPosRef = useRef(0)
   const touchMovedDuringGestureRef = useRef(false)
-  const lastTouchScrollEndAtRef = useRef(0)
   const touchMomentumActiveRef = useRef(false)
   const lastTouchMomentumScrollAtRef = useRef(0)
   const userScrollDirectionRef = useRef<'up' | 'down' | null>(null)
@@ -799,7 +798,6 @@ export function useListVirtualizer({
       touchMovedDuringGestureRef.current = false
       if (moved) {
         const now = Date.now()
-        lastTouchScrollEndAtRef.current = now
         touchMomentumActiveRef.current = true
         lastTouchMomentumScrollAtRef.current = now
       }
@@ -861,8 +859,7 @@ export function useListVirtualizer({
         !touchingRef.current &&
         !touchMomentumActiveRef.current &&
         delta < -1 &&
-        userScrollDirectionRef.current !== 'up' &&
-        now - lastTouchScrollEndAtRef.current > 1500
+        userScrollDirectionRef.current !== 'up'
       ) {
         programmaticUpwardScrollAtRef.current = now
       } else if (

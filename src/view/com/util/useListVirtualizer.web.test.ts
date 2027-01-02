@@ -734,6 +734,34 @@ it('anchors to the first fully-in-viewport row and keeps anchoring during long >
       end: result.current.end,
     }).toEqual(rangeBeforeRelease)
 
+    // Once touch momentum ends (e.g. via scrollend), a programmatic upward
+    // smooth scroll within 1.5s of touchend must NOT be aborted by
+    // maintainAnchor() calling window.scrollBy().
+    scrollByCalls.length = 0
+    act(() => {
+      now += 400
+      for (const fn of listeners.get('scrollend') ?? []) {
+        fn({} as Event)
+      }
+      // Programmatic upward scroll starts 600ms after touchend.
+      now += 200
+      scrollY -= 200
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+    })
+    partialTopRowHeight += 120
+    fullyVisibleRowDocTop += 120
+    act(() => {
+      resizeCallback?.([
+        {
+          target: partialTopRow,
+          borderBoxSize: [{blockSize: partialTopRowHeight, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+    expect(scrollByCalls).toHaveLength(0)
+
     unmount()
   } finally {
     nowSpy.mockRestore()
