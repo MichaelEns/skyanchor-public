@@ -73,7 +73,9 @@ export async function readingAction(page, name, feed) {
       addEventListener(type, window.fixtureReadingActionObserver, true)
   })
   try {
-    await panel.getByRole('button', {name, exact: true}).click()
+    const button = panel.getByRole('button', {name, exact: true})
+    await expect(button).toBeEnabled({timeout: 15000})
+    await button.click()
     if (
       [
         'Refresh',
