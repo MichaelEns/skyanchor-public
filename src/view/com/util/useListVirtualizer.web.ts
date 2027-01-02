@@ -690,23 +690,6 @@ export function useListVirtualizer({
   useLayoutEffect(() => {
     if (!enabled) return
     maintainAnchor()
-    let measured: Map<string, number> | null = null
-    for (const [key, node] of keyToNodeRef.current) {
-      if (heightsRef.current.has(key) || isHidden(node)) continue
-      const rectHeight = node.getBoundingClientRect?.().height
-      const height = Math.round(
-        typeof rectHeight === 'number' && rectHeight > 0
-          ? rectHeight
-          : (node.offsetHeight ?? 0),
-      )
-      if (height > 0) {
-        if (!measured) measured = new Map(heightsRef.current)
-        measured.set(key, height)
-      }
-    }
-    if (measured) {
-      heightsRef.current = measured
-    }
     recompute(true)
   })
 
