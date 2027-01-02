@@ -142,6 +142,14 @@ export function useReadingPlace({
     active.alive = true
     return () => {
       clearScrollIntent()
+      if (pendingPreserveTimer.current !== undefined) {
+        clearTimeout(pendingPreserveTimer.current)
+        pendingPreserveTimer.current = undefined
+      }
+      if (pendingPreserve.current !== undefined) {
+        pendingPreserve.current = undefined
+        latest.current.onPreserveAnchor?.(undefined)
+      }
       active.alive = false
       pendingTarget.current?.cancel()
       cancelAnimationFrame(correctionFrame.current)
@@ -158,8 +166,14 @@ export function useReadingPlace({
     const timer = setTimeout(() => setNotice(''), 30_000)
     return () => clearTimeout(timer)
   }, [notice])
+  const pendingPreserve = useRef<string | undefined>(undefined)
+  const pendingPreserveTimer = useRef<
+    ReturnType<typeof setTimeout> | undefined
+  >(undefined)
+  const keySignature = keys.join('\n')
   const latest = useRef({
     keys,
+    keySignature,
     save,
     headerOffset,
     enabled,
@@ -171,6 +185,7 @@ export function useReadingPlace({
   })
   latest.current = {
     keys,
+    keySignature,
     save,
     headerOffset,
     enabled,
@@ -180,7 +195,16 @@ export function useReadingPlace({
     onPreserveAnchor,
     onUserScroll,
   }
-  const keySignature = keys.join('\n')
+  const clearPendingPreserve = () => {
+    if (pendingPreserveTimer.current !== undefined) {
+      clearTimeout(pendingPreserveTimer.current)
+      pendingPreserveTimer.current = undefined
+    }
+    if (pendingPreserve.current !== undefined) {
+      pendingPreserve.current = undefined
+      latest.current.onPreserveAnchor?.(undefined)
+    }
+  }
   const getRoot = () =>
     document.querySelector<HTMLElement>(
       `[data-skyanchor-scope="${CSS.escape(scope)}"]`,
@@ -490,7 +514,11 @@ export function useReadingPlace({
     return place
   }
 
-  function correct(ignoreElastic = false, allowFollowUp = true) {
+  function correct(
+    ignoreElastic = false,
+    allowFollowUp = true,
+    allowTopSpacer = false,
+  ) {
     if (ignoreElastic === true) staleAfterPan.current = false
     const backgroundCorrection =
       ignoreElastic !== true &&
@@ -505,7 +533,7 @@ export function useReadingPlace({
       (backgroundCorrection &&
         (scrollContact.current !== undefined ||
           Date.now() < userScrollUntil.current ||
-          (settled.current && hasExposedTopSpacer())))
+          (!allowTopSpacer && settled.current && hasExposedTopSpacer())))
     )
       return
     if (Date.now() < panningUntil.current) return
@@ -678,7 +706,11 @@ export function useReadingPlace({
         panningUntil.current = 0
       }
     }
-    const delta = correct(restoringFocus)
+    const preserving = pendingPreserve.current !== undefined
+    if (preserving) {
+      clearPendingPreserve()
+    }
+    const delta = correct(restoringFocus || preserving)
     if (restoringFocus) {
       if (delta !== undefined) {
         capturePaused.current = false
@@ -1083,7 +1115,7 @@ export function useReadingPlace({
       if (preservedPanUntil) panningUntil.current = preservedPanUntil
       flushCapture()
       if (!heightChangedDuringPan && (!hadPendingScroll || snapshot()))
-        correct()
+        correct(false, true, true)
       if (!correcting.current && jump && window.scrollY < jump.y)
         jumpStart.current = jump
     }
@@ -1107,7 +1139,7 @@ export function useReadingPlace({
       cancelIntent()
       viewportWidth = window.innerWidth
       viewportHeight = window.innerHeight
-      correct()
+      correct(false, true, true)
       lastScrollY.current = window.scrollY
     }
     window.addEventListener('blur', onPageHide)
@@ -1223,20 +1255,44 @@ export function useReadingPlace({
         suspended.current = false
       }
       clearScrollIntent()
+      jumpStart.current = undefined
       desired.current = place
       exactTarget.current = true
       initialized.current = true
+      settled.current = false
       panningUntil.current = 0
+      if (pendingPreserveTimer.current !== undefined) {
+        clearTimeout(pendingPreserveTimer.current)
+        pendingPreserveTimer.current = undefined
+      }
+      pendingPreserve.current = place.anchor
       latest.current.onPreserveAnchor?.(place.anchor)
+      const previousKeys = latest.current.keySignature
       try {
         flushSync(update)
-      } finally {
-        latest.current.onPreserveAnchor?.(undefined)
+      } catch (error) {
+        clearPendingPreserve()
+        throw error
+      }
+      if (latest.current.keySignature !== previousKeys) {
+        clearPendingPreserve()
+      } else {
+        /*
+         * TanStack Query notifies observers asynchronously via setTimeout(0),
+         * so flushSync(update) may not commit the updated keys until the next
+         * macrotask. Keep onPreserveAnchor active until the layout effect sees
+         * the new keys, with a fallback timer in case keys did not change.
+         */
+        pendingPreserveTimer.current = setTimeout(() => {
+          pendingPreserveTimer.current = undefined
+          clearPendingPreserve()
+        }, 100)
       }
       correct(true)
     },
     abandonTarget(update: () => void) {
       clearScrollIntent()
+      clearPendingPreserve()
       restoringEntry.current = false
       staleAfterPan.current = false
       pendingTarget.current?.cancel()
@@ -1252,6 +1308,8 @@ export function useReadingPlace({
       signal?: AbortSignal,
     ): Promise<void> {
       pendingTarget.current?.cancel()
+      clearPendingPreserve()
+      jumpStart.current = undefined
       restoringEntry.current = false
       staleAfterPan.current = false
       panningUntil.current = 0
