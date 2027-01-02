@@ -475,8 +475,9 @@ export async function verifyStartup({
         if (heldRequests.has(request)) {
           failures.push(errorText)
         } else if (!(
-          phone &&
-          errorText === 'Load request cancelled' &&
+          (phone
+            ? errorText === 'Load request cancelled'
+            : errorText === 'net::ERR_ABORTED') &&
           (pathname === '/xrpc/app.bsky.feed.getTimeline' ||
             pathname === '/xrpc/app.bsky.feed.getPosts')
         )) {

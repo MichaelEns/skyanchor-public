@@ -719,17 +719,30 @@ export function ReadingToolbar({
     await renewing.current
   }
   async function save(
-    expectedRevision = historicLocal.current
-      ? observedRevision.current
-      : revision.current,
+    expectedRevision?: number,
     keepalive = false,
+    explicit = false,
   ) {
+    const started = generation.current
     if (resumeController.current)
       throw new Error(l`Wait for Resume to finish or cancel it before saving.`)
     if (writing.current) {
-      pending.current = true
-      return
+      if (!explicit) {
+        pending.current = true
+        return
+      }
+      while (writing.current && writeSettled.current) {
+        await writeSettled.current
+        if (started !== generation.current || !live.current.enabled) return
+      }
+      if (resumeController.current)
+        throw new Error(
+          l`Wait for Resume to finish or cancel it before saving.`,
+        )
     }
+    const targetRevision =
+      expectedRevision ??
+      (historicLocal.current ? observedRevision.current : revision.current)
     if (!navigator.onLine)
       throw new Error(
         l`Offline: no write sent. Reconnect and resolve any stale revision explicitly.`,
@@ -745,7 +758,6 @@ export function ReadingToolbar({
     writeSettled.current = new Promise(resolve => {
       finishWrite = resolve
     })
-    const started = generation.current
     try {
       if (historicLocal.current) {
         const fresh = await request('place')
@@ -754,7 +766,7 @@ export function ReadingToolbar({
           observedRevision.current,
           fresh.revision,
         )
-        if (fresh.revision !== expectedRevision) {
+        if (fresh.revision !== targetRevision) {
           setOther(fresh)
           throw new Error(
             l`Latest shared changed. Review it and choose Keep mine again to share this local view.`,
@@ -767,7 +779,7 @@ export function ReadingToolbar({
       const current = await request('place', {
         method: 'PUT',
         keepalive,
-        body: JSON.stringify({revision: expectedRevision, state: place}),
+        body: JSON.stringify({revision: targetRevision, state: place}),
       })
       if (
         current.revision < Math.max(revision.current, observedRevision.current)
@@ -1920,7 +1932,9 @@ export function ReadingToolbar({
                       size="small"
                       color="secondary"
                       disabled={busy}
-                      onPress={() => void run(() => save())}>
+                      onPress={() =>
+                        void run(() => save(undefined, false, true))
+                      }>
                       <ButtonText>
                         <Trans>Save my place</Trans>
                       </ButtonText>
@@ -2274,7 +2288,9 @@ export function ReadingToolbar({
                     size="large"
                     color="secondary"
                     disabled={busy}
-                    onPress={() => void run(() => save(other.revision))}>
+                    onPress={() =>
+                      void run(() => save(other.revision, false, true))
+                    }>
                     <ButtonText>
                       <Trans>Keep mine</Trans>
                     </ButtonText>
