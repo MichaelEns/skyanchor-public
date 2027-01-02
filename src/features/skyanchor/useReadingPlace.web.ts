@@ -513,7 +513,7 @@ export function useReadingPlace({
       if (snapshot()) capture()
       return
     }
-    if (jumpStart.current && Date.now() - jumpStart.current.at <= 250) return
+    if (jumpStart.current && Date.now() - jumpStart.current.at <= 1000) return
     if (
       !lifetime.current.alive ||
       lifetime.current.did !== did ||
