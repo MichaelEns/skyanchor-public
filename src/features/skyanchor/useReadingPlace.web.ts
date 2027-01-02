@@ -209,6 +209,7 @@ export function useReadingPlace({
     document.querySelector<HTMLElement>(
       `[data-skyanchor-scope="${CSS.escape(scope)}"]`,
     )
+  const isPinchZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01
   const visibleHeaderBottom = () => {
     const header =
       feed === 'following'
@@ -220,7 +221,7 @@ export function useReadingPlace({
             ?.querySelector<HTMLElement>('[data-testid="profileFeedTabs"]')
     return header?.getClientRects().length
       ? Math.max(
-          window.visualViewport?.offsetTop ?? 0,
+          isPinchZoomed() ? 0 : (window.visualViewport?.offsetTop ?? 0),
           header.getBoundingClientRect().bottom,
         )
       : latest.current.headerOffset
@@ -529,7 +530,7 @@ export function useReadingPlace({
       suspended.current ||
       document.visibilityState === 'hidden' ||
       leaving.current ||
-      (ignoreElastic !== true && isElastic()) ||
+      (ignoreElastic !== true && (isElastic() || isPinchZoomed())) ||
       (backgroundCorrection &&
         (scrollContact.current !== undefined ||
           Date.now() < userScrollUntil.current ||

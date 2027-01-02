@@ -123,9 +123,28 @@ export async function legacyReturnFixture(page, did, feed = 'following') {
   )
   await page.reload()
   await page.getByTestId('skyanchor-reading-button').waitFor()
-  await page.waitForTimeout(1000)
-  await page.evaluate(() => window.scrollTo(0, 0))
-  await page.waitForTimeout(1000)
+  await page
+    .locator(`[data-skyanchor-feed="${feed}"]`)
+    .filter({visible: true})
+    .locator('[data-skyanchor-key]')
+    .first()
+    .waitFor({timeout: 30000})
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY), {timeout: 10000})
+    .toBeGreaterThan(0)
+    .catch(() => {})
+  await page.waitForTimeout(600)
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(200)
+        return page.evaluate(() => window.scrollY)
+      },
+      {timeout: 10000},
+    )
+    .toBe(0)
+  await page.waitForTimeout(600)
 }
 
 export async function verifyReadingPanel(page, report, feed = 'following') {

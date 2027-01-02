@@ -289,6 +289,10 @@ function readingFixture({
     saved,
     dispatched,
     jumps,
+    visualViewport: window.visualViewport,
+    get scrollY() {
+      return window.scrollY
+    },
     get readingCaptures() {
       return readingCaptures
     },
@@ -1823,5 +1827,19 @@ test('Tapping an external button before preserve still corrects place within the
   fixture.move(900)
   fixture.mutate()
   assert.equal(fixture.hook.snapshot()?.offset, targetPlace.offset)
+  fixture.cleanup()
+})
+
+test('Background corrections do not scroll layout viewport while pinch-zoomed', () => {
+  const fixture = readingFixture({scrollY: 1440, initialPlace: targetPlace})
+  fixture.flush()
+  const before = fixture.scrollY
+  // Pinch-zoom sets visualViewport.scale > 1 and a non-zero offsetTop.
+  fixture.visualViewport.scale = 2
+  fixture.visualViewport.offsetTop = 80
+  fixture.advance(500)
+  fixture.resize(390, 844)
+  fixture.mutate()
+  assert.equal(fixture.scrollY, before)
   fixture.cleanup()
 })
