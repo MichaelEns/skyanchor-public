@@ -1061,7 +1061,7 @@ export function useReadingPlace({
       const nextVisualViewportHeight =
         window.visualViewport?.height ?? window.innerHeight
       const heightChangedDuringTouch =
-        touchScrolling.current &&
+        (touchScrolling.current || Date.now() < panningUntil.current) &&
         window.innerWidth === viewportWidth &&
         (window.innerHeight !== viewportHeight ||
           nextVisualViewportHeight !== visualViewportHeight)
