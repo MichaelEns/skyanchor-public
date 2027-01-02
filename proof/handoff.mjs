@@ -2164,12 +2164,16 @@ export async function verifyHandoff({
         : Infinity
     }, state)
   const confirmation = async page => {
+    const previous = (await cloud())?.revision ?? 0
     await readingAction(page, 'Save my place')
     await expect
-      .poll(
-        async () =>
-          (await cloud())?.state === JSON.stringify(await local(page)),
-      )
+      .poll(async () => {
+        const row = await cloud()
+        return (
+          row?.revision > previous &&
+          row.state === JSON.stringify(await local(page))
+        )
+      })
       .toBe(true)
     await closeReadingPanel(page)
     return cloud()
@@ -2774,10 +2778,17 @@ export async function verifyHandoff({
       starts + 1,
       'Double activation starts exactly one Resume',
     )
+    await closeReadingPanel(b)
     await b.evaluate(() => window.scrollBy(0, 31))
+    await expect
+      .poll(async () => (await local(b))?.offset)
+      .not.toBe(JSON.parse(samePlaceSave.state).offset)
     const second = await confirmation(b)
     await resume(c, JSON.parse(second.state))
     await c.evaluate(() => window.scrollBy(0, 29))
+    await expect
+      .poll(async () => (await local(c))?.offset)
+      .not.toBe(JSON.parse(second.state).offset)
     const third = await confirmation(c)
     assert.ok(
       first.revision < second.revision && second.revision < third.revision,
