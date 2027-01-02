@@ -1272,7 +1272,6 @@ export function useReadingPlace({
       }
       if (latest.current.keySignature !== previousKeys) {
         clearPendingPreserve()
-        correct(true)
       } else {
         /*
          * TanStack Query notifies observers asynchronously via setTimeout(0),
@@ -1282,11 +1281,10 @@ export function useReadingPlace({
          */
         pendingPreserveTimer.current = setTimeout(() => {
           pendingPreserveTimer.current = undefined
-          if (pendingPreserve.current === undefined) return
           clearPendingPreserve()
-          correct(true)
         }, 100)
       }
+      correct(true)
     },
     abandonTarget(update: () => void) {
       clearScrollIntent()

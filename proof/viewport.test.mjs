@@ -1806,3 +1806,22 @@ test('Deliberate touch scroll through elastic overscroll bounce preserves sharin
   assert.equal(fixture.dispatched.at(-1)?.intentional, true)
   fixture.cleanup()
 })
+
+test('Tapping an external button before preserve still corrects place within the jump window', () => {
+  const fixture = readingFixture({scrollY: 300, initialPlace: targetPlace})
+  fixture.flush()
+  // Tapping LoadLatestBtn (an external button) records jumpStart via onPanStart.
+  fixture.events.get('touchstart')({target: fixture.keyTarget(true)})
+  fixture.events.get('touchend')()
+  fixture.advance(200)
+  // Simulate bridgeNewer finishing within 1500ms and prepending posts.
+  fixture.hook.preserve(targetPlace, () => {
+    fixture.move(640)
+  })
+  assert.equal(fixture.hook.snapshot()?.offset, targetPlace.offset)
+  // Async DOM insertion after preserve() also stays anchored.
+  fixture.move(900)
+  fixture.mutate()
+  assert.equal(fixture.hook.snapshot()?.offset, targetPlace.offset)
+  fixture.cleanup()
+})
