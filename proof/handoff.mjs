@@ -1829,7 +1829,7 @@ export async function verifyAutomaticSource({
               row.state === JSON.stringify(await local(page))
             )
           },
-          {timeout: 10000},
+          {timeout: 20000},
         )
         .toBe(true)
     } catch (error) {

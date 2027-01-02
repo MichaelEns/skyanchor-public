@@ -762,6 +762,56 @@ it('anchors to the first fully-in-viewport row and keeps anchoring during long >
     })
     expect(scrollByCalls).toHaveLength(0)
 
+    // Even after a 900ms stall (e.g. heavy layout/render frame), programmatic
+    // upward smooth scroll must not be aborted by window.scrollBy.
+    now += 900
+    partialTopRowHeight += 120
+    fullyVisibleRowDocTop += 120
+    act(() => {
+      resizeCallback?.([
+        {
+          target: partialTopRow,
+          borderBoxSize: [{blockSize: partialTopRowHeight, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+    expect(scrollByCalls).toHaveLength(0)
+
+    // Downward touch gesture followed immediately by a programmatic upward
+    // scroll (e.g. status-bar scroll-to-top before momentum idle expires) must
+    // cancel downward touch momentum and suppress window.scrollBy.
+    act(() => {
+      for (const fn of listeners.get('touchstart') ?? []) {
+        fn({touches: [{clientY: 600}]} as unknown as Event)
+      }
+      for (const fn of listeners.get('touchmove') ?? []) {
+        fn({touches: [{clientY: 400}]} as unknown as Event)
+      }
+      scrollY += 400
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+      for (const fn of listeners.get('touchend') ?? []) {
+        fn({} as Event)
+      }
+      now += 100
+      scrollY -= 300
+      for (const fn of listeners.get('scroll') ?? []) {
+        fn({} as Event)
+      }
+    })
+    partialTopRowHeight += 120
+    fullyVisibleRowDocTop += 120
+    act(() => {
+      resizeCallback?.([
+        {
+          target: partialTopRow,
+          borderBoxSize: [{blockSize: partialTopRowHeight, inlineSize: 390}],
+        } as unknown as ResizeObserverEntry,
+      ])
+    })
+    expect(scrollByCalls).toHaveLength(0)
+
     unmount()
   } finally {
     nowSpy.mockRestore()

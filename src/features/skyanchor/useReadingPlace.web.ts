@@ -754,7 +754,7 @@ export function useReadingPlace({
       if (
         !reading &&
         start &&
-        Date.now() - start.at <= 600 &&
+        Date.now() - start.at <= 1500 &&
         window.scrollY <= READING_POSITION_TOLERANCE &&
         start.y - Math.max(0, window.scrollY) >=
           (window.visualViewport?.height ?? window.innerHeight)

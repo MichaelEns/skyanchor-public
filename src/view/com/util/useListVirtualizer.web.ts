@@ -255,6 +255,7 @@ export function useListVirtualizer({
   const lastTouchYRef = useRef<number | null>(null)
   const touchStartScrollPosRef = useRef(0)
   const touchMovedDuringGestureRef = useRef(false)
+  const touchScrolledDownRef = useRef(false)
   const touchMomentumActiveRef = useRef(false)
   const lastTouchMomentumScrollAtRef = useRef(0)
   const userScrollDirectionRef = useRef<'up' | 'down' | null>(null)
@@ -354,7 +355,7 @@ export function useListVirtualizer({
     const anchorNode = anchor && keyToNodeRef.current.get(anchor.key)
     const inProgrammaticUpwardScroll =
       !touchingRef.current &&
-      Date.now() - programmaticUpwardScrollAtRef.current < 500
+      Date.now() - programmaticUpwardScrollAtRef.current < 1500
     if (
       anchor &&
       anchorNode &&
@@ -742,6 +743,7 @@ export function useListVirtualizer({
       lastTouchYRef.current = event.touches?.[0]?.clientY ?? null
       touchStartScrollPosRef.current = getViewport().scrollPos
       touchMovedDuringGestureRef.current = false
+      touchScrolledDownRef.current = false
       userScrollDirectionRef.current = null
       programmaticUpwardScrollAtRef.current = 0
       if (manualAnchoringRef.current && !isElasticWindow()) {
@@ -775,10 +777,12 @@ export function useListVirtualizer({
     const onTouchEnd = () => {
       touchingRef.current = false
       lastTouchYRef.current = null
+      const scrollDelta =
+        getViewport().scrollPos - touchStartScrollPosRef.current
       const moved =
-        touchMovedDuringGestureRef.current ||
-        Math.abs(getViewport().scrollPos - touchStartScrollPosRef.current) >= 1
+        touchMovedDuringGestureRef.current || Math.abs(scrollDelta) >= 1
       touchMovedDuringGestureRef.current = false
+      touchScrolledDownRef.current = scrollDelta >= 10
       if (moved) {
         const now = Date.now()
         touchMomentumActiveRef.current = true
@@ -810,6 +814,7 @@ export function useListVirtualizer({
       clearMomentumIdleTimer()
       touchMomentumActiveRef.current = false
       userScrollDirectionRef.current = null
+      programmaticUpwardScrollAtRef.current = 0
       if (hadDeferredMomentum && !touchingRef.current) {
         if (manualAnchoringRef.current && !isElasticWindow()) {
           maintainAnchor()
@@ -828,10 +833,15 @@ export function useListVirtualizer({
       lastScrollPosRef.current = nextPos
       const now = Date.now()
       if (!touchingRef.current && touchMomentumActiveRef.current) {
-        if (now - lastTouchMomentumScrollAtRef.current <= 500) {
+        if (delta < -10 && touchScrolledDownRef.current) {
+          clearMomentumIdleTimer()
+          touchMomentumActiveRef.current = false
+          touchScrolledDownRef.current = false
+        } else if (now - lastTouchMomentumScrollAtRef.current <= 500) {
           lastTouchMomentumScrollAtRef.current = now
         } else {
           touchMomentumActiveRef.current = false
+          touchScrolledDownRef.current = false
         }
       }
       if (nextPos <= 0) {
@@ -848,7 +858,7 @@ export function useListVirtualizer({
       } else if (
         touchingRef.current ||
         touchMomentumActiveRef.current ||
-        delta > 1 ||
+        delta > 10 ||
         userScrollDirectionRef.current === 'up'
       ) {
         programmaticUpwardScrollAtRef.current = 0
