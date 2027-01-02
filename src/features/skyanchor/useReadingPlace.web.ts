@@ -513,7 +513,7 @@ export function useReadingPlace({
       if (snapshot()) capture()
       return
     }
-    if (jumpStart.current && Date.now() - jumpStart.current.at <= 1000) return
+    if (jumpStart.current && Date.now() - jumpStart.current.at <= 1500) return
     if (
       !lifetime.current.alive ||
       lifetime.current.did !== did ||
@@ -772,7 +772,7 @@ export function useReadingPlace({
           (reading ||
             !jumpStart.current ||
             window.scrollY >= jumpStart.current.y)) ||
-        (jumpStart.current && Date.now() - jumpStart.current.at > 600)
+        (jumpStart.current && Date.now() - jumpStart.current.at > 1500)
       )
         jumpStart.current = undefined
       if (window.scrollY < previousY && !jumpStart.current && desired.current)
