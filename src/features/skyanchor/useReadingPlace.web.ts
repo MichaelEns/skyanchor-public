@@ -514,7 +514,11 @@ export function useReadingPlace({
     return place
   }
 
-  function correct(ignoreElastic = false, allowFollowUp = true) {
+  function correct(
+    ignoreElastic = false,
+    allowFollowUp = true,
+    allowTopSpacer = false,
+  ) {
     if (ignoreElastic === true) staleAfterPan.current = false
     const backgroundCorrection =
       ignoreElastic !== true &&
@@ -529,7 +533,7 @@ export function useReadingPlace({
       (backgroundCorrection &&
         (scrollContact.current !== undefined ||
           Date.now() < userScrollUntil.current ||
-          (settled.current && hasExposedTopSpacer())))
+          (!allowTopSpacer && settled.current && hasExposedTopSpacer())))
     )
       return
     if (Date.now() < panningUntil.current) return
@@ -1111,7 +1115,7 @@ export function useReadingPlace({
       if (preservedPanUntil) panningUntil.current = preservedPanUntil
       flushCapture()
       if (!heightChangedDuringPan && (!hadPendingScroll || snapshot()))
-        correct()
+        correct(false, true, true)
       if (!correcting.current && jump && window.scrollY < jump.y)
         jumpStart.current = jump
     }
@@ -1135,7 +1139,7 @@ export function useReadingPlace({
       cancelIntent()
       viewportWidth = window.innerWidth
       viewportHeight = window.innerHeight
-      correct()
+      correct(false, true, true)
       lastScrollY.current = window.scrollY
     }
     window.addEventListener('blur', onPageHide)
