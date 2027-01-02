@@ -174,7 +174,10 @@ export async function verifyJumpUndo({
           )
         }
         await expect
-          .poll(() => page.evaluate(() => scrollY), {timeout: 15000})
+          .poll(() => page.evaluate(() => scrollY), {
+            timeout: 15000,
+            message: `${index ? 'phone' : 'desktop'} ${behavior} jump from y=${before.y}`,
+          })
           .toBeLessThanOrEqual(1)
         const resize =
           behavior === 'resized'

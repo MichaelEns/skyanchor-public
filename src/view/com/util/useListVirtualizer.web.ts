@@ -253,8 +253,9 @@ export function useListVirtualizer({
   const recomputeFrameRef = useRef<number | null>(null)
   const touchingRef = useRef(false)
   const lastTouchYRef = useRef<number | null>(null)
+  const touchStartScrollPosRef = useRef(0)
   const touchMovedDuringGestureRef = useRef(false)
-  const lastTouchScrollEndAtRef = useRef(0)
+  const touchScrolledDownRef = useRef(false)
   const touchMomentumActiveRef = useRef(false)
   const lastTouchMomentumScrollAtRef = useRef(0)
   const userScrollDirectionRef = useRef<'up' | 'down' | null>(null)
@@ -354,7 +355,7 @@ export function useListVirtualizer({
     const anchorNode = anchor && keyToNodeRef.current.get(anchor.key)
     const inProgrammaticUpwardScroll =
       !touchingRef.current &&
-      Date.now() - programmaticUpwardScrollAtRef.current < 500
+      Date.now() - programmaticUpwardScrollAtRef.current < 1500
     if (
       anchor &&
       anchorNode &&
@@ -727,20 +728,30 @@ export function useListVirtualizer({
         touchMomentumActiveRef.current = false
         userScrollDirectionRef.current = null
         if (!touchingRef.current) {
+          if (manualAnchoringRef.current && !isElasticWindow()) {
+            maintainAnchor()
+          }
           recompute()
         }
       }, 180)
     }
     const onTouchStart = (event: TouchEvent) => {
+      const hadDeferredMomentum = momentumIdleTimer != null
       clearMomentumIdleTimer()
       touchingRef.current = true
       touchMomentumActiveRef.current = false
       lastTouchYRef.current = event.touches?.[0]?.clientY ?? null
+      touchStartScrollPosRef.current = getViewport().scrollPos
       touchMovedDuringGestureRef.current = false
+      touchScrolledDownRef.current = false
       userScrollDirectionRef.current = null
       programmaticUpwardScrollAtRef.current = 0
       if (manualAnchoringRef.current && !isElasticWindow()) {
-        maintainAnchor()
+        if (hadDeferredMomentum) {
+          captureAnchor()
+        } else {
+          maintainAnchor()
+        }
       } else {
         anchorRef.current = null
       }
@@ -766,23 +777,23 @@ export function useListVirtualizer({
     const onTouchEnd = () => {
       touchingRef.current = false
       lastTouchYRef.current = null
-      if (touchMovedDuringGestureRef.current) {
+      const scrollDelta =
+        getViewport().scrollPos - touchStartScrollPosRef.current
+      const moved =
+        touchMovedDuringGestureRef.current || Math.abs(scrollDelta) >= 1
+      touchMovedDuringGestureRef.current = false
+      touchScrolledDownRef.current = scrollDelta >= 10
+      if (moved) {
         const now = Date.now()
-        lastTouchScrollEndAtRef.current = now
         touchMomentumActiveRef.current = true
         lastTouchMomentumScrollAtRef.current = now
-        touchMovedDuringGestureRef.current = false
       }
       if (manualAnchoringRef.current && !isElasticWindow()) {
         captureAnchor()
       } else {
         anchorRef.current = null
       }
-      if (
-        manualAnchoringRef.current &&
-        touchMomentumActiveRef.current &&
-        isViewportCoveredByMountedRange()
-      ) {
+      if (touchMomentumActiveRef.current && isViewportCoveredByMountedRange()) {
         scheduleMomentumIdleRecompute()
         return
       }
@@ -803,7 +814,11 @@ export function useListVirtualizer({
       clearMomentumIdleTimer()
       touchMomentumActiveRef.current = false
       userScrollDirectionRef.current = null
+      programmaticUpwardScrollAtRef.current = 0
       if (hadDeferredMomentum && !touchingRef.current) {
+        if (manualAnchoringRef.current && !isElasticWindow()) {
+          maintainAnchor()
+        }
         recompute()
       }
     }
@@ -818,10 +833,15 @@ export function useListVirtualizer({
       lastScrollPosRef.current = nextPos
       const now = Date.now()
       if (!touchingRef.current && touchMomentumActiveRef.current) {
-        if (now - lastTouchMomentumScrollAtRef.current <= 500) {
+        if (delta < -10 && touchScrolledDownRef.current) {
+          clearMomentumIdleTimer()
+          touchMomentumActiveRef.current = false
+          touchScrolledDownRef.current = false
+        } else if (now - lastTouchMomentumScrollAtRef.current <= 500) {
           lastTouchMomentumScrollAtRef.current = now
         } else {
           touchMomentumActiveRef.current = false
+          touchScrolledDownRef.current = false
         }
       }
       if (nextPos <= 0) {
@@ -832,21 +852,19 @@ export function useListVirtualizer({
         !touchingRef.current &&
         !touchMomentumActiveRef.current &&
         delta < -1 &&
-        userScrollDirectionRef.current !== 'up' &&
-        now - lastTouchScrollEndAtRef.current > 1500
+        userScrollDirectionRef.current !== 'up'
       ) {
         programmaticUpwardScrollAtRef.current = now
       } else if (
         touchingRef.current ||
         touchMomentumActiveRef.current ||
-        delta > 1 ||
+        delta > 10 ||
         userScrollDirectionRef.current === 'up'
       ) {
         programmaticUpwardScrollAtRef.current = 0
       }
       if (
         momentumIdleTimer != null &&
-        manualAnchoringRef.current &&
         touchMomentumActiveRef.current &&
         isViewportCoveredByMountedRange()
       ) {

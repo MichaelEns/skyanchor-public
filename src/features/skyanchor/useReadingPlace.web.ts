@@ -513,7 +513,7 @@ export function useReadingPlace({
       if (snapshot()) capture()
       return
     }
-    if (jumpStart.current && Date.now() - jumpStart.current.at <= 250) return
+    if (jumpStart.current && Date.now() - jumpStart.current.at <= 1500) return
     if (
       !lifetime.current.alive ||
       lifetime.current.did !== did ||
@@ -754,7 +754,7 @@ export function useReadingPlace({
       if (
         !reading &&
         start &&
-        Date.now() - start.at <= 600 &&
+        Date.now() - start.at <= 1500 &&
         window.scrollY <= READING_POSITION_TOLERANCE &&
         start.y - Math.max(0, window.scrollY) >=
           (window.visualViewport?.height ?? window.innerHeight)
@@ -772,7 +772,7 @@ export function useReadingPlace({
           (reading ||
             !jumpStart.current ||
             window.scrollY >= jumpStart.current.y)) ||
-        (jumpStart.current && Date.now() - jumpStart.current.at > 600)
+        (jumpStart.current && Date.now() - jumpStart.current.at > 1500)
       )
         jumpStart.current = undefined
       if (window.scrollY < previousY && !jumpStart.current && desired.current)
@@ -1060,11 +1060,15 @@ export function useReadingPlace({
       if (suspended.current || document.visibilityState === 'hidden') return
       const nextVisualViewportHeight =
         window.visualViewport?.height ?? window.innerHeight
-      const heightChangedDuringTouch =
-        touchScrolling.current &&
+      const heightChanged =
         window.innerWidth === viewportWidth &&
         (window.innerHeight !== viewportHeight ||
           nextVisualViewportHeight !== visualViewportHeight)
+      const heightChangedDuringTouch = touchScrolling.current && heightChanged
+      const heightChangedDuringPan =
+        !heightChangedDuringTouch &&
+        Date.now() < panningUntil.current &&
+        heightChanged
       viewportWidth = window.innerWidth
       viewportHeight = window.innerHeight
       visualViewportHeight = nextVisualViewportHeight
@@ -1072,9 +1076,14 @@ export function useReadingPlace({
       if (heightChangedDuringTouch) return
       const jump = jumpStart.current
       const hadPendingScroll = Boolean(frame)
+      const preservedPanUntil = heightChangedDuringPan
+        ? panningUntil.current
+        : 0
       cancelIntent()
+      if (preservedPanUntil) panningUntil.current = preservedPanUntil
       flushCapture()
-      if (!hadPendingScroll || snapshot()) correct()
+      if (!heightChangedDuringPan && (!hadPendingScroll || snapshot()))
+        correct()
       if (!correcting.current && jump && window.scrollY < jump.y)
         jumpStart.current = jump
     }
