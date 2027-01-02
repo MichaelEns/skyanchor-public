@@ -1060,11 +1060,15 @@ export function useReadingPlace({
       if (suspended.current || document.visibilityState === 'hidden') return
       const nextVisualViewportHeight =
         window.visualViewport?.height ?? window.innerHeight
-      const heightChangedDuringTouch =
-        (touchScrolling.current || Date.now() < panningUntil.current) &&
+      const heightChanged =
         window.innerWidth === viewportWidth &&
         (window.innerHeight !== viewportHeight ||
           nextVisualViewportHeight !== visualViewportHeight)
+      const heightChangedDuringTouch = touchScrolling.current && heightChanged
+      const heightChangedDuringPan =
+        !heightChangedDuringTouch &&
+        Date.now() < panningUntil.current &&
+        heightChanged
       viewportWidth = window.innerWidth
       viewportHeight = window.innerHeight
       visualViewportHeight = nextVisualViewportHeight
@@ -1072,9 +1076,14 @@ export function useReadingPlace({
       if (heightChangedDuringTouch) return
       const jump = jumpStart.current
       const hadPendingScroll = Boolean(frame)
+      const preservedPanUntil = heightChangedDuringPan
+        ? panningUntil.current
+        : 0
       cancelIntent()
+      if (preservedPanUntil) panningUntil.current = preservedPanUntil
       flushCapture()
-      if (!hadPendingScroll || snapshot()) correct()
+      if (!heightChangedDuringPan && (!hadPendingScroll || snapshot()))
+        correct()
       if (!correcting.current && jump && window.scrollY < jump.y)
         jumpStart.current = jump
     }
